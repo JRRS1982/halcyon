@@ -34,7 +34,7 @@ jest.mock("@/app/(app)/transactions/actions", () => ({
 
 const ACCOUNT = "22222222-2222-2222-2222-222222222222";
 
-const renderLedger = (search = "") => {
+const renderLedger = (search = "", uncategorized = 12) => {
   currentParams = new URLSearchParams(search);
   return render(
     <ThemeProvider theme={theme}>
@@ -84,6 +84,7 @@ const renderLedger = (search = "") => {
         ]}
         transferAccounts={[{ id: ACCOUNT, name: "Current", kind: "ASSET" }]}
         transfersEnabled={true}
+        quickFilterCounts={{ uncategorized }}
       />
     </ThemeProvider>,
   );
@@ -224,5 +225,48 @@ describe("ledger controls card", () => {
     });
     expect(bulkSetTransactionCategory).not.toHaveBeenCalled();
     expect(screen.getByText("1 selected")).toBeInTheDocument();
+  });
+});
+
+// The one-click Uncategorised toggle is the drawer's ?uncat=1, not a copy of
+// it. If it drifted, a user could see it pressed over an unfiltered ledger.
+describe("quick filter toggle", () => {
+  const toggle = () =>
+    screen.getByRole("button", { name: /^Uncategorised, \d+$/ });
+
+  test("shows the uncategorised count, unpressed", () => {
+    renderLedger("", 12);
+    expect(toggle()).toHaveAccessibleName("Uncategorised, 12");
+    expect(toggle()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("pressing it filters to uncategorised rows from page one", () => {
+    renderLedger("page=2", 12);
+    fireEvent.click(toggle());
+    expect(replace).toHaveBeenCalledWith("/transactions?uncat=1", {
+      scroll: false,
+    });
+  });
+
+  test("with the drawer's Uncategorised on, it is pressed and unpresses it", () => {
+    renderLedger(`uncat=1&acct=${ACCOUNT}&page=2`, 12);
+    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(toggle());
+    expect(replace).toHaveBeenCalledWith(`/transactions?acct=${ACCOUNT}`, {
+      scroll: false,
+    });
+  });
+
+  test("stays on the row at zero, so the controls do not jump", () => {
+    renderLedger("", 0);
+    expect(toggle()).toHaveAccessibleName("Uncategorised, 0");
+  });
+
+  test("steps aside with Filters while rows are selected", () => {
+    renderLedger();
+    selectRow("Greggs");
+    expect(
+      screen.queryByRole("button", { name: /^Uncategorised, \d+$/ }),
+    ).toBeNull();
   });
 });
