@@ -37,6 +37,7 @@ colors:
   body-on-band: "#4D443E"
   hairline-band: "#D8BBA2"
   positive: "#0B6A4C"
+  positive-soft: "#D9EFE4"
   negative: "#A3271F"
   focus: "#1B4E8A"
   hover: "#DCE8F5"
@@ -315,6 +316,7 @@ A paper-and-ink palette with three working hues: oxford blue for action, claret 
 ### Semantic
 
 - **Positive** (`positive`): a teal-green for a favourable figure: under budget, money in, a rise in net worth, the left-over figure when there is one.
+- **Positive Wash** (`positive-soft`): a pale wash of the same green, and only the flash on a ledger row the user has just recategorised, which fades back in under a second (none at all under reduced motion). Every text token clears 4.5:1 on it, so the row stays readable while it shows.
 - **Negative** (`negative`): a muted red for an adverse figure, destructive button labels and errors.
 - No warning, info or success colours beyond these two.
 
@@ -449,6 +451,7 @@ Surfaces rise in the same order in both: `canvas` → `canvas-soft` → `band`. 
 | `body-on-band` | #D3C5B8 |
 | `hairline-band` | #4A3F37 |
 | `positive` | #5FC79C |
+| `positive-soft` | #1E3329 |
 | `negative` | #F38E80 |
 | `focus` | #F7EEE6 |
 | `hover` | #22364E |

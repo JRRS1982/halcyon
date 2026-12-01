@@ -156,9 +156,9 @@ describe("keepRows", () => {
   });
 
   test("a listed row takes the page's fresh copy", () => {
-    expect(
-      keepRows([r("a", "old")], [r("a", "new")], new Set(["a"])),
-    ).toEqual([r("a", "new")]);
+    expect(keepRows([r("a", "old")], [r("a", "new")], new Set(["a"]))).toEqual([
+      r("a", "new"),
+    ]);
   });
 
   test("a row neither listed nor kept goes", () => {

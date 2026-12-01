@@ -10,12 +10,12 @@ import {
   setTransactionTransfer,
 } from "@/app/(app)/transactions/actions";
 import { buildAccountData } from "@/lib/accounts/creation";
+import { prisma } from "@/lib/prisma";
 import {
   categoryTag,
   type RowChange,
   transferTag,
 } from "@/lib/transactions/categoryUndo";
-import { prisma } from "@/lib/prisma";
 
 const OTHER_USER = "00000000-0000-0000-0000-0000000000bb";
 
@@ -122,7 +122,11 @@ describe("restoreRows (integration)", () => {
 
     await restoreRows({
       rows: [
-        { id: tx.id, before: categoryTag(null), after: transferTag(savings.id) },
+        {
+          id: tx.id,
+          before: categoryTag(null),
+          after: transferTag(savings.id),
+        },
       ],
     });
 

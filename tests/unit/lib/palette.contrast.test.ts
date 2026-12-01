@@ -107,6 +107,18 @@ describe("colour contrast", () => {
       },
     );
 
+    // A ledger row just recategorised flashes this green under its own text:
+    // the description, a money-in amount, the category picker's label. The
+    // flash must never be the moment the row cannot be read.
+    test.each(["ink", "positive", "body", "dim"] as const)(
+      "%s clears 4.5:1 on the changed-row flash",
+      (token) => {
+        expect(
+          contrast(palette[token], palette.positiveSoft),
+        ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+      },
+    );
+
     // A ticked box under the pointer draws its pen tick on the hover fill.
     test("the tick box's mark is visible on the hover fill", () => {
       expect(contrast(palette.primary, palette.hover)).toBeGreaterThanOrEqual(

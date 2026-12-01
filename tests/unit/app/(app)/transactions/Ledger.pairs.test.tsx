@@ -375,8 +375,11 @@ const ledger = (
   </ThemeProvider>
 );
 
+// Within the table: the corner message names a row it changed, too.
 const rowOf = (description: string) => {
-  const tr = screen.getByText(description).closest("tr");
+  const tr = within(screen.getByRole("table"))
+    .getByText(description)
+    .closest("tr");
   if (!tr) throw new Error(`no row for ${description}`);
   return within(tr);
 };
