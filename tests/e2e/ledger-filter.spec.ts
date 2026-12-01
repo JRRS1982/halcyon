@@ -1,8 +1,10 @@
+import { buildAccountData } from "@/lib/accounts/creation";
 import {
   ensureTransactionsEnabled,
   expect,
   fillDate,
   importCsv,
+  signedInUser,
   signIn,
   test,
   withServerAction,
@@ -208,5 +210,72 @@ test.describe("ledger controls card and total row", () => {
     await expect(
       page.getByPlaceholder("Search description, note, category or transfer…"),
     ).toBeVisible();
+  });
+});
+
+// The one-click Uncategorised toggle beside Filters is the drawer's own
+// ?uncat=1. Rows are seeded straight into the database: the journey under test
+// is the toggle and the chip, not the import. A URL change, not a server
+// action, so it runs on every engine.
+test.describe("uncategorised quick toggle", () => {
+  test("one click narrows to uncategorised rows, and a second undoes it", async ({
+    page,
+    db,
+  }) => {
+    await signIn(page);
+    const user = await signedInUser(db);
+    // Loading the ledger provisions the default categories.
+    await page.goto("/transactions");
+    const category = await db.category.findFirstOrThrow({
+      where: { userId: user.id, type: "EXPENSE", deletedAt: null },
+    });
+    const account = await db.account.create({
+      data: {
+        userId: user.id,
+        name: "Quick Toggle Account",
+        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+      },
+    });
+    await db.transaction.createMany({
+      data: [
+        {
+          userId: user.id,
+          accountId: account.id,
+          date: new Date("2026-03-05"),
+          amount: -4.2,
+          description: "Needs a category",
+        },
+        {
+          userId: user.id,
+          accountId: account.id,
+          date: new Date("2026-03-06"),
+          amount: -9.8,
+          description: "Already filed",
+          categoryId: category.id,
+        },
+      ],
+    });
+    await page.goto("/transactions");
+
+    const toggle = page.getByRole("button", { name: "Uncategorised, 1" });
+    const uncategorised = page.locator("tr", { hasText: "Needs a category" });
+    const filed = page.locator("tr", { hasText: "Already filed" });
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(filed).toHaveCount(1);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("button", { name: "Remove filter: Uncategorised" }),
+    ).toBeVisible();
+    await expect(uncategorised).toHaveCount(1);
+    await expect(filed).toHaveCount(0);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(
+      page.getByRole("button", { name: "Remove filter: Uncategorised" }),
+    ).toHaveCount(0);
+    await expect(filed).toHaveCount(1);
   });
 });

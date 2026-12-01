@@ -58,6 +58,21 @@ test.describe("Ledger on a phone", () => {
     }));
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
 
+    // The controls row wraps rather than pushing the page sideways: the
+    // quick toggle beside Filters is on screen and nothing overflows.
+    const controls = page.getByRole("region", { name: "Ledger controls" });
+    const toggle = controls.getByRole("button", { name: "Uncategorised, 2" });
+    const toggleBox = await toggle.boundingBox();
+    expect(toggleBox).not.toBeNull();
+    expect((toggleBox?.x ?? 0) + (toggleBox?.width ?? 0)).toBeLessThanOrEqual(
+      PHONE.width,
+    );
+    const viewport = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+    }));
+    expect(viewport.scrollWidth).toBeLessThanOrEqual(viewport.clientWidth);
+
     // The row's checkbox, its amount and its category picker are all inside
     // the viewport at once.
     const row = page
