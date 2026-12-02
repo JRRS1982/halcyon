@@ -311,8 +311,13 @@ test.describe("possible transfers on a phone", () => {
       clientWidth: el.clientWidth,
     }));
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    // Brought into view first: the question is whether a row fits across the
+    // phone, not whether the second one happens to land above the fold. It
+    // sat 4px above it, so a 2px heavier section rule pushed it under.
     for (const text of ["To Rainy Day", "From Everyday"]) {
-      await expect(page.getByText(text, { exact: true })).toBeInViewport();
+      const row = page.getByText(text, { exact: true });
+      await row.scrollIntoViewIfNeeded();
+      await expect(row).toBeInViewport();
     }
   });
 });
