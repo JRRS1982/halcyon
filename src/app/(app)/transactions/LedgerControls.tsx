@@ -98,7 +98,8 @@ const QuickToggle = styled.button`
   gap: ${({ theme }) => theme.spacing.sm};
   padding: ${({ theme }) => theme.spacing.sm}
     ${({ theme }) => theme.spacing.md};
-  border: 1px solid ${({ theme }) => theme.colors.hairlineStrong};
+  /* fieldBorder, as the search box: a control's edge needs 3:1. */
+  border: 1px solid ${({ theme }) => theme.colors.fieldBorder};
   border-radius: ${({ theme }) => theme.rounded.sm};
   background: ${({ theme }) => theme.colors.field};
   color: ${({ theme }) => theme.colors.ink};
@@ -108,7 +109,11 @@ const QuickToggle = styled.button`
   cursor: pointer;
   white-space: nowrap;
 
-  &[aria-pressed="true"] {
+  ${hoverFill}
+
+  /* Doubled class to outrank hoverFill: a pressed toggle keeps its fill under
+     the pointer rather than turning pale behind canvas-coloured text. */
+  &&[aria-pressed="true"] {
     border-color: ${({ theme }) => theme.colors.accent};
     background: ${({ theme }) => theme.colors.accent};
     color: ${({ theme }) => theme.colors.canvas};
