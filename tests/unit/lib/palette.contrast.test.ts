@@ -188,6 +188,23 @@ describe("colour contrast", () => {
       }
     });
 
+    // An income category's dot takes the plan's hue for that kind of income,
+    // and sits on the page, a parent row's canvasSoft and the ledger picker's
+    // field. Light chartCash is the thinnest, at 3.15:1 on canvasSoft.
+    test.each([
+      "chartIsa",
+      "chartOtherAsset",
+      "chartCash",
+      "chartDbPension",
+      "chartGia",
+    ] as const)("the %s income dot is visible on every surface", (token) => {
+      for (const surface of SURFACES) {
+        expect(
+          contrast(palette[token], palette[surface]),
+        ).toBeGreaterThanOrEqual(AA_NON_TEXT);
+      }
+    });
+
     // A field the eye cannot find is a form nobody fills in: its edge has to
     // stand off both its own fill and every surface it is placed on.
     test.each(SURFACES)("a field's edge is visible on %s", (surface) => {

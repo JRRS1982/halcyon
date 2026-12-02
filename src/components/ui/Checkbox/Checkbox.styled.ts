@@ -14,7 +14,7 @@ const PEN_DASH = svgMask("M3.5 8h9");
 // Drawn rather than native: the browser's own tick box is a small white
 // square with a grey edge, which reads as foreign on the paper ground. This
 // one is a box ruled in ink on field paper, ticked by hand: the mark is drawn
-// in oxford blue and runs past the box's corner, as a pen tick does.
+// in claret and runs past the box's corner, as a pen tick does.
 export const StyledCheckbox = styled.input`
   ${({ theme }) => css`
     appearance: none;
