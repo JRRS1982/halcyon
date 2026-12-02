@@ -8,6 +8,7 @@ import type { NumberFormat } from "@/lib/settings/currency";
 import type { FilterLookup } from "@/lib/transactions/activeFilters";
 import { importLimitHint } from "@/lib/transactions/limits";
 import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
+import type { QuickFilterCounts } from "@/lib/transactions/quickFilters";
 import type {
   LedgerCategory,
   LedgerPage,
@@ -93,6 +94,7 @@ export function TransactionsView({
   query,
   uncategorizedCount,
   suggestedCount,
+  quickFilterCounts,
   transfersEnabled,
   currency,
   numberFormat,
@@ -113,6 +115,8 @@ export function TransactionsView({
   uncategorizedCount: number;
   // Categories an import suggested that the user has not ticked yet.
   suggestedCount: number;
+  /** The Show strip's pills, counted over the user's whole ledger. */
+  quickFilterCounts: QuickFilterCounts;
   transfersEnabled: boolean;
   currency: string;
   numberFormat: NumberFormat;
@@ -172,7 +176,7 @@ export function TransactionsView({
         reviewAction={approveAll}
         filterNames={filterNames}
         pickerHints={pickerHints}
-        quickFilterCounts={{ uncategorized: uncategorizedCount }}
+        quickFilterCounts={quickFilterCounts}
       />
     </Shell>
   );

@@ -12,6 +12,12 @@ import { theme } from "@/lib/theme";
 import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
 import type { LedgerPage, LedgerTransaction } from "@/lib/transactions/server";
 
+const NO_QUICK_COUNTS = {
+  uncategorized: 0,
+  toCheck: 0,
+  possibleTransfers: null,
+};
+
 jest.mock("next/navigation", () => ({
   useRouter: () => ({
     push: jest.fn(),
@@ -74,6 +80,7 @@ const pageOf = (items: LedgerTransaction[]): LedgerPage => ({
 const ledger = (page: LedgerPage, params: Record<string, string> = {}) => (
   <ThemeProvider theme={theme}>
     <Ledger
+      quickFilterCounts={NO_QUICK_COUNTS}
       page={page}
       query={parseLedgerSearchParams(params)}
       categories={[

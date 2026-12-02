@@ -9,7 +9,9 @@ import {
   parseLedgerSearchParams,
 } from "@/lib/transactions/pagination";
 import {
+  countPossibleTransfers,
   countSuggested,
+  countToApprove,
   countUncategorized,
   getFilterNames,
   getLedgerAccounts,
@@ -48,6 +50,8 @@ export default async function TransactionsPage({
     page,
     uncategorizedCount,
     suggestedCount,
+    toApproveCount,
+    possibleTransfersCount,
     filterNames,
   ] = await Promise.all([
     // Importable accounts only — the import target picker and quick-add
@@ -86,6 +90,10 @@ export default async function TransactionsPage({
     }),
     countUncategorized(userId),
     countSuggested(userId),
+    countToApprove(userId),
+    // No pairs to count with transfers off: the pill is hidden, as the
+    // drawer's toggle is.
+    transfersEnabled ? countPossibleTransfers(userId) : null,
     getFilterNames(userId, query),
   ]);
   // After the page, since the merchants it suggests for are this page's rows.
@@ -103,6 +111,11 @@ export default async function TransactionsPage({
       query={query}
       uncategorizedCount={uncategorizedCount}
       suggestedCount={suggestedCount}
+      quickFilterCounts={{
+        uncategorized: uncategorizedCount,
+        toCheck: toApproveCount,
+        possibleTransfers: possibleTransfersCount,
+      }}
       transfersEnabled={transfersEnabled}
       currency={currency}
       numberFormat={numberFormat}

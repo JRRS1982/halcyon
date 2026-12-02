@@ -311,22 +311,13 @@ const LEDGER_ROW = {
 
 const isoDay = (date: Date): string => date.toISOString().slice(0, 10);
 
-// The possible-transfers view, one page of pairs. Pairing runs over every row
-// the user has, never one page, so a pair is the same whichever page or
-// filter it is seen through. The other filters then choose which pairs show:
-// a pair shows when either of its rows matches them, and both rows always
-// show — filtering by Current still shows the Savings side.
-async function getPossibleTransfersPage(
-  userId: string,
-  query: LedgerQuery,
-): Promise<LedgerPage> {
-  const search = query.search?.trim();
-  const [candidates, dismissals, detailIds] = await Promise.all([
+// Every possible pair of the user's: the ones they have not hidden, or with
+// `hidden`, only the ones they have.
+async function currentPairs(userId: string, hidden: boolean) {
+  const [candidates, dismissals] = await Promise.all([
     possibleTransferCandidates(userId),
     prisma.dismissedTransferPair.findMany({ where: { userId } }),
-    search ? detailMatchIds(userId, search) : Promise.resolve([]),
   ]);
-
   const live = liveDismissals(
     candidates,
     dismissals.map((d) => ({
@@ -337,12 +328,33 @@ async function getPossibleTransfersPage(
       secondDate: isoDay(d.secondDate),
     })),
   );
-  const pairs = query.showHiddenPairs
+  return hidden
     ? hiddenPairs(candidates, live)
     : pairPossibleTransfers(
         candidates,
         new Set(live.map((d) => pairKey(d.firstId, d.secondId))),
       );
+}
+
+/** How many pairs the Possible transfers view lists with no other filter. */
+export async function countPossibleTransfers(userId: string): Promise<number> {
+  return (await currentPairs(userId, false)).length;
+}
+
+// The possible-transfers view, one page of pairs. Pairing runs over every row
+// the user has, never one page, so a pair is the same whichever page or
+// filter it is seen through. The other filters then choose which pairs show:
+// a pair shows when either of its rows matches them, and both rows always
+// show — filtering by Current still shows the Savings side.
+async function getPossibleTransfersPage(
+  userId: string,
+  query: LedgerQuery,
+): Promise<LedgerPage> {
+  const search = query.search?.trim();
+  const [pairs, detailIds] = await Promise.all([
+    currentPairs(userId, Boolean(query.showHiddenPairs)),
+    search ? detailMatchIds(userId, search) : Promise.resolve([]),
+  ]);
   if (pairs.length === 0) return { items: [], total: 0, pairs: [] };
 
   const matching = await prisma.transaction.findMany({
@@ -522,6 +534,14 @@ export async function countSuggested(userId: string): Promise<number> {
       isCategoryConfirmed: false,
       categoryId: { not: null },
     },
+  });
+}
+
+// Rows still to approve: no category and no transfer, or a category in pencil.
+// The drawer's own To approve predicate, so the count is what it lists.
+export async function countToApprove(userId: string): Promise<number> {
+  return prisma.transaction.count({
+    where: ledgerWhere(userId, { onlyToCheck: true }),
   });
 }
 

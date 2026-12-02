@@ -93,7 +93,7 @@ type Draft = {
 
 const TRANSFERS = "transfers";
 
-const draftFrom = (query: LedgerUrlQuery): Draft => ({
+export const draftFrom = (query: LedgerUrlQuery): Draft => ({
   onlyUncategorized: query.onlyUncategorized,
   onlyToCheck: query.onlyToCheck,
   possibleTransfers: query.possibleTransfers,
@@ -126,7 +126,7 @@ const EMPTY_DRAFT: Draft = {
 
 // A blank field clears its param rather than sending an empty string, so a
 // cleared filter leaves no trace in the URL.
-const paramsFrom = (draft: Draft): Record<string, string | null> => ({
+export const paramsFrom = (draft: Draft): Record<string, string | null> => ({
   uncat: draft.onlyUncategorized ? "1" : null,
   check: draft.onlyToCheck ? "1" : null,
   pairs: draft.possibleTransfers ? "1" : null,

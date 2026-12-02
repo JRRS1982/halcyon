@@ -13,6 +13,12 @@ import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
 import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
 
+const NO_QUICK_COUNTS = {
+  uncategorized: 0,
+  toCheck: 0,
+  possibleTransfers: null,
+};
+
 // Derived from the parser rather than written out, so a new filter added to
 // LedgerUrlQuery cannot leave these fixtures silently behind.
 const queryWith = (params: Record<string, string> = {}) =>
@@ -44,6 +50,7 @@ const renderLedger = () =>
   render(
     <ThemeProvider theme={theme}>
       <Ledger
+        quickFilterCounts={NO_QUICK_COUNTS}
         page={{
           items: [
             {
@@ -99,6 +106,7 @@ describe("Ledger search box", () => {
     render(
       <ThemeProvider theme={theme}>
         <Ledger
+          quickFilterCounts={NO_QUICK_COUNTS}
           page={{ items: [], total: 0, pairs: null }}
           query={queryWith({ q: search })}
           categories={[]}
@@ -130,6 +138,7 @@ describe("Ledger search box", () => {
       rerender(
         <ThemeProvider theme={theme}>
           <Ledger
+            quickFilterCounts={NO_QUICK_COUNTS}
             page={{ items: [], total: 0, pairs: null }}
             query={queryWith({ q: "coffee" })}
             categories={[]}
@@ -155,6 +164,7 @@ describe("Ledger search box", () => {
     rerender(
       <ThemeProvider theme={theme}>
         <Ledger
+          quickFilterCounts={NO_QUICK_COUNTS}
           page={{ items: [], total: 0, pairs: null }}
           query={queryWith({ q: "rent" })}
           categories={[]}

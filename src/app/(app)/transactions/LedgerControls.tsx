@@ -90,18 +90,49 @@ const FilterBadge = styled.span`
   line-height: 1;
 `;
 
-// A one-click shortcut to a drawer filter. Pressed, it fills with the accent,
-// so the ledger reads as narrowed at a glance; its chip still appears below.
-const QuickToggle = styled.button`
-  display: inline-flex;
+// The "Show" strip: one-click shortcuts to drawer filters, on a line of their
+// own under the search so adding one never reflows the controls row. One line
+// always: on a phone it scrolls sideways inside itself rather than wrapping or
+// pushing the page wider. While rows are selected it is hidden but keeps its
+// height, so the table below does not move.
+const Strip = styled.div`
+  display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
-  padding: ${({ theme }) => theme.spacing.sm}
-    ${({ theme }) => theme.spacing.md};
+  min-width: 0;
+  overflow-x: auto;
+  /* Room for the focus ring, which the scroller would otherwise clip. */
+  padding: 3px 2px 4px;
+  scrollbar-width: thin;
+
+  &[inert] {
+    visibility: hidden;
+  }
+`;
+
+const StripLabel = styled.span`
+  flex: none;
+  font-family: ${({ theme }) => theme.typography.kicker.family};
+  font-size: ${({ theme }) => theme.typography.kicker.size};
+  font-weight: ${({ theme }) => theme.typography.kicker.weight};
+  letter-spacing: ${({ theme }) => theme.typography.kicker.letterSpacing};
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.colors.dim};
+`;
+
+// Pressed, a pill fills with the accent and gains a tick, so the ledger reads
+// as narrowed at a glance; its chip still appears below.
+const Pill = styled.button`
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 ${({ theme }) => theme.spacing.md};
   /* fieldBorder, as the search box: a control's edge needs 3:1. */
   border: 1px solid ${({ theme }) => theme.colors.fieldBorder};
-  border-radius: ${({ theme }) => theme.rounded.sm};
-  background: ${({ theme }) => theme.colors.field};
+  border-radius: ${({ theme }) => theme.rounded.full};
+  background: transparent;
   color: ${({ theme }) => theme.colors.ink};
   font-family: ${({ theme }) => theme.typography.control.family};
   font-size: ${({ theme }) => theme.typography.control.size};
@@ -111,18 +142,16 @@ const QuickToggle = styled.button`
 
   ${hoverFill}
 
-  /* Doubled class to outrank hoverFill: a pressed toggle keeps its fill under
+  /* Doubled class to outrank hoverFill: a pressed pill keeps its fill under
      the pointer rather than turning pale behind canvas-coloured text. */
   &&[aria-pressed="true"] {
     border-color: ${({ theme }) => theme.colors.accent};
     background: ${({ theme }) => theme.colors.accent};
     color: ${({ theme }) => theme.colors.canvas};
   }
-
-  ${reach}
 `;
 
-const QuickCount = styled.span`
+const PillCount = styled.span`
   padding: 1px 7px;
   border-radius: ${({ theme }) => theme.rounded.full};
   background: ${({ theme }) => theme.colors.canvasSoft};
@@ -207,7 +236,8 @@ export function LedgerControls({
   chips: ActiveFilter[];
   onClearFilter: (chip: ActiveFilter) => void;
   onOpenFilters: () => void;
-  /** One-click shortcuts to drawer filters, shown beside Filters. */
+  /** One-click shortcuts to drawer filters, the "Show" strip under the
+   *  search. */
   quickFilters: QuickFilterView[];
   onToggleQuickFilter: (key: QuickFilterKey) => void;
   selectedCount: number;
@@ -246,25 +276,6 @@ export function LedgerControls({
           </FilterButton>
         )}
 
-        {hasSelection
-          ? null
-          : quickFilters.map((filter) => (
-              <QuickToggle
-                key={filter.key}
-                type="button"
-                aria-pressed={filter.isPressed}
-                // A constant name: the pressed state is announced from
-                // aria-pressed, and the count is read once, not twice.
-                aria-label={`${filter.label}, ${filter.count}`}
-                onClick={() => onToggleQuickFilter(filter.key)}
-              >
-                {filter.label}
-                <QuickCount aria-hidden="true">
-                  {filter.count.toLocaleString("en-GB")}
-                </QuickCount>
-              </QuickToggle>
-            ))}
-
         {/* One slot, two jobs. The search input is kept mounted underneath
             rather than swapped out, so a half-typed query survives a stray
             row click and comes back when the selection clears. */}
@@ -293,6 +304,31 @@ export function LedgerControls({
           </>
         ) : null}
       </Row>
+
+      <Strip
+        role="group"
+        aria-label="Show"
+        aria-hidden={hasSelection || undefined}
+        inert={hasSelection}
+      >
+        {/* aria-hidden: the group is already named Show. */}
+        <StripLabel aria-hidden="true">Show</StripLabel>
+        {quickFilters.map((filter) => (
+          <Pill
+            key={filter.key}
+            type="button"
+            aria-pressed={filter.isPressed}
+            // A constant name: the pressed state is announced from
+            // aria-pressed, and the count is read once, not twice.
+            aria-label={`${filter.label}, ${filter.countLabel}`}
+            onClick={() => onToggleQuickFilter(filter.key)}
+          >
+            {filter.isPressed ? <span aria-hidden="true">✓</span> : null}
+            {filter.label}
+            <PillCount aria-hidden="true">{filter.countLabel}</PillCount>
+          </Pill>
+        ))}
+      </Strip>
 
       {chips.length > 0 && (
         <ChipRow aria-label="Active filters">
