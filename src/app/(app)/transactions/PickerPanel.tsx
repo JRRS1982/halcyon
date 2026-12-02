@@ -132,20 +132,20 @@ export function PickerPanel({ title, onClose, children }: Props) {
 
   useEffect(() => {
     const visual = window.visualViewport;
-    const fit = () => {
+    const fitToKeyboard = () => {
       setInset(keyboardInset(window.innerHeight, visual));
       setVisibleHeight(visual?.height ?? window.innerHeight);
     };
-    fit();
-    visual?.addEventListener("resize", fit);
-    visual?.addEventListener("scroll", fit);
-    window.addEventListener("resize", fit);
+    fitToKeyboard();
+    visual?.addEventListener("resize", fitToKeyboard);
+    visual?.addEventListener("scroll", fitToKeyboard);
+    window.addEventListener("resize", fitToKeyboard);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      visual?.removeEventListener("resize", fit);
-      visual?.removeEventListener("scroll", fit);
-      window.removeEventListener("resize", fit);
+      visual?.removeEventListener("resize", fitToKeyboard);
+      visual?.removeEventListener("scroll", fitToKeyboard);
+      window.removeEventListener("resize", fitToKeyboard);
       document.body.style.overflow = overflow;
     };
   }, []);

@@ -93,15 +93,15 @@ test.describe("Ledger on a phone", () => {
   });
 });
 
-// A row near the foot of a phone opens its category picker upward. The ledger
-// sits in a scroller that clips its overflow, and the picker used to be laid
-// out inside it, so everything above the scroller's top edge — the search box
-// and the first options — was cut off under the controls card.
+// A row near the foot of a phone used to open its category picker upward,
+// inside the ledger's clipping scroller, so the search box and the first
+// options were cut off under the controls card. On a phone the picker is now
+// a panel from the foot of the screen, outside every scroller.
 for (const viewport of [PHONE, { width: 390, height: 667 }]) {
   test.describe(`Category picker on a ${viewport.width}×${viewport.height} phone`, () => {
     test.use({ viewport });
 
-    test("opening upward keeps the search box and options on screen", async ({
+    test("the picker's search box and options are on screen", async ({
       page,
       db,
     }) => {
@@ -131,8 +131,10 @@ for (const viewport of [PHONE, { width: 390, height: 667 }]) {
         .getByRole("button", { name: /Uncategori[sz]ed/ })
         .click();
 
-      const popover = page.getByTestId("combobox-popover");
-      await expect(popover).toHaveAttribute("data-side", "above");
+      const popover = page.getByRole("dialog", {
+        name: "Category for Supermarket weekly shop",
+      });
+      await expect(popover).toBeVisible();
 
       // Hit-test rather than measure: a clipped element still has a box, but
       // the point at its centre belongs to whatever is painted there instead.
