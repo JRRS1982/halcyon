@@ -47,6 +47,14 @@ Pipeline: parse the file in the browser, `previewImport`, user reviews left-out 
 
 Choosing a category or a transfer, singly or in bulk, also approves the row.
 
+### Undo
+
+Every category change in the ledger (a category, a transfer, or a new category or account created and assigned, singly or in bulk) says what it did in the corner: `TESCO STORES 3021 → Groceries`, or `3 rows → Transfer to Savings`. The message carries `Undo`, and `Ctrl+Z` / `Cmd+Z` does the same while it is showing, except while focus is in a text field or the category picker's box, which keep their own undo. It is the notice the Possible transfers view uses (see [ledger-filters.md](ledger-filters.md)): eight seconds, a bar that drains over them, both paused while the pointer or keyboard focus is on it, and a newer change replaces it, so Undo always reverses the latest one. On a phone it spans the width inside the gutter, above the home bar.
+
+The ledger remembers what each row held before (category, transfer, and whether it was still pencilled) and what the change set (`src/lib/transactions/categoryUndo.ts`). Undo hands both to `restoreRows`, which puts a row back only if it is the user's and still holds exactly what the change set: a row changed since, in another tab say, keeps its newer change, and the message says how many did. A category deleted since can still go back (the row held it); a transfer to an account archived since cannot. Undo leaves a newly created category or account in place.
+
+Changed rows stay where they were until the query changes, even when the filter (`Uncategorised only`, `To approve only`) no longer lists them: each flashes green (`positive-soft`; not under reduced motion), and a row the refreshed page no longer lists greys out with a tick. Rows the refreshed page newly lists join at the end, so none is passed over. After a bulk change the search box clears for the next batch, which is a new query, so the kept rows go then.
+
 ## Approval
 
 A pencilled row (a category with `isCategoryConfirmed = false`) still counts in the budget; approval only records that the user agrees with it. `setCategoryApproval` flips the flag:

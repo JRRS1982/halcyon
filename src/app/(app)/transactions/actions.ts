@@ -1147,6 +1147,106 @@ export async function unmarkPairsAsTransfer(
   };
 }
 
+const restoreRowsSchema = z.object({
+  rows: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        before: rowTagSchema,
+        after: rowTagSchema,
+      }),
+    )
+    .min(1)
+    .max(500),
+});
+
+// The Undo after a category change in the ledger: puts each row back to what
+// it held before, in one transaction.
+//
+// Like unmarkPairsAsTransfer, what the rows held comes back from the browser
+// and is checked like any other input. A row is put back, and its id returned
+// in `restored`, only if it is the user's, live, and still holds exactly what
+// the change set (a row changed since keeps its newer change), and it goes
+// back to nothing, to a category of the user's (deleted since is fine: the row
+// held it), or to a transfer to another live account of the user's. Every
+// other row comes back in `skipped`, counted from the writes.
+export async function restoreRows(
+  input: z.input<typeof restoreRowsSchema>,
+): Promise<{ restored: string[]; skipped: string[] }> {
+  const userId = await requireTransactionsEnabled();
+  const { rows } = restoreRowsSchema.parse(input);
+  const ids = rows.map((row) => row.id);
+  const named = (values: (string | null)[]) =>
+    values.filter((id): id is string => id !== null);
+
+  const restored = await prisma.$transaction(async (tx) => {
+    // Locked in id order, so a save from another tab waits rather than
+    // landing between the check and the write.
+    await tx.$queryRaw`
+      SELECT id FROM "Transaction"
+      WHERE id = ANY(${ids}::uuid[]) AND "userId" = ${userId}::uuid
+      ORDER BY id
+      FOR UPDATE`;
+    const [owned, categories, accounts] = await Promise.all([
+      tx.transaction.findMany({
+        where: { id: { in: ids }, userId, deletedAt: null },
+        select: { id: true, accountId: true },
+      }),
+      tx.category.findMany({
+        where: {
+          userId,
+          id: { in: named(rows.map((row) => row.before.categoryId)) },
+        },
+        select: { id: true },
+      }),
+      tx.account.findMany({
+        where: {
+          userId,
+          deletedAt: null,
+          id: { in: named(rows.map((row) => row.before.transferAccountId)) },
+        },
+        select: { id: true },
+      }),
+    ]);
+    const accountOf = new Map(owned.map((row) => [row.id, row.accountId]));
+    const ownCategories = new Set(categories.map((category) => category.id));
+    const liveAccounts = new Set(accounts.map((account) => account.id));
+
+    const written: string[] = [];
+    for (const { id, before, after } of rows) {
+      const accountId = accountOf.get(id);
+      if (accountId === undefined) continue;
+      if (before.categoryId !== null && !ownCategories.has(before.categoryId))
+        continue;
+      if (
+        before.transferAccountId !== null &&
+        (!liveAccounts.has(before.transferAccountId) ||
+          before.transferAccountId === accountId)
+      )
+        continue;
+      const { count } = await tx.transaction.updateMany({
+        where: {
+          id,
+          userId,
+          deletedAt: null,
+          categoryId: after.categoryId,
+          transferAccountId: after.transferAccountId,
+          isCategoryConfirmed: after.isCategoryConfirmed,
+        },
+        data: before,
+      });
+      if (count === 1) written.push(id);
+    }
+    return written;
+  });
+
+  revalidatePath("/transactions");
+  revalidatePath("/budget");
+  revalidatePath("/dashboard");
+  const back = new Set(restored);
+  return { restored, skipped: ids.filter((id) => !back.has(id)) };
+}
+
 export type DismissOutcome =
   | { ok: true; dismissed: number; skipped: { outId: string; inId: string }[] }
   | { ok: false; reason: string };

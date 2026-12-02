@@ -46,6 +46,7 @@ export const theme = {
     bodyOnBand: cssVar("bodyOnBand"),
     hairlineBand: cssVar("hairlineBand"),
     positive: cssVar("positive"),
+    positiveSoft: cssVar("positiveSoft"),
     negative: cssVar("negative"),
     focus: cssVar("focus"),
     hover: cssVar("hover"),
