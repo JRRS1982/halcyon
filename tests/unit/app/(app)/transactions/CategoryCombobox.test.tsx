@@ -267,6 +267,23 @@ describe("CategoryCombobox create", () => {
     expect(onCreateAccount).toHaveBeenCalledWith("Pets");
   });
 
+  test("Escape from the choice closes the picker and returns focus", () => {
+    renderit();
+    const input = openPopup();
+    fireEvent.change(input, { target: { value: "Pets" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: "Spending category" }),
+      { key: "Escape" },
+    );
+
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /uncategorised/i }),
+    ).toHaveFocus();
+  });
+
   test("no Account choice when transfers are off", () => {
     renderit();
     const input = openPopup();

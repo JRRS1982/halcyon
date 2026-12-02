@@ -707,6 +707,12 @@ export function CategoryCombobox({
           data-align={placement.align}
           data-side={placement.side}
           data-testid="combobox-popover"
+          onKeyDown={(e) => {
+            // Esc from the Create choice; the search box handles its own.
+            if (e.key !== "Escape" || e.defaultPrevented) return;
+            e.preventDefault();
+            close();
+          }}
         >
           {body}
         </Popover>
