@@ -29,6 +29,7 @@ export type ColorToken =
   | "bodyOnBand"
   | "hairlineBand"
   | "positive"
+  | "positiveSoft"
   | "negative"
   | "focus"
   | "hover"
@@ -91,6 +92,9 @@ export const lightPalette: Palette = {
   // Sign colours double as text on amount cells, so they answer to the same
   // 4.5:1 floor.
   positive: "#0B6A4C",
+  // The flash on a ledger row just recategorised: a wash of the sign green
+  // that every text token still clears 4.5:1 on.
+  positiveSoft: "#D9EFE4",
   negative: "#A3271F",
   focus: "#1B4E8A",
   // The fill of the control under the pointer. Cool where every surface is
@@ -154,6 +158,7 @@ export const darkPalette: Palette = {
   bodyOnBand: "#D3C5B8",
   hairlineBand: "#4A3F37",
   positive: "#5FC79C",
+  positiveSoft: "#1E3329",
   negative: "#F38E80",
   // Light, so the ring reads against a dark page — the mirror of the light
   // mode's near-black ring on white.

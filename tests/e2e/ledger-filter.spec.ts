@@ -9,10 +9,11 @@ import {
 } from "./_helpers/fixtures";
 
 // Regression: categorising a row while the "Uncategorised only" filter is on
-// must keep the filtered view — the just-categorised row should drop out and
-// stay out. The bug was that setTransactionCategory's revalidatePath re-rendered
-// the page server-side with the *unfiltered* first page, and the ledger's
-// re-sync effect adopted it wholesale, flashing every categorised row back in.
+// must keep the filtered view. The bug was that setTransactionCategory's
+// revalidatePath re-rendered the page server-side with the *unfiltered* first
+// page, and the ledger's re-sync effect adopted it wholesale, flashing every
+// categorised row back in. The row just categorised stays on screen (so its
+// Undo is in reach) until the view changes; then it is gone.
 
 test.describe("ledger uncategorized filter", () => {
   test.beforeEach(({ browserName }) => {
@@ -67,8 +68,11 @@ test.describe("ledger uncategorized filter", () => {
       page.getByRole("button", { name: "Create & assign" }).click(),
     );
 
-    // Once the write has answered, A must be gone (now categorised) and B must
-    // remain — the filter must survive the re-render.
+    // Once the write has answered, A is kept where it was and B remains —
+    // the filter survives the re-render. Reloading lets A go.
+    await expect(rowB).toHaveCount(1);
+    await expect(rowA).toHaveCount(1);
+    await page.reload();
     await expect(rowB).toHaveCount(1);
     await expect(rowA).toHaveCount(0);
   });

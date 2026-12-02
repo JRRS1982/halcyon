@@ -72,6 +72,7 @@ const groupOf: Record<ColorToken, GroupName> = {
   hairlineBand: "line",
 
   positive: "sign",
+  positiveSoft: "sign",
   negative: "sign",
 
   chartRate: "chart",
