@@ -76,6 +76,17 @@ overrides:
   # effect, which validates our own prisma.config.ts at CLI/config-load time
   # and never matches a template-literal schema against user input.
   effect: ">=3.22.1 <4.0.0"
+  # GHSA-ghv9-86vm-4v8m (critical) is patched in 7.1.0, within the 7.x line and
+  # with the same three dependencies, so the floor moves and the line stays put.
+  # No prisma release avoids it: 7.10.1 is the newest 7.x and pins
+  # @prisma/dev → foreground-child 3.x → cross-spawn 7.0.x. Tree: prisma →
+  # @prisma/dev (the CLI's local dev server) plus jest → execa and
+  # glob → foreground-child, all spawning our own fixed commands.
+  cross-spawn: ">=7.1.0 <8.0.0"
+  # GHSA-37g9-w4hg-h9qr (unbounded automatic pong responses → memory DoS) is
+  # patched in 8.23.0, within the current 8.x line. Dev-only tree:
+  # jest-environment-jsdom → jsdom → ws, which never opens a socket in tests.
+  ws: ">=8.23.0 <9.0.0"
 
 # Don't re-verify node_modules against the lockfile before `pnpm <script>`.
 # pnpm 11 added this pre-run check (pnpm 10 had none); in the dev container the
