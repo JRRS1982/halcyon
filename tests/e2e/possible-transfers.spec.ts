@@ -107,6 +107,18 @@ const approveAll = (page: import("@playwright/test").Page) =>
 const pairCheckbox = (page: import("@playwright/test").Page) =>
   page.getByRole("checkbox", { name: /Select pair Everyday → Rainy Day/ });
 
+// Ticks the pair, clicking again until the selection bar shows it took. The
+// box is server-rendered, so a tick that lands before React hydrates flips the
+// box on screen with no handler behind it: nothing is selected, and check()
+// still passes because the box reads as ticked.
+const selectPair = async (page: import("@playwright/test").Page) => {
+  const selection = page.getByText("2 selected");
+  await expect(async () => {
+    if (!(await selection.isVisible())) await pairCheckbox(page).click();
+    await expect(selection).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+};
+
 test.describe("possible transfers", () => {
   test.beforeEach(({ browserName }) => {
     test.skip(browserName !== "chromium", "journey runs on chromium only");
@@ -127,8 +139,7 @@ test.describe("possible transfers", () => {
       page.getByRole("button", { name: "Remove filter: Possible transfers" }),
     ).toBeVisible();
 
-    await pairCheckbox(page).check();
-    await expect(page.getByText("2 selected")).toBeVisible();
+    await selectPair(page);
     await withServerAction(page, () =>
       page.getByRole("button", { name: "Mark as transfer" }).click(),
     );
@@ -235,7 +246,7 @@ test.describe("possible transfers", () => {
     await seedPair(db);
 
     await page.goto("/transactions?pairs=1");
-    await pairCheckbox(page).check();
+    await selectPair(page);
     await withServerAction(page, () =>
       page.getByRole("button", { name: "Not a transfer" }).click(),
     );
