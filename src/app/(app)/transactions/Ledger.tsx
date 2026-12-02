@@ -1742,8 +1742,13 @@ export function Ledger({
               defaultType={tx.amount < 0 ? "EXPENSE" : "INCOME"}
               transfersEnabled={transfersEnabled}
               subject={tx.description}
+              // Only for a row with nothing yet: a filed row's own filing is
+              // its merchant's latest, so it would only suggest itself.
               suggestion={
-                pickerHints.suggestions[descriptionKey(tx.description)] ?? null
+                tx.categoryId === null && tx.transferAccountId === null
+                  ? (pickerHints.suggestions[descriptionKey(tx.description)] ??
+                    null)
+                  : null
               }
               recentIds={pickerHints.recentIds}
               // A ticked row speaks for the whole selection: its
