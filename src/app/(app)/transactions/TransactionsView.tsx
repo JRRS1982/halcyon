@@ -165,6 +165,7 @@ export function TransactionsView({
         numberFormat={numberFormat}
         reviewAction={approveAll}
         filterNames={filterNames}
+        quickFilterCounts={{ uncategorized: uncategorizedCount }}
       />
     </Shell>
   );

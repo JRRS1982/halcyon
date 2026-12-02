@@ -16,6 +16,10 @@ import styled from "styled-components";
 import { Button } from "@/components/ui/Button";
 import { hoverFill, reach } from "@/lib/pointer";
 import type { ActiveFilter } from "@/lib/transactions/activeFilters";
+import type {
+  QuickFilterKey,
+  QuickFilterView,
+} from "@/lib/transactions/quickFilters";
 
 // No top padding: the section head above already opens the space, and the
 // gap under it should match the one under "Add transactions".
@@ -86,6 +90,52 @@ const FilterBadge = styled.span`
   line-height: 1;
 `;
 
+// A one-click shortcut to a drawer filter. Pressed, it fills with the accent,
+// so the ledger reads as narrowed at a glance; its chip still appears below.
+const QuickToggle = styled.button`
+  display: inline-flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.sm};
+  padding: ${({ theme }) => theme.spacing.sm}
+    ${({ theme }) => theme.spacing.md};
+  /* fieldBorder, as the search box: a control's edge needs 3:1. */
+  border: 1px solid ${({ theme }) => theme.colors.fieldBorder};
+  border-radius: ${({ theme }) => theme.rounded.sm};
+  background: ${({ theme }) => theme.colors.field};
+  color: ${({ theme }) => theme.colors.ink};
+  font-family: ${({ theme }) => theme.typography.control.family};
+  font-size: ${({ theme }) => theme.typography.control.size};
+  font-weight: ${({ theme }) => theme.typography.control.weight};
+  cursor: pointer;
+  white-space: nowrap;
+
+  ${hoverFill}
+
+  /* Doubled class to outrank hoverFill: a pressed toggle keeps its fill under
+     the pointer rather than turning pale behind canvas-coloured text. */
+  &&[aria-pressed="true"] {
+    border-color: ${({ theme }) => theme.colors.accent};
+    background: ${({ theme }) => theme.colors.accent};
+    color: ${({ theme }) => theme.colors.canvas};
+  }
+
+  ${reach}
+`;
+
+const QuickCount = styled.span`
+  padding: 1px 7px;
+  border-radius: ${({ theme }) => theme.rounded.full};
+  background: ${({ theme }) => theme.colors.canvasSoft};
+  color: ${({ theme }) => theme.colors.accent};
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+
+  [aria-pressed="true"] > & {
+    background: ${({ theme }) => theme.colors.canvas};
+  }
+`;
+
 const Search = styled.input`
   width: 100%;
   padding: ${({ theme }) => theme.spacing.sm}
@@ -142,6 +192,8 @@ export function LedgerControls({
   chips,
   onClearFilter,
   onOpenFilters,
+  quickFilters,
+  onToggleQuickFilter,
   selectedCount,
   onClearSelection,
   onDelete,
@@ -155,6 +207,9 @@ export function LedgerControls({
   chips: ActiveFilter[];
   onClearFilter: (chip: ActiveFilter) => void;
   onOpenFilters: () => void;
+  /** One-click shortcuts to drawer filters, shown beside Filters. */
+  quickFilters: QuickFilterView[];
+  onToggleQuickFilter: (key: QuickFilterKey) => void;
   selectedCount: number;
   onClearSelection: () => void;
   onDelete: () => void;
@@ -190,6 +245,25 @@ export function LedgerControls({
             ) : null}
           </FilterButton>
         )}
+
+        {hasSelection
+          ? null
+          : quickFilters.map((filter) => (
+              <QuickToggle
+                key={filter.key}
+                type="button"
+                aria-pressed={filter.isPressed}
+                // A constant name: the pressed state is announced from
+                // aria-pressed, and the count is read once, not twice.
+                aria-label={`${filter.label}, ${filter.count}`}
+                onClick={() => onToggleQuickFilter(filter.key)}
+              >
+                {filter.label}
+                <QuickCount aria-hidden="true">
+                  {filter.count.toLocaleString("en-GB")}
+                </QuickCount>
+              </QuickToggle>
+            ))}
 
         {/* One slot, two jobs. The search input is kept mounted underneath
             rather than swapped out, so a half-typed query survives a stray
