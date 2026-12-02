@@ -218,12 +218,12 @@ test.describe("ledger controls card and total row", () => {
   });
 });
 
-// The one-click Uncategorised toggle beside Filters is the drawer's own
-// ?uncat=1. Rows are seeded straight into the database: the journey under test
-// is the toggle and the chip, not the import. A URL change, not a server
-// action, so it runs on every engine.
-test.describe("uncategorised quick toggle", () => {
-  test("one click narrows to uncategorised rows, and a second undoes it", async ({
+// The Show strip's pills are the drawer's own ?uncat=1, ?check=1 and ?pairs=1.
+// Rows are seeded straight into the database: the journey under test is each
+// pill and its chip, not the import. A URL change, not a server action, so it
+// runs on every engine.
+test.describe("Show strip of quick filters", () => {
+  test("each pill narrows the ledger with its chip, and a second click undoes it", async ({
     page,
     db,
   }) => {
@@ -234,53 +234,88 @@ test.describe("uncategorised quick toggle", () => {
     const category = await db.category.findFirstOrThrow({
       where: { userId: user.id, type: "EXPENSE", deletedAt: null },
     });
-    const account = await db.account.create({
-      data: {
-        userId: user.id,
-        name: "Quick Toggle Account",
-        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
-      },
+    const account = (name: string) =>
+      db.account.create({
+        data: {
+          userId: user.id,
+          name,
+          ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+        },
+      });
+    const current = await account("Strip Current");
+    const savings = await account("Strip Savings");
+    const row = (description: string, extra: object = {}) => ({
+      userId: user.id,
+      accountId: current.id,
+      date: new Date("2026-03-05"),
+      amount: -4.2,
+      description,
+      ...extra,
     });
     await db.transaction.createMany({
       data: [
-        {
-          userId: user.id,
-          accountId: account.id,
-          date: new Date("2026-03-05"),
-          amount: -4.2,
-          description: "Needs a category",
-        },
-        {
-          userId: user.id,
-          accountId: account.id,
-          date: new Date("2026-03-06"),
-          amount: -9.8,
-          description: "Already filed",
+        row("Needs a category"),
+        row("Pencilled in", {
           categoryId: category.id,
+          isCategoryConfirmed: false,
+        }),
+        row("Already filed", { categoryId: category.id }),
+        row("Moved to savings", {
+          amount: -300,
+          categoryId: category.id,
+        }),
+        {
+          ...row("Arrived from current", {
+            amount: 300,
+            categoryId: category.id,
+          }),
+          accountId: savings.id,
         },
       ],
     });
     await page.goto("/transactions");
 
-    const toggle = page.getByRole("button", { name: "Uncategorised, 1" });
-    const uncategorised = page.locator("tr", { hasText: "Needs a category" });
+    const strip = page.getByRole("group", { name: "Show" });
     const filed = page.locator("tr", { hasText: "Already filed" });
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect(filed).toHaveCount(1);
+    const cases = [
+      {
+        name: "Uncategorised, 1",
+        chip: "Uncategorised",
+        shown: ["Needs a category"],
+      },
+      {
+        name: "To approve, 2",
+        chip: "To approve",
+        shown: ["Needs a category", "Pencilled in"],
+      },
+      {
+        name: "Possible transfers, 1",
+        chip: "Possible transfers",
+        shown: ["Moved to savings", "Arrived from current"],
+      },
+    ];
+    for (const { name, chip, shown } of cases) {
+      const pill = strip.getByRole("button", { name });
+      const remove = page.getByRole("button", {
+        name: `Remove filter: ${chip}`,
+      });
+      await expect(pill).toHaveAttribute("aria-pressed", "false");
+      await expect(filed).toHaveCount(1);
 
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    await expect(
-      page.getByRole("button", { name: "Remove filter: Uncategorised" }),
-    ).toBeVisible();
-    await expect(uncategorised).toHaveCount(1);
-    await expect(filed).toHaveCount(0);
+      await pill.click();
+      await expect(pill).toHaveAttribute("aria-pressed", "true");
+      await expect(remove).toBeVisible();
+      await expect(filed).toHaveCount(0);
+      for (const description of shown) {
+        await expect(page.locator("tr", { hasText: description })).toHaveCount(
+          1,
+        );
+      }
 
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect(
-      page.getByRole("button", { name: "Remove filter: Uncategorised" }),
-    ).toHaveCount(0);
-    await expect(filed).toHaveCount(1);
+      await pill.click();
+      await expect(pill).toHaveAttribute("aria-pressed", "false");
+      await expect(remove).toHaveCount(0);
+      await expect(filed).toHaveCount(1);
+    }
   });
 });

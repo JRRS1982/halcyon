@@ -5,7 +5,7 @@
 - All filter state lives in the URL — shareable, bookmarkable, back-button aware
 - Amount filter matches magnitude (absolute value), not sign — £50 matches both debit and credit
 - The drawer badge shows the count of active non-search filters
-- An `Uncategorised` toggle beside Filters is a one-click shortcut to the drawer's own `?uncat=1`, with the user's uncategorised count
+- A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, with the user's whole-ledger count
 - `ledgerWhere()` in `src/lib/transactions/` is the single pure predicate composing all filters
 - Possible transfers are found on read across every row, shown pair by pair, and never change a total
 - Each pair's transfer is suggested in pencil and approved in one click; a second click puts the rows back
@@ -43,8 +43,9 @@ parameterised SQL lookup fenced on the user, and passes the ids it finds into
 own filter. It is the one filter that stays outside the drawer — it is
 a single gesture, it is debounced, and the controls card gives it a permanent
 home. Everything else, both status toggles included, lives in the drawer and
-reports itself as a chip. *Uncategorised only* also has a one-click shortcut on
-the controls row — see [Quick filters](#quick-filters).
+reports itself as a chip. *Uncategorised only*, *To approve only* and *Possible
+transfers* also have one-click pills in the Show strip — see
+[Quick filters](#quick-filters).
 
 ## Counted in budget
 
@@ -302,7 +303,7 @@ tab-hunt away. One click sends at most `MAX_PAIRS_PER_ACTION` (250) pairs.
 | [`src/lib/transactions/dismissWithinCap.ts`](../../src/lib/transactions/dismissWithinCap.ts) | the one writer of dismissals: prune, cap, store |
 | [`src/app/(app)/transactions/PairSummary.tsx`](../../src/app/(app)/transactions/PairSummary.tsx) | a pair's summary line, its bracket and its Approve transfer button |
 | [`src/lib/transactions/activeFilters.ts`](../../src/lib/transactions/activeFilters.ts) | query → chips + badge count |
-| [`src/lib/transactions/quickFilters.ts`](../../src/lib/transactions/quickFilters.ts) | chips + counts → the quick toggles, and each one's URL patch |
+| [`src/lib/transactions/quickFilters.ts`](../../src/lib/transactions/quickFilters.ts) | chips + counts → the Show strip's pills, and each one's URL patch |
 | [`src/lib/transactions/dateRanges.ts`](../../src/lib/transactions/dateRanges.ts) | the one-tap presets, on an injected `today` |
 | [`src/app/(app)/transactions/FilterDrawer.tsx`](../../src/app/(app)/transactions/FilterDrawer.tsx) | the drawer, on the shared `Drawer` chrome |
 | [`src/app/(app)/transactions/Ledger.tsx`](../../src/app/(app)/transactions/Ledger.tsx) | the button, badge and chip row |
@@ -321,7 +322,7 @@ own section. The card is contextual:
 
 | | Card contents |
 |---|---|
-| Nothing selected | `Filters ⌄` (with count badge) · `Uncategorised N` toggle · search box · `Approve all N suggested` (when any are pencilled) · active-filter chips |
+| Nothing selected | `Filters ⌄` (with count badge) · search box · `Approve all N suggested` (when any are pencilled), then the Show strip, then active-filter chips |
 | Nothing selected (Possible transfers) | as above, with `Approve all N` / `✓ All approved` for the pairs in place of `Approve all N suggested` |
 | Rows selected | `N selected` · **categorize box** · `Delete…` · `Clear` |
 | Pairs selected (Possible transfers) | as above, plus `Mark as transfer` · `Not a transfer` (or `Unhide` among hidden pairs) before `Delete…` |
@@ -339,31 +340,53 @@ always mounted, so the table does not jump.
 
 ### Quick filters
 
-Between `Filters` and the search box sits a toggle, `Uncategorised`, with the
-count of the user's uncategorised rows (no category and no transfer, every
-month — the same number as the page's standfirst and the dashboard checklist).
-One click narrows the ledger to them; a second click puts it back.
+Under the search box sits a strip labelled **Show**, with one pill per
+shortcut:
 
-It is not a second filter. It is the drawer's own `?uncat=1`:
+| Pill | Param | Count |
+|---|---|---|
+| Uncategorised | `?uncat=1` | no category and no transfer (`countUncategorized`, the same number as the page's standfirst and the dashboard checklist) |
+| To approve | `?check=1` | the drawer's own To approve predicate (`countToApprove`, which counts `ledgerWhere` with `onlyToCheck`) |
+| Possible transfers | `?pairs=1` | the pairs the view lists with no other filter, less the hidden ones (`countPossibleTransfers`) |
+
+One click narrows the ledger; a second puts it back. Pills combine, as the
+drawer's settings do.
+
+A pill is not a second filter. It is the drawer's own param:
 
 - **Pressed** is read off the active-filter chips, so it is pressed exactly
-  when the `Uncategorised` chip shows. Removing the chip, or unticking the
-  drawer's *Uncategorised only*, un-presses it.
+  when its chip shows. Removing the chip, or unticking the drawer's setting,
+  un-presses it.
 - **Unpressing** applies that chip's own `clear`, so it clears what the chip
-  would and nothing else. Both directions go back to page one.
+  would and nothing else (Possible transfers also leaves the hidden-pairs
+  view). Both directions go back to page one.
 
-The count is the whole ledger's, not the current query's: it does not shrink as
-other filters narrow the rows. At zero the toggle stays, showing 0, so the row
-does not jump when the last row is filed.
+A unit test round-trips each pill's param through the drawer's own
+`draftFrom`/`paramsFrom`, so the two cannot drift.
 
-Pressed, it fills with the accent; unpressed, it is outlined with the count in
-a small pill. Its accessible name is constant (`Uncategorised, 12`) and
-`aria-pressed` carries the state. Like `Filters`, it steps aside while rows are
-selected. At phone width the row wraps rather than overflowing.
+**Counts are the whole ledger's**, not the current query's: they do not
+shrink as other filters narrow the rows. All three are fenced on the user and
+run in the page's `Promise.all`, beside the page query, so the strip renders
+with the page. A pill at zero stays, showing 0. Possible transfers counts a pair
+the user already approved, since the view still lists it; with transfers off
+its pill is gone, as the drawer's toggle is.
 
-`QUICK_FILTERS` is a list, so another shortcut (*To approve*, *Possible
-transfers*) is one entry there, keyed to its chip, plus its count from the
-server. Only *Uncategorised* ships today.
+`QuickFilterCounts` requires a count for every pill (`null` leaves one out), so
+a new pill cannot show 0 by omission. The count is formatted once
+(`1,234`), and the pill's text and its accessible name both use it.
+
+**Look:** rounded, outlined in `fieldBorder` (3:1 against the ground), filling
+on hover. Pressed, it fills with the accent and shows a tick. The accessible
+name is constant (`To approve, 15`) and `aria-pressed` carries the state.
+Counts use tabular figures, so a changing number barely moves the pill.
+
+**It never moves the table.** The strip is always mounted. While rows are
+selected it is hidden (`inert`, `visibility: hidden`) but keeps its height,
+as `Filters` steps aside. At phone width it stays one line and scrolls
+sideways inside itself; the page never gets wider than the screen.
+
+Adding a pill is one entry in `QUICK_FILTERS`, keyed to its chip, plus its
+count from the server.
 
 ## The table's own chrome
 

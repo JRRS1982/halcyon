@@ -3,7 +3,7 @@
 //
 // The drawer holds a draft and writes the URL once, on Apply. Six controls
 // each navigating on change would round-trip the server six times to reach one
-// state; the toolbar's search and uncategorized toggle stay live because they
+// state; the toolbar's search and the Show strip's pills stay live because they
 // are single gestures.
 "use client";
 
