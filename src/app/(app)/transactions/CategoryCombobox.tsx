@@ -275,7 +275,7 @@ type Props = {
 const NEW_SECTION = { EXPENSE: "VARIABLE", INCOME: "OTHER" } as const;
 
 // A row the keyboard can land on, in render order: an engine option, or the
-// Create row that stands in when nothing matches.
+// Create row listed last while no category has exactly the typed name.
 type NavOption = PickerOption | { kind: "create"; key: string };
 
 // The side and edge are chosen once, at open: the trigger can sit anywhere —

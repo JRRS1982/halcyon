@@ -247,6 +247,31 @@ describe("CategoryCombobox create", () => {
     ).not.toBeInTheDocument();
   });
 
+  test("ArrowDown reaches the Create row after the matches", () => {
+    const { onSelect } = renderit({
+      categories: [
+        {
+          id: "gas",
+          label: "Gas & electric",
+          type: "EXPENSE" as const,
+          section: "Fixed",
+        },
+      ],
+    });
+    const input = openPopup();
+    fireEvent.change(input, { target: { value: "Gas" } });
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expectHighlighted(/create/i);
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Spending category" }),
+    ).toHaveFocus();
+  });
+
   test("Enter on a new name beside a partial match asks what to create, filing nothing", () => {
     const { onSelect } = renderit({
       categories: [
