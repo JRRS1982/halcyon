@@ -318,4 +318,70 @@ test.describe("Show strip of quick filters", () => {
       await expect(filed).toHaveCount(1);
     }
   });
+
+  // Layout, so every engine runs it. Neither a selection nor a count growing
+  // into the thousands may change the strip's height and so move the table.
+  test("the strip keeps its height: on selecting, and as counts grow", async ({
+    page,
+    db,
+  }) => {
+    await signIn(page);
+    const user = await signedInUser(db);
+    const account = await db.account.create({
+      data: {
+        userId: user.id,
+        name: "Strip Layout",
+        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+      },
+    });
+    const rows = (count: number, from: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        userId: user.id,
+        accountId: account.id,
+        date: new Date("2026-03-05"),
+        amount: -(from + i),
+        description: `Unfiled ${from + i}`,
+      }));
+    await db.transaction.createMany({ data: rows(3, 1) });
+    await page.goto("/transactions");
+
+    const strip = page.getByLabel("Show");
+    const header = page.getByRole("columnheader", { name: /Description/ });
+    // The strip's own part only: its height, and the table's distance below
+    // it. (The controls row above swaps its contents on a selection, which is
+    // that row's business.)
+    const layout = async () => {
+      const box = await strip.boundingBox();
+      const table = await header.boundingBox();
+      if (!box || !table) throw new Error("strip or table not laid out");
+      return { height: box.height, below: table.y - (box.y + box.height) };
+    };
+    await expect(
+      strip.getByRole("button", { name: "Uncategorised, 3" }),
+    ).toBeVisible();
+    await expect(header).toBeVisible();
+    const before = await layout();
+    expect(before.height).toBeGreaterThan(0);
+    // To a twentieth of a pixel: engines round sub-pixel positions slightly
+    // differently between layouts, and a real shift is whole pixels.
+    const unmoved = {
+      height: expect.closeTo(before.height, 1),
+      below: expect.closeTo(before.below, 1),
+    };
+
+    await page.getByRole("checkbox", { name: "Select Unfiled 1" }).check();
+    await expect(strip).toHaveAttribute("inert", "");
+    await expect(strip).toBeHidden();
+    expect(await layout()).toEqual(unmoved);
+
+    await page.getByRole("button", { name: "Clear" }).click();
+    await expect(strip).toBeVisible();
+
+    await db.transaction.createMany({ data: rows(1231, 4) });
+    await page.reload();
+    await expect(
+      strip.getByRole("button", { name: "Uncategorised, 1,234" }),
+    ).toBeVisible();
+    expect(await layout()).toEqual(unmoved);
+  });
 });

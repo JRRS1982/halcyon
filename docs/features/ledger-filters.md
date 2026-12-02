@@ -304,6 +304,7 @@ tab-hunt away. One click sends at most `MAX_PAIRS_PER_ACTION` (250) pairs.
 | [`src/app/(app)/transactions/PairSummary.tsx`](../../src/app/(app)/transactions/PairSummary.tsx) | a pair's summary line, its bracket and its Approve transfer button |
 | [`src/lib/transactions/activeFilters.ts`](../../src/lib/transactions/activeFilters.ts) | query → chips + badge count |
 | [`src/lib/transactions/quickFilters.ts`](../../src/lib/transactions/quickFilters.ts) | chips + counts → the Show strip's pills, and each one's URL patch |
+| [`src/lib/transactions/filterDraft.ts`](../../src/lib/transactions/filterDraft.ts) | the drawer's draft ↔ URL params |
 | [`src/lib/transactions/dateRanges.ts`](../../src/lib/transactions/dateRanges.ts) | the one-tap presets, on an injected `today` |
 | [`src/app/(app)/transactions/FilterDrawer.tsx`](../../src/app/(app)/transactions/FilterDrawer.tsx) | the drawer, on the shared `Drawer` chrome |
 | [`src/app/(app)/transactions/Ledger.tsx`](../../src/app/(app)/transactions/Ledger.tsx) | the button, badge and chip row |
@@ -362,12 +363,15 @@ A pill is not a second filter. It is the drawer's own param:
   view). Both directions go back to page one.
 
 A unit test round-trips each pill's param through the drawer's own
-`draftFrom`/`paramsFrom`, so the two cannot drift.
+`draftFrom`/`paramsFrom` (`filterDraft.ts`), so the two cannot drift.
 
 **Counts are the whole ledger's**, not the current query's: they do not
 shrink as other filters narrow the rows. All three are fenced on the user and
 run in the page's `Promise.all`, beside the page query, so the strip renders
-with the page. A pill at zero stays, showing 0. Possible transfers counts a pair
+with the page. The pairing behind Possible transfers is a self-join over the
+whole ledger, and under `?pairs=1` one render needs it twice (the count and
+the view), so it is wrapped in React `cache()`: once per request, never shared
+between requests. With transfers off it does not run at all. A pill at zero stays, showing 0. Possible transfers counts a pair
 the user already approved, since the view still lists it; with transfers off
 its pill is gone, as the drawer's toggle is.
 

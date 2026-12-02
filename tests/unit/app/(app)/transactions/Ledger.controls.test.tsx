@@ -296,6 +296,18 @@ describe("Show strip", () => {
     renderLedger();
     selectRow("Greggs");
     expect(screen.queryByRole("group", { name: "Show" })).toBeNull();
-    expect(screen.getByLabelText("Show")).toBeInTheDocument();
+    const strip = screen.getByLabelText("Show");
+    // inert takes the pills out of the tab order and the pointer's reach;
+    // aria-hidden takes them out of the accessibility tree.
+    expect(strip).toHaveAttribute("inert");
+    expect(strip).toHaveAttribute("aria-hidden", "true");
+  });
+
+  test("comes back when the selection clears", () => {
+    renderLedger();
+    selectRow("Greggs");
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    const strip = screen.getByRole("group", { name: "Show" });
+    expect(strip).not.toHaveAttribute("inert");
   });
 });
