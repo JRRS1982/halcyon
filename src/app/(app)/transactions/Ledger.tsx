@@ -37,6 +37,7 @@ import {
   undoNotice,
 } from "@/lib/transactions/categoryUndo";
 import { MAX_PAIRS_PER_ACTION } from "@/lib/transactions/limits";
+import { descriptionKey } from "@/lib/transactions/memory";
 import {
   type LedgerUrlQuery,
   PAGE_SIZE,
@@ -72,6 +73,7 @@ import type {
   LedgerPage,
   LedgerPair,
   LedgerTransaction,
+  PickerHints,
   SortColumn,
   SortDir,
 } from "@/lib/transactions/server";
@@ -876,7 +878,12 @@ type LedgerProps = {
   /** Server-side counts for the quick filters (the user's whole ledger, not
    *  this query), e.g. uncategorised rows. */
   quickFilterCounts?: Partial<Record<QuickFilterKey, number>>;
+  /** What the category picker offers first: each merchant's last category
+   *  (keyed by descriptionKey) and the user's recent picks. */
+  pickerHints?: PickerHints;
 };
+
+const NO_HINTS: PickerHints = { suggestions: {}, recentIds: [] };
 
 export function Ledger({
   page,
@@ -889,6 +896,7 @@ export function Ledger({
   reviewAction,
   filterNames = { accounts: [], categories: [] },
   quickFilterCounts = {},
+  pickerHints = NO_HINTS,
 }: LedgerProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1733,6 +1741,11 @@ export function Ledger({
               ownAccountId={tx.accountId}
               defaultType={tx.amount < 0 ? "EXPENSE" : "INCOME"}
               transfersEnabled={transfersEnabled}
+              subject={tx.description}
+              suggestion={
+                pickerHints.suggestions[descriptionKey(tx.description)] ?? null
+              }
+              recentIds={pickerHints.recentIds}
               // A ticked row speaks for the whole selection: its
               // category box does what the controls card's does.
               onSelect={(categoryId) =>
@@ -1883,6 +1896,8 @@ export function Ledger({
             ownAccountId=""
             defaultType="EXPENSE"
             transfersEnabled={transfersEnabled}
+            subject={`${selected.size} selected`}
+            recentIds={pickerHints.recentIds}
             disabled={!hasSelection}
             placeholder="Set category…"
             fill

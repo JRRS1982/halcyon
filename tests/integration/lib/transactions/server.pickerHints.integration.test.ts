@@ -60,17 +60,13 @@ describe("getPickerHints (integration)", () => {
 
   test("recent picks are the latest distinct confirmed categories, newest first", async () => {
     const { category, filed } = await seed();
-    const [a, b, c, d] = await Promise.all(
-      ["A", "B", "C", "D"].map((label) => category(label)),
-    );
+    const a = await category("A");
+    const b = await category("B");
+    const c = await category("C");
+    const d = await category("D");
     // updatedAt follows write order, so these are written oldest pick first.
-    for (const [cat, n] of [
-      [a, 1],
-      [b, 2],
-      [a, 3],
-      [c, 4],
-      [d, 5],
-    ] as const) {
+    const picks = [a, b, a, c, d];
+    for (const [n, cat] of picks.entries()) {
       await filed(`Shop ${n}`, cat.id, "2026-10-01");
     }
 

@@ -14,6 +14,7 @@ import {
   getFilterNames,
   getLedgerAccounts,
   getOrProvisionCategories,
+  getPickerHints,
   getTransactionsPage,
 } from "@/lib/transactions/server";
 import { TransactionsView } from "./TransactionsView";
@@ -87,6 +88,11 @@ export default async function TransactionsPage({
     countSuggested(userId),
     getFilterNames(userId, query),
   ]);
+  // After the page, since the merchants it suggests for are this page's rows.
+  const pickerHints = await getPickerHints(
+    userId,
+    page.items.map((tx) => tx.description),
+  );
 
   return (
     <TransactionsView
@@ -101,6 +107,7 @@ export default async function TransactionsPage({
       currency={currency}
       numberFormat={numberFormat}
       filterNames={filterNames}
+      pickerHints={pickerHints}
     />
   );
 }

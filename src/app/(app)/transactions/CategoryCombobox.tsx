@@ -1,12 +1,17 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import styled from "styled-components";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import styled, { css } from "styled-components";
 import type { CategorySection } from "@/lib/categories/sections";
-import { sectionsFor } from "@/lib/categories/sections";
 import { appear } from "@/lib/motion";
 import { hoverFill } from "@/lib/pointer";
+import {
+  type PickerHint,
+  type PickerOption,
+  pickerGroups,
+} from "@/lib/transactions/picker";
 import type { LedgerCategory } from "@/lib/transactions/server";
+import { PHONE_QUERY, PickerPanel } from "./PickerPanel";
 
 // $fill: the picker takes the whole width of its slot and the size of a
 // form field, for the controls card, where it stands in for the search box.
@@ -84,62 +89,84 @@ const Popover = styled.div`
   display: flex;
   flex-direction: column;
   width: min(${POPOVER_WIDTH}px, calc(100vw - 24px));
-  background: ${({ theme }) => theme.colors.canvas};
+  background: ${({ theme }) => theme.colors.overlay};
   border: 1px solid ${({ theme }) => theme.colors.hairlineStrong};
   border-radius: ${({ theme }) => theme.rounded.sm};
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
   /* The list shrinks first; only when even the search box and the create
-     panel outgrow the room does the popover scroll, so Create stays reachable. */
+     choice outgrow the room does the popover scroll, so Create stays reachable. */
   overflow: hidden auto;
   ${appear}
 `;
 
-const SearchInput = styled.input`
+// $touch: the phone panel's sizes. 16px text stops iOS zooming into the
+// search, and 44px rows are what a thumb needs.
+const SearchInput = styled.input<{ $touch: boolean }>`
   width: 100%;
   border: none;
   border-bottom: 1px solid ${({ theme }) => theme.colors.fieldBorder};
   padding: ${({ theme }) => theme.spacing.sm}
     ${({ theme }) => theme.spacing.md};
+  background: ${({ theme }) => theme.colors.field};
+  color: ${({ theme }) => theme.colors.ink};
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
   font-size: 13px;
   outline: none;
   flex-shrink: 0;
+
+  ${({ $touch }) =>
+    $touch &&
+    css`
+      min-height: 44px;
+      font-size: 16px;
+    `}
 `;
 
-const List = styled.ul`
+const List = styled.ul<{ $touch: boolean }>`
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 260px;
+  max-height: ${({ $touch }) => ($touch ? "none" : "260px")};
   min-height: 0;
+  flex: ${({ $touch }) => ($touch ? "1 1 auto" : "0 1 auto")};
   overflow-y: auto;
+  overscroll-behavior: contain;
 `;
 
 const GroupHeading = styled.li`
-  padding: ${({ theme }) => theme.spacing.xs}
-    ${({ theme }) => theme.spacing.md};
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md}
+    ${({ theme }) => theme.spacing.xs};
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
   font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: ${({ theme }) => theme.colors.dim};
-  background: ${({ theme }) => theme.colors.canvasSoft};
 `;
 
-const Option = styled.li<{ $active?: boolean }>`
+const Option = styled.li<{ $active?: boolean; $touch: boolean }>`
   padding: ${({ theme }) => theme.spacing.sm}
     ${({ theme }) => theme.spacing.md};
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
-  font-size: 13px;
+  font-size: ${({ $touch }) => ($touch ? "16px" : "13px")};
+  min-height: ${({ $touch }) => ($touch ? "44px" : "0")};
   color: ${({ theme }) => theme.colors.ink};
   cursor: pointer;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
   background: ${({ $active, theme }) =>
     $active ? theme.colors.hover : "transparent"};
 
   ${hoverFill}
+`;
+
+// Every row keeps the tick's room, so names line up whether ticked or not.
+const Tick = styled.span`
+  flex: none;
+  width: 1em;
+  color: ${({ theme }) => theme.colors.positive};
+  font-weight: 700;
 `;
 
 // Names in ink: the group headings already split income, spending and
@@ -148,46 +175,45 @@ const OptionLabel = styled.span`
   color: ${({ theme }) => theme.colors.ink};
 `;
 
-const OptionMeta = styled.span`
-  color: ${({ theme }) => theme.colors.dim};
+const OptionMeta = styled.span<{ $isReason?: boolean }>`
+  margin-left: auto;
+  font-size: 12px;
+  color: ${({ $isReason, theme }) =>
+    $isReason ? theme.colors.positive : theme.colors.dim};
   white-space: nowrap;
 `;
 
-const CreatePanel = styled.div`
-  padding: ${({ theme }) => theme.spacing.md};
+const CreateLabel = styled.span`
+  color: ${({ theme }) => theme.colors.primary};
+  font-weight: 600;
+`;
+
+const CreateChoice = styled.div`
+  padding: ${({ theme }) => theme.spacing.sm} ${({ theme }) => theme.spacing.md};
   border-top: 1px solid ${({ theme }) => theme.colors.hairline};
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
-  background: ${({ theme }) => theme.colors.canvasSoft};
+  font-family: ${({ theme }) => theme.typography.bodyMd.family};
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.body};
   flex-shrink: 0;
 `;
 
-const CreateLine = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing.sm};
-  align-items: center;
-`;
-
-const MiniSelect = styled.select`
-  flex: 1;
-  padding: ${({ theme }) => theme.spacing.xs}
-    ${({ theme }) => theme.spacing.sm};
-  border: 1px solid ${({ theme }) => theme.colors.fieldBorder};
-  border-radius: ${({ theme }) => theme.rounded.sm};
-  font-family: ${({ theme }) => theme.typography.bodyMd.family};
-  font-size: 13px;
-`;
-
-const CreateButton = styled.button`
-  padding: ${({ theme }) => theme.spacing.xs}
-    ${({ theme }) => theme.spacing.md};
+const ChoiceButton = styled.button<{ $touch: boolean }>`
+  min-height: ${({ $touch }) => ($touch ? "44px" : "30px")};
+  padding: 0 ${({ theme }) => theme.spacing.md};
   border: 1px solid ${({ theme }) => theme.colors.primary};
   border-radius: ${({ theme }) => theme.rounded.sm};
-  background: ${({ theme }) => theme.colors.primary};
-  color: ${({ theme }) => theme.colors.onPrimary};
+  background: transparent;
+  color: ${({ theme }) => theme.colors.primary};
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
-  font-size: 13px;
+  font-size: ${({ $touch }) => ($touch ? "15px" : "13px")};
+  font-weight: 600;
   cursor: pointer;
+
+  ${hoverFill}
 `;
 
 export type NewCategoryInput = {
@@ -219,6 +245,13 @@ type Props = {
   ownAccountId: string;
   defaultType: "EXPENSE" | "INCOME";
   transfersEnabled: boolean;
+  // What is being categorised, for the phone panel's title:
+  // "Category for <subject>".
+  subject: string;
+  // The category this row's merchant was filed under last time, if any.
+  suggestion?: PickerHint | null;
+  // The categories the user picked most recently, newest first.
+  recentIds?: string[];
   disabled?: boolean;
   // Trigger text when nothing is chosen; defaults to "— Uncategorised —".
   placeholder?: string;
@@ -235,14 +268,14 @@ type Props = {
   onCreateAccount: (name: string) => void;
 };
 
-// A row the keyboard can land on, in render order. `label`/`meta`
-// drive the <Option> below; `run` is what Enter or a click does.
-type NavOption = {
-  key: string;
-  label: React.ReactNode;
-  meta?: string;
-  run: () => void;
-};
+// Where a category made from the picker lands. The picker asks only spending
+// or income; the section can be changed in Settings, and these are the
+// sections a one-off new category most often belongs in.
+const NEW_SECTION = { EXPENSE: "VARIABLE", INCOME: "OTHER" } as const;
+
+// A row the keyboard can land on, in render order: an engine option, or the
+// Create row that stands in when nothing matches.
+type NavOption = PickerOption | { kind: "create"; key: string };
 
 // The side and edge are chosen once, at open: the trigger can sit anywhere —
 // a table cell mid-pan, the controls card — and a popover that flipped while
@@ -307,10 +340,9 @@ const samePlacement = (a: Placement, b: Placement) =>
   a.offset === b.offset &&
   a.room === b.room;
 
-const byLabel = (a: { label: string }, b: { label: string }) =>
-  a.label.localeCompare(b.label);
-const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name);
+const isPhone = () =>
+  typeof window.matchMedia === "function" &&
+  window.matchMedia(PHONE_QUERY).matches;
 
 export function CategoryCombobox({
   categories,
@@ -320,6 +352,9 @@ export function CategoryCombobox({
   ownAccountId,
   defaultType,
   transfersEnabled,
+  subject,
+  suggestion = null,
+  recentIds = [],
   disabled,
   placeholder = "— Uncategorised —",
   fill = false,
@@ -331,6 +366,8 @@ export function CategoryCombobox({
   onCreateAccount,
 }: Props) {
   const [open, setOpen] = useState(false);
+  // The phone panel or the popover, decided at open.
+  const [isPanel, setIsPanel] = useState(false);
   const [placement, setPlacement] = useState<Placement>({
     align: "left",
     side: "below",
@@ -341,58 +378,69 @@ export function CategoryCombobox({
   const [query, setQuery] = useState("");
   // Index into the keyboard-navigable options below; -1 means none highlighted.
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [newType, setNewType] = useState<"EXPENSE" | "INCOME">(defaultType);
-  const [newSection, setNewSection] = useState<CategorySection | "">("");
+  // The Create row was chosen: asking what the new name is.
+  const [isCreating, setIsCreating] = useState(false);
+  const [today] = useState(() => new Date());
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
+  const choiceRef = useRef<HTMLButtonElement>(null);
   const listboxId = useId();
 
+  const reset = useCallback(() => {
+    setOpen(false);
+    setQuery("");
+    setActiveIndex(-1);
+    setIsCreating(false);
+  }, []);
+
+  // Closing by a choice, Esc or Cancel hands focus back to the trigger, so a
+  // keyboard user carries on from the row rather than from the top of the page.
+  const close = () => {
+    reset();
+    triggerRef.current?.focus({ preventScroll: true });
+  };
+
   const toggleOpen = () => {
-    const rect = open ? null : wrapRef.current?.getBoundingClientRect();
+    if (open) {
+      close();
+      return;
+    }
+    const phone = isPhone();
+    setIsPanel(phone);
+    const rect = phone ? null : wrapRef.current?.getBoundingClientRect();
     if (rect) setPlacement(anchorAt(rect, sideFor(rect), alignFor(rect)));
-    setOpen((o) => !o);
+    setOpen(true);
   };
 
   const current = categories.find((c) => c.id === value) ?? null;
   const transferAccount =
     transferAccounts.find((a) => a.id === transferAccountId) ?? null;
   const trimmed = query.trim();
-  const needle = trimmed.toLowerCase();
-
-  const matching = trimmed
-    ? categories.filter((c) => c.label.toLowerCase().includes(needle))
-    : categories;
-  const incomeMatches = matching
-    .filter((c) => c.type === "INCOME")
-    .sort(byLabel);
-  const expenseMatches = matching
-    .filter((c) => c.type === "EXPENSE")
-    .sort(byLabel);
-  const exact = categories.some((c) => c.label.toLowerCase() === needle);
-  const canCreate = trimmed.length > 0 && !exact;
+  const direction = defaultType === "EXPENSE" ? "out" : "in";
 
   // Transfer targets exclude the transaction's own account.
-  const transferable = transfersEnabled
-    ? transferAccounts.filter((a) => a.id !== ownAccountId).sort(byName)
-    : [];
-  const accountMatches = trimmed
-    ? transferable.filter((a) => a.name.toLowerCase().includes(needle))
-    : transferable;
-  // Split on kind, not re-derived: every account in accountMatches lands in
-  // exactly one of these two, so nothing is dropped. LIABILITY accounts are
-  // repayments; everything else — every ASSET, current/checking accounts
-  // included — is a Transfer, matching the single group's pre-split
-  // behaviour.
-  const liabilityMatches = accountMatches.filter((a) => a.kind === "LIABILITY");
-  const assetMatches = accountMatches.filter((a) => a.kind !== "LIABILITY");
-  const accountExact = transferable.some(
-    (a) => a.name.toLowerCase() === needle,
-  );
-  const canCreateAccount =
-    transfersEnabled && trimmed.length > 0 && !accountExact;
-
-  const sectionOptions = sectionsFor(newType);
+  const groups = pickerGroups({
+    categories,
+    accounts: transfersEnabled
+      ? transferAccounts.filter((a) => a.id !== ownAccountId)
+      : [],
+    direction,
+    query,
+    value,
+    transferAccountId,
+    isClearable: value !== null || alwaysClearable,
+    suggestion,
+    recentIds,
+    today,
+  });
+  const canCreate = trimmed.length > 0 && groups.length === 0;
+  const navGroups: { heading: string | null; options: NavOption[] }[] =
+    canCreate
+      ? [{ heading: null, options: [{ kind: "create", key: "create" }] }]
+      : groups;
+  const navOptions = navGroups.flatMap((g) => g.options);
 
   // Focus without the browser's own scroll: the popover is already on screen,
   // its list shortened to the room it has.
@@ -401,21 +449,24 @@ export function CategoryCombobox({
     inputRef.current?.focus({ preventScroll: true });
   }, [open]);
 
+  useEffect(() => {
+    if (isCreating) choiceRef.current?.focus();
+  }, [isCreating]);
+
   // A fixed popover stays put while the page or the ledger pans beneath it,
   // so it re-anchors to the trigger on every scroll and resize, keeping the
   // side and edge it opened on, and closes once the trigger is out of sight.
-  // Its own list scrolling moves nothing, so those events are skipped.
+  // Its own list scrolling moves nothing, so those events are skipped. The
+  // phone panel sits at the foot of the screen whatever scrolls.
   useEffect(() => {
-    if (!open) return;
+    if (!open || isPanel) return;
     const place = (e: Event) => {
       const wrap = wrapRef.current;
       if (!wrap) return;
       if (e.target instanceof Node && popoverRef.current?.contains(e.target))
         return;
       if (isOutOfSight(wrap)) {
-        setOpen(false);
-        setQuery("");
-        setActiveIndex(-1);
+        reset();
         return;
       }
       const rect = wrap.getBoundingClientRect();
@@ -430,7 +481,7 @@ export function CategoryCombobox({
       window.removeEventListener("scroll", place, { capture: true });
       window.removeEventListener("resize", place);
     };
-  }, [open]);
+  }, [open, isPanel, reset]);
 
   // Keep the highlighted option visible as arrow keys move it.
   useEffect(() => {
@@ -440,96 +491,22 @@ export function CategoryCombobox({
       ?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex, listboxId]);
 
-  const close = () => {
-    setOpen(false);
-    setQuery("");
-    setActiveIndex(-1);
-  };
-
-  const choose = (categoryId: string | null) => {
-    onSelect(categoryId);
+  const run = (option: NavOption) => {
+    if (option.kind === "create") {
+      setIsCreating(true);
+      return;
+    }
+    if (option.kind === "clear") onSelect(null);
+    else if (option.kind === "category") onSelect(option.id);
+    else onTransfer(option.id);
     close();
   };
 
-  const chooseAccount = (accountId: string) => {
-    onTransfer(accountId);
+  const create = (kind: "EXPENSE" | "INCOME" | "ACCOUNT") => {
+    if (kind === "ACCOUNT") onCreateAccount(trimmed);
+    else onCreate({ label: trimmed, type: kind, section: NEW_SECTION[kind] });
     close();
   };
-
-  // Sign decides the direction word: an outflow is a transfer "to" the other
-  // account, an inflow is a transfer "from" it.
-  const transferWord = defaultType === "EXPENSE" ? "to" : "from";
-
-  // One flat list: clear, then the three colour-coded groups, each
-  // alphabetical, plus the inline create-account row when nothing matches.
-  const groups: { heading: string | null; options: NavOption[] }[] = [
-    {
-      heading: null,
-      options:
-        value !== null || alwaysClearable
-          ? [
-              {
-                key: "__clear__",
-                label: <span>— Uncategorised —</span>,
-                run: () => choose(null),
-              },
-            ]
-          : [],
-    },
-    {
-      heading: "Income",
-      options: incomeMatches.map((c) => ({
-        key: c.id,
-        label: <OptionLabel>{c.label}</OptionLabel>,
-        meta: c.section,
-        run: () => choose(c.id),
-      })),
-    },
-    {
-      heading: "Expenses",
-      options: expenseMatches.map((c) => ({
-        key: c.id,
-        label: <OptionLabel>{c.label}</OptionLabel>,
-        meta: c.section,
-        run: () => choose(c.id),
-      })),
-    },
-    {
-      heading: "Transfers and saving",
-      options: [
-        ...assetMatches.map((a) => ({
-          key: a.id,
-          label: <OptionLabel>{a.name}</OptionLabel>,
-          meta: `transfer ${transferWord}`,
-          run: () => chooseAccount(a.id),
-        })),
-        ...(canCreateAccount
-          ? [
-              {
-                key: "__new_account__",
-                label: <OptionLabel>＋ New account “{trimmed}”</OptionLabel>,
-                meta: `transfer ${transferWord}`,
-                run: () => {
-                  onCreateAccount(trimmed);
-                  close();
-                },
-              },
-            ]
-          : []),
-      ],
-    },
-    {
-      heading: "Debt payments",
-      options: liabilityMatches.map((a) => ({
-        key: a.id,
-        label: <OptionLabel>{a.name}</OptionLabel>,
-        meta: "repay",
-        run: () => chooseAccount(a.id),
-      })),
-    },
-  ];
-  const navOptions = groups.flatMap((g) => g.options);
-  const nothingMatches = navOptions.length === 0;
 
   const onSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -546,18 +523,13 @@ export function CategoryCombobox({
       e.preventDefault();
       const active = navOptions[activeIndex];
       if (active) {
-        active.run();
+        run(active);
         return;
       }
-      // No highlight: a typed query commits its first match — categories
-      // before transfer accounts — otherwise the popup just closes.
-      const first = incomeMatches[0] ?? expenseMatches[0];
+      // No highlight: a typed query commits its first match, in list order.
+      const first = navOptions.find((o) => o.kind !== "clear");
       if (trimmed && first) {
-        choose(first.id);
-        return;
-      }
-      if (trimmed && accountMatches[0]) {
-        chooseAccount(accountMatches[0].id);
+        run(first);
         return;
       }
       close();
@@ -569,34 +541,140 @@ export function CategoryCombobox({
     }
   };
 
-  const startCreate = () => {
-    setNewType(defaultType);
-    setNewSection(sectionsFor(defaultType)[0].value);
-  };
-
-  const submitCreate = () => {
-    const section = newSection || sectionsFor(newType)[0].value;
-    onCreate({ label: trimmed, type: newType, section });
-    close();
-  };
-
   // Options are rendered per group but keyboard-indexed across the whole
   // list, so ids must advance with a running offset.
   let renderedIndex = -1;
+  const label = (option: NavOption) => {
+    if (option.kind === "create")
+      return <CreateLabel>＋ Create “{trimmed}”…</CreateLabel>;
+    if (option.kind === "clear") return <span>— Uncategorised —</span>;
+    return <OptionLabel>{option.label}</OptionLabel>;
+  };
+
+  const body = (
+    <>
+      <SearchInput
+        ref={inputRef}
+        $touch={isPanel}
+        value={query}
+        role="combobox"
+        aria-label="Search categories"
+        aria-expanded={open}
+        aria-controls={listboxId}
+        aria-autocomplete="list"
+        aria-activedescendant={
+          activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
+        }
+        placeholder="Search or create…"
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setActiveIndex(-1);
+          setIsCreating(false);
+        }}
+        onKeyDown={onSearchKeyDown}
+      />
+
+      <List id={listboxId} role="listbox" $touch={isPanel}>
+        {navGroups.map((group, g) => (
+          <li
+            key={group.heading ?? `__top${g}__`}
+            role={group.heading ? "group" : "presentation"}
+            aria-label={group.heading ?? undefined}
+          >
+            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {group.heading && (
+                <GroupHeading role="presentation">{group.heading}</GroupHeading>
+              )}
+              {group.options.map((option) => {
+                renderedIndex += 1;
+                const index = renderedIndex;
+                const isCurrent =
+                  (option.kind === "category" || option.kind === "account") &&
+                  option.isCurrent;
+                const meta =
+                  option.kind === "category" || option.kind === "account"
+                    ? option.meta
+                    : undefined;
+                return (
+                  <Option
+                    key={option.key}
+                    id={`${listboxId}-opt-${index}`}
+                    role="option"
+                    aria-selected={isCurrent}
+                    data-active={activeIndex === index || undefined}
+                    $active={activeIndex === index}
+                    $touch={isPanel}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => run(option)}
+                  >
+                    <Tick aria-hidden="true">{isCurrent ? "✓" : ""}</Tick>
+                    {label(option)}
+                    {meta && (
+                      <OptionMeta $isReason={group.heading === "Suggested"}>
+                        {meta}
+                      </OptionMeta>
+                    )}
+                  </Option>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </List>
+
+      {isCreating && (
+        <CreateChoice>
+          <span>“{trimmed}” is a…</span>
+          <ChoiceButton
+            ref={choiceRef}
+            type="button"
+            $touch={isPanel}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => create("EXPENSE")}
+          >
+            Spending category
+          </ChoiceButton>
+          <ChoiceButton
+            type="button"
+            $touch={isPanel}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => create("INCOME")}
+          >
+            Income category
+          </ChoiceButton>
+          {transfersEnabled && (
+            <ChoiceButton
+              type="button"
+              $touch={isPanel}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => create("ACCOUNT")}
+            >
+              Account
+            </ChoiceButton>
+          )}
+        </CreateChoice>
+      )}
+    </>
+  );
 
   return (
     <Wrap
       ref={wrapRef}
       $fill={fill}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();
+        // The phone panel is modal and closes only on its own gestures.
+        if (isPanel) return;
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) reset();
       }}
     >
       <Trigger
+        ref={triggerRef}
         type="button"
         $fill={fill}
         disabled={disabled}
         aria-label={triggerLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
         onClick={toggleOpen}
       >
         {current ? (
@@ -605,14 +683,20 @@ export function CategoryCombobox({
           </>
         ) : transferAccount ? (
           <>
-            <Muted>Transfer {transferWord}</Muted> {transferAccount.name}
+            <Muted>Transfer {direction === "out" ? "to" : "from"}</Muted>{" "}
+            {transferAccount.name}
           </>
         ) : (
           <Muted>{placeholder}</Muted>
         )}
       </Trigger>
 
-      {open && (
+      {open && isPanel && (
+        <PickerPanel title={`Category for ${subject}`} onClose={close}>
+          {body}
+        </PickerPanel>
+      )}
+      {open && !isPanel && (
         <Popover
           ref={popoverRef}
           style={{
@@ -624,110 +708,7 @@ export function CategoryCombobox({
           data-side={placement.side}
           data-testid="combobox-popover"
         >
-          <SearchInput
-            ref={inputRef}
-            value={query}
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={listboxId}
-            aria-autocomplete="list"
-            aria-activedescendant={
-              activeIndex >= 0 ? `${listboxId}-opt-${activeIndex}` : undefined
-            }
-            placeholder="Type to search or create…"
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setActiveIndex(-1);
-              startCreate();
-            }}
-            onKeyDown={onSearchKeyDown}
-          />
-
-          <List id={listboxId} role="listbox">
-            {groups.map((group) => {
-              if (group.options.length === 0) return null;
-              return (
-                <li
-                  key={group.heading ?? "__top__"}
-                  role={group.heading ? "group" : "presentation"}
-                  aria-label={group.heading ?? undefined}
-                >
-                  <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-                    {group.heading && (
-                      <GroupHeading role="presentation">
-                        {group.heading}
-                      </GroupHeading>
-                    )}
-                    {group.options.map((option) => {
-                      renderedIndex += 1;
-                      const index = renderedIndex;
-                      return (
-                        <Option
-                          key={option.key}
-                          id={`${listboxId}-opt-${index}`}
-                          role="option"
-                          aria-selected={activeIndex === index}
-                          $active={activeIndex === index}
-                          onMouseDown={(e) => e.preventDefault()}
-                          onClick={option.run}
-                        >
-                          {option.label}
-                          {option.meta && (
-                            <OptionMeta>{option.meta}</OptionMeta>
-                          )}
-                        </Option>
-                      );
-                    })}
-                  </ul>
-                </li>
-              );
-            })}
-            {nothingMatches && !canCreate && (
-              <Option as="li" style={{ cursor: "default" }}>
-                <Muted>No matches</Muted>
-              </Option>
-            )}
-          </List>
-
-          {canCreate && (
-            <CreatePanel>
-              <span style={{ fontSize: 13 }}>
-                Create <strong>“{trimmed}”</strong> in:
-              </span>
-              <CreateLine>
-                <MiniSelect
-                  value={newType}
-                  onChange={(e) => {
-                    const t = e.target.value as "EXPENSE" | "INCOME";
-                    setNewType(t);
-                    setNewSection(sectionsFor(t)[0].value);
-                  }}
-                >
-                  <option value="EXPENSE">Expense</option>
-                  <option value="INCOME">Income</option>
-                </MiniSelect>
-                <MiniSelect
-                  value={newSection}
-                  onChange={(e) =>
-                    setNewSection(e.target.value as CategorySection)
-                  }
-                >
-                  {sectionOptions.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
-                    </option>
-                  ))}
-                </MiniSelect>
-              </CreateLine>
-              <CreateButton
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={submitCreate}
-              >
-                Create &amp; assign
-              </CreateButton>
-            </CreatePanel>
-          )}
+          {body}
         </Popover>
       )}
     </Wrap>

@@ -49,7 +49,7 @@ const TEXT_TOKENS = [
   "negative",
 ] as const;
 
-const SURFACES = ["canvas", "canvasSoft", "field"] as const;
+const SURFACES = ["canvas", "canvasSoft", "overlay", "field"] as const;
 
 describe("colour contrast", () => {
   // Sanity check the maths against two ratios anyone can verify: black on
