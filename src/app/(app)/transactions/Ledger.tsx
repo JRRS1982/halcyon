@@ -10,7 +10,7 @@ import {
   useState,
   useTransition,
 } from "react";
-import styled, { css } from "styled-components";
+import styled, { css, keyframes } from "styled-components";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { shortDate } from "@/lib/date/humanDate";
@@ -26,6 +26,16 @@ import {
   activeFilters,
   type FilterLookup,
 } from "@/lib/transactions/activeFilters";
+import {
+  categoryTag,
+  changeNotice,
+  keepRows,
+  type RowChange,
+  recordChanges,
+  restoredTags,
+  transferTag,
+  undoNotice,
+} from "@/lib/transactions/categoryUndo";
 import { MAX_PAIRS_PER_ACTION } from "@/lib/transactions/limits";
 import {
   type LedgerUrlQuery,
@@ -44,6 +54,7 @@ import {
   type MarkedPair,
   pairKey,
   pairWarnings,
+  type RowTag,
   type TaggedRow,
   transferSuggestion,
   transferTags,
@@ -68,6 +79,7 @@ import {
   createAndAssignCategory,
   dismissPairs,
   markPairsAsTransfer,
+  restoreRows,
   setCategoryApproval,
   setTransactionCategory,
   setTransactionNote,
@@ -182,7 +194,7 @@ const Table = styled.table`
 // actually needs.
 // The category cell: the picker, then the approval. A suggested category is
 // pencilled (dashed, italic) until it is approved.
-const CategoryCell = styled.div<{ $pencilled: boolean }>`
+const CategoryCell = styled.div<{ $pencilled: boolean; $isSettled?: boolean }>`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
@@ -191,6 +203,20 @@ const CategoryCell = styled.div<{ $pencilled: boolean }>`
     flex: 1;
     min-width: 0;
   }
+
+  /* A row kept on screen after its change took it out of the view. The
+     corner message has already said what changed, so the tick is silent. */
+  ${({ $isSettled, theme }) =>
+    $isSettled &&
+    css`
+      &::before {
+        content: "✓";
+        content: "✓" / "";
+        flex: none;
+        color: ${theme.colors.positive};
+        font-weight: 700;
+      }
+    `}
 
   ${({ $pencilled, theme }) =>
     $pencilled &&
@@ -278,7 +304,12 @@ const Th = styled.th<{ $align?: "right" }>`
 // top, the description and its amount, then the category with its approval
 // and the note toggle. Cells keep their table order (select, date,
 // description, account, amount, category, note) and are placed by area.
-const Row = styled.tr<{ $leaving: boolean; $isOpen: boolean }>`
+const Row = styled.tr<{
+  $leaving: boolean;
+  $isOpen: boolean;
+  $isFresh: boolean;
+  $isSettled: boolean;
+}>`
   cursor: pointer;
   ${({ $leaving }) => $leaving && leaving}
 
@@ -353,6 +384,36 @@ const Row = styled.tr<{ $leaving: boolean; $isOpen: boolean }>`
         border-bottom-color: transparent;
       }
     `}
+
+  /* A row just changed flashes green, then settles back. Last, so it outranks
+     the phone layout's transparent cells. No flash under reduced motion. */
+  > td {
+    transition: background-color 600ms ease-out;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    ${({ $isFresh, theme }) =>
+      $isFresh &&
+      css`
+        &,
+        > td {
+          background: ${theme.colors.positiveSoft};
+        }
+      `}
+  }
+  @media (prefers-reduced-motion: reduce) {
+    > td {
+      transition: none;
+    }
+  }
+
+  /* Changed in this view and no longer matching it: kept, greyed. */
+  ${({ $isSettled, theme }) =>
+    $isSettled &&
+    css`
+      > td {
+        color: ${theme.colors.dim};
+      }
+    `}
 `;
 
 const Td = styled.td`
@@ -373,15 +434,19 @@ const TdNowrap = styled(Td)`
   text-overflow: ellipsis;
 `;
 
-const Amount = styled.td<{ $negative: boolean }>`
+const Amount = styled.td<{ $negative: boolean; $isSettled?: boolean }>`
   padding: ${({ theme }) => theme.spacing.md} ${({ theme }) => theme.spacing.sm};
   font-weight: 600;
   border-bottom: 1px solid ${({ theme }) => theme.colors.hairline};
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  color: ${({ $negative, theme }) =>
-    $negative ? theme.colors.ink : theme.colors.positive};
+  color: ${({ $negative, $isSettled, theme }) =>
+    $isSettled
+      ? theme.colors.dim
+      : $negative
+        ? theme.colors.ink
+        : theme.colors.positive};
 `;
 
 const Empty = styled.p`
@@ -613,39 +678,127 @@ const DialogActions = styled.div`
   gap: ${({ theme }) => theme.spacing.md};
 `;
 
+// How long a notice stays unattended. It does not close while the pointer or
+// focus is on it (WCAG 2.2.1), and Show hidden pairs is there after it goes.
+const NOTICE_MS = 8000;
+
 // Where notices appear. It is always in the page, empty or not: a live region
-// announces what is put into it, not its own arrival.
+// announces what is put into it, not its own arrival. Bottom-right on a
+// desktop; on a phone, the full width inside the gutter, above the home bar.
 const NoticeRegion = styled.div`
   position: fixed;
   right: ${({ theme }) => theme.spacing["2xl"]};
   bottom: ${({ theme }) => theme.spacing["2xl"]};
   z-index: 70;
+  max-width: min(440px, calc(100vw - 2 * ${({ theme }) => theme.spacing["2xl"]}));
+
+  @media (max-width: 767px) {
+    left: ${({ theme }) => theme.spacing.lg};
+    right: ${({ theme }) => theme.spacing.lg};
+    bottom: calc(
+      ${({ theme }) => theme.spacing.lg} + env(safe-area-inset-bottom, 0px)
+    );
+    max-width: none;
+  }
 `;
 
-// After "Not a transfer": says what was hidden and offers it back.
+// What an action did, and the Undo for it while there is one.
 const Toast = styled.div`
-  display: flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.md};
+  display: grid;
+  gap: ${({ theme }) => theme.spacing.sm};
   padding: ${({ theme }) => theme.spacing.md}
     ${({ theme }) => theme.spacing.lg};
   background: ${({ theme }) => theme.colors.canvas};
-  border: 1px solid ${({ theme }) => theme.colors.hairline};
+  border: 1px solid ${({ theme }) => theme.colors.hairlineStrong};
   border-radius: ${({ theme }) => theme.rounded.sm};
-  box-shadow: rgba(15, 17, 22, 0.08) 0px 4px 12px 0px;
+  box-shadow: rgba(15, 17, 22, 0.12) 0px 6px 18px 0px;
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
   font-size: 14px;
   color: ${({ theme }) => theme.colors.ink};
+  ${appear}
 `;
 
-// How long a notice stays unattended. It does not close while the pointer or
-// focus is on it (WCAG 2.2.1), and Show hidden pairs is there after it goes.
-const NOTICE_MS = 8000;
+const ToastLine = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing.md};
+`;
+
+const ToastText = styled.span`
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  strong {
+    font-weight: 600;
+  }
+`;
+
+const drain = keyframes`
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+`;
+
+// The Undo's time running out: drains over NOTICE_MS, and stops while the
+// notice is held, as the timer does. Kept under reduced motion: it is the
+// only sign the notice will go.
+const Countdown = styled.div<{ $isPaused: boolean }>`
+  height: 3px;
+  border-radius: 2px;
+  background: ${({ theme }) => theme.colors.hairline};
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    display: block;
+    height: 100%;
+    background: ${({ theme }) => theme.colors.primary};
+    transform-origin: left;
+    animation: ${drain} ${NOTICE_MS}ms linear forwards;
+    animation-play-state: ${({ $isPaused }) => ($isPaused ? "paused" : "running")};
+  }
+`;
+
+// For the keyboard; a phone has no Ctrl key, so it goes there.
+const KeyHint = styled.span`
+  font-size: 12px;
+  color: ${({ theme }) => theme.colors.dim};
+
+  kbd {
+    font-family: inherit;
+    font-size: 11px;
+    padding: 0 4px;
+    border: 1px solid ${({ theme }) => theme.colors.hairlineStrong};
+    border-bottom-width: 2px;
+    border-radius: 3px;
+  }
+
+  @media (max-width: 767px), (hover: none) {
+    display: none;
+  }
+`;
 
 type PairIds = { outId: string; inId: string };
 
-// What a pair action reports back: a sentence, and the pairs Undo restores.
-type Notice = { text: string; undo: PairIds[] | null };
+// What Undo reverses: the pairs "Not a transfer" hid, or a category change.
+type Undo =
+  | { kind: "pairs"; pairs: PairIds[] }
+  | { kind: "rows"; changes: RowChange[] };
+
+// What an action reports back: a sentence (after a bold lead, when it names
+// the rows), and what Undo reverses.
+type Notice = { lead?: string; text: string; undo: Undo | null };
+
+// How long a changed row stays green.
+const FRESH_MS = 900;
+
+// Whether a key press is typing: Ctrl+Z there is the field's own undo.
+const isTypingIn = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    target.matches(
+      "textarea, select, [role=combobox], input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])",
+    ));
 
 const idsOf = (pairs: PairIds[]) =>
   pairs.flatMap(({ outId, inId }) => [outId, inId]);
@@ -760,6 +913,8 @@ export function Ledger({
   const [notice, setNotice] = useState<(Notice & { id: number }) | null>(null);
   const noticeCount = useRef(0);
   const [isNoticeHeld, setNoticeHeld] = useState(false);
+  // How long the notice on screen has left, so a pause resumes it.
+  const noticeLeft = useRef({ id: 0, ms: NOTICE_MS });
   // The pairs approved or withdrawn in this view. They stay on screen until
   // the query changes, even when a filter (Uncategorised only) stops listing
   // them, so the click that undoes it is always in reach.
@@ -770,6 +925,15 @@ export function Ledger({
     held.pairs.map((heldPair) => [keyOf(heldPair.pair), heldPair]),
   );
   const heldRowIds = new Set(idsOf(held.pairs.map(({ pair }) => pair)));
+  // The rows changed in this view: they stay on screen until the query
+  // changes, even when a filter stops listing them, so the user sees what
+  // they did. `freshIds` are the ones just changed, which flash green.
+  const [kept, setKept] = useState<{ view: string; ids: string[] }>({
+    view,
+    ids: [],
+  });
+  if (kept.view !== view) setKept({ view, ids: [] });
+  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
 
   const { onlyUncategorized, sortColumn, sortDir } = query;
   // The possible-transfers view: rows come in pairs, and the page is pairs.
@@ -812,10 +976,14 @@ export function Ledger({
   const rows = isPairView
     ? shown.flatMap(({ out, into }) => [out, into])
     : items;
-  // A row categorised under "Uncategorised only" leaves the ordinary ledger
-  // at once. In the pair view the server decides, since a pair stays while
-  // either of its rows still needs dealing with.
-  const dropsResolvedRows = onlyUncategorized && !isPairView;
+  // Rows changed in this view that the page no longer lists (they left the
+  // filter): kept where they were, greyed with a tick. The pair view keeps
+  // pairs its own way.
+  const pageIds = new Set(page.items.map((row) => row.id));
+  const keptIds = new Set(kept.ids);
+  const isSettled = (id: string) =>
+    !isPairView && keptIds.has(id) && !pageIds.has(id);
+  const settledCount = rows.filter((row) => isSettled(row.id)).length;
 
   // One source for both the badge count and the chips, so the number can never
   // claim more or fewer filters than the row beneath it shows. The account
@@ -830,7 +998,7 @@ export function Ledger({
   // so a partial sum can never read as a grand total.
   const footer = isPairView
     ? pairFooter(rows, listed.length + heldUnlisted, page.total + heldUnlisted)
-    : ledgerFooter(rows, page.total);
+    : ledgerFooter(rows, page.total + settledCount);
   const widths = columnWidths(
     [...rows.map((tx) => tx.amount), footer.net].map((amount) =>
       formatAmount(currency, amount, numberFormat),
@@ -839,22 +1007,62 @@ export function Ledger({
 
   // Adopt fresh server data whenever the rendered page changes — a URL
   // navigation, or a revalidation after a mutation. Stale row selections are
-  // dropped with it. A held pair's rows stay when the page stops listing them.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the page is the trigger; the held pairs are read as they stand when it arrives.
+  // dropped with it. A held pair's rows stay when the page stops listing them,
+  // and so does a row changed in this view (see keepRows).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the page is the trigger; the held pairs and kept rows are read as they stand when it arrives.
   useEffect(() => {
     const listed = new Set(page.items.map((row) => row.id));
-    setItems((prev) => [
-      ...page.items,
-      ...prev.filter((row) => heldRowIds.has(row.id) && !listed.has(row.id)),
-    ]);
+    setItems((prev) =>
+      page.pairs === null
+        ? keepRows(prev, page.items, keptIds)
+        : [
+            ...page.items,
+            ...prev.filter(
+              (row) => heldRowIds.has(row.id) && !listed.has(row.id),
+            ),
+          ],
+    );
     setSelected(new Set());
   }, [page]);
 
+  // A notice closes once it has been on screen, unattended, for NOTICE_MS.
+  // Hover or focus pauses it, as it does the countdown bar, rather than
+  // starting it again.
   useEffect(() => {
     if (!notice || isNoticeHeld) return;
-    const timer = setTimeout(() => setNotice(null), NOTICE_MS);
-    return () => clearTimeout(timer);
+    if (noticeLeft.current.id !== notice.id)
+      noticeLeft.current = { id: notice.id, ms: NOTICE_MS };
+    const started = Date.now();
+    const timer = setTimeout(() => setNotice(null), noticeLeft.current.ms);
+    return () => {
+      clearTimeout(timer);
+      if (noticeLeft.current.id === notice.id)
+        noticeLeft.current.ms -= Date.now() - started;
+    };
   }, [notice, isNoticeHeld]);
+
+  // The changed rows' green fades after a moment.
+  useEffect(() => {
+    if (freshIds.size === 0) return;
+    const timer = setTimeout(() => setFreshIds(new Set()), FRESH_MS);
+    return () => clearTimeout(timer);
+  }, [freshIds]);
+
+  // Ctrl+Z / Cmd+Z undoes while an Undo is offered, but never while the user
+  // is typing: the search box and a note keep the browser's own undo.
+  const undoRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    if (!notice?.undo) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey)
+        return;
+      if (event.key.toLowerCase() !== "z" || isTypingIn(event.target)) return;
+      event.preventDefault();
+      undoRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [notice]);
 
   useEffect(() => {
     setCategories(initialCategories);
@@ -954,53 +1162,41 @@ export function Ledger({
     }, LEAVE_MS);
   };
 
-  // Optimistically reflect a category assignment; clears any transfer. Drops the
-  // row if it no longer matches the "uncategorized only" filter.
-  const applyAssignment = (
-    transactionId: string,
-    categoryId: string | null,
-  ) => {
-    if (dropsResolvedRows && categoryId !== null) {
-      dismissRows([transactionId]);
-      return;
-    }
-    setItems((prev) =>
-      prev.map((t) =>
-        t.id === transactionId
-          ? {
-              ...t,
-              categoryId,
-              transferAccountId: null,
-              isCategoryConfirmed: true,
-            }
-          : t,
+  // Records a category change, shows it on the rows and in the corner with
+  // an Undo, and keeps the rows on screen in this view even if the filter
+  // would now drop them. `target` names what the rows became.
+  const changeRows = (ids: string[], after: RowTag, target: string) => {
+    const chosen = new Set(ids);
+    const touched = items.filter((row) => chosen.has(row.id));
+    if (touched.length === 0) return;
+    const changes = recordChanges(touched, after);
+    tagRows(changes.map(({ id }) => ({ id, ...after })));
+    setKept((prev) => ({ view: prev.view, ids: [...prev.ids, ...ids] }));
+    setFreshIds(new Set(ids));
+    showNotice({
+      ...changeNotice(
+        touched.map((row) => row.description),
+        target,
       ),
-    );
+      undo: { kind: "rows", changes },
+    });
   };
 
-  // Optimistically reflect a transfer; clears any category. A transfer is no
-  // longer "uncategorized", so drop it under that filter.
-  const applyTransfer = (transactionId: string, accountId: string) => {
-    if (dropsResolvedRows) {
-      dismissRows([transactionId]);
-      return;
-    }
-    setItems((prev) =>
-      prev.map((t) =>
-        t.id === transactionId
-          ? {
-              ...t,
-              transferAccountId: accountId,
-              categoryId: null,
-              isCategoryConfirmed: true,
-            }
-          : t,
-      ),
-    );
-  };
+  const categoryName = (categoryId: string | null, from = categories) =>
+    categoryId === null
+      ? "Uncategorised"
+      : (from.find((category) => category.id === categoryId)?.label ??
+        "a category");
+
+  const transferName = (accountId: string, from = transferAccounts) =>
+    `Transfer to ${from.find((account) => account.id === accountId)?.name ?? "another account"}`;
 
   const onSelect = (transactionId: string, categoryId: string | null) => {
-    applyAssignment(transactionId, categoryId);
+    changeRows(
+      [transactionId],
+      categoryTag(categoryId),
+      categoryName(categoryId),
+    );
     startTransition(async () => {
       await setTransactionCategory({ transactionId, categoryId });
     });
@@ -1020,32 +1216,36 @@ export function Ledger({
   };
 
   const onTransfer = (transactionId: string, accountId: string) => {
-    applyTransfer(transactionId, accountId);
+    changeRows(
+      [transactionId],
+      transferTag(accountId),
+      transferName(accountId),
+    );
     startTransition(async () => {
       await setTransactionTransfer({ transactionId, accountId });
     });
   };
 
-  const onCreateAccountAndTransfer = (transactionId: string, name: string) => {
+  // Creating the account or category and tagging the rows is one action, so
+  // the rows change when it answers. Undo puts the rows back and leaves what
+  // was created.
+  const createAccountAndTransferFor = (ids: string[], name: string) => {
     startTransition(async () => {
       const created = await createAccountAndTransfer({
-        transactionIds: [transactionId],
+        transactionIds: ids,
         name,
       });
       setTransferAccounts((prev) =>
         [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
       );
-      applyTransfer(transactionId, created.id);
+      changeRows(ids, transferTag(created.id), `Transfer to ${created.name}`);
     });
   };
 
-  const onCreateAndAssign = (
-    transactionId: string,
-    input: NewCategoryInput,
-  ) => {
+  const createAndAssignFor = (ids: string[], input: NewCategoryInput) => {
     startTransition(async () => {
       const created = await createAndAssignCategory({
-        transactionIds: [transactionId],
+        transactionIds: ids,
         ...input,
       });
       setCategories((prev) =>
@@ -1054,9 +1254,15 @@ export function Ledger({
             a.type.localeCompare(b.type) || a.label.localeCompare(b.label),
         ),
       );
-      applyAssignment(transactionId, created.id);
+      changeRows(ids, categoryTag(created.id), created.label);
     });
   };
+
+  const onCreateAccountAndTransfer = (transactionId: string, name: string) =>
+    createAccountAndTransferFor([transactionId], name);
+
+  const onCreateAndAssign = (transactionId: string, input: NewCategoryInput) =>
+    createAndAssignFor([transactionId], input);
 
   const sortMark = (key: SortColumn) =>
     sortColumn === key ? (sortDir === "desc" ? " ↓" : " ↑") : "";
@@ -1086,27 +1292,11 @@ export function Ledger({
     searchRef.current?.focus();
   };
 
-  // Applies a category to every selected row, optimistically, then commits in
-  // one server round-trip. Mirrors the single-row behaviour under the
-  // "uncategorized only" filter: newly categorised rows leave the list.
+  // Applies a category to every selected row, then commits in one server
+  // round-trip.
   const onBulkCategorise = (categoryId: string | null) => {
     const ids = Array.from(selected);
-    if (dropsResolvedRows && categoryId !== null) {
-      dismissRows(ids);
-    } else {
-      setItems((prev) =>
-        prev.map((t) =>
-          selected.has(t.id)
-            ? {
-                ...t,
-                categoryId,
-                transferAccountId: null,
-                isCategoryConfirmed: true,
-              }
-            : t,
-        ),
-      );
-    }
+    changeRows(ids, categoryTag(categoryId), categoryName(categoryId));
     setSelected(new Set());
     startTransition(async () => {
       await bulkSetTransactionCategory({ transactionIds: ids, categoryId });
@@ -1114,30 +1304,14 @@ export function Ledger({
     resetSearchForNextBatch();
   };
 
-  // Tags every selected row as a transfer to `accountId`, optimistically.
-  // Rows that belong to the target account are left untouched — the server
-  // skips them too (a transfer to itself is meaningless).
+  // Tags every selected row as a transfer to `accountId`. Rows that belong to
+  // the target account are left untouched — the server skips them too (a
+  // transfer to itself is meaningless).
   const onBulkTransfer = (accountId: string) => {
     const ids = items
       .filter((t) => selected.has(t.id) && t.accountId !== accountId)
       .map((t) => t.id);
-    const changed = new Set(ids);
-    if (dropsResolvedRows) {
-      dismissRows(ids);
-    } else {
-      setItems((prev) =>
-        prev.map((t) =>
-          changed.has(t.id)
-            ? {
-                ...t,
-                transferAccountId: accountId,
-                categoryId: null,
-                isCategoryConfirmed: true,
-              }
-            : t,
-        ),
-      );
-    }
+    changeRows(ids, transferTag(accountId), transferName(accountId));
     setSelected(new Set());
     if (ids.length > 0) {
       startTransition(async () => {
@@ -1150,57 +1324,14 @@ export function Ledger({
   // Bulk mirrors of the combobox's create affordances: one action creates the
   // category/account and tags the whole selection.
   const onBulkCreateAndAssign = (input: NewCategoryInput) => {
-    const ids = Array.from(selected);
+    createAndAssignFor(Array.from(selected), input);
     setSelected(new Set());
-    startTransition(async () => {
-      const created = await createAndAssignCategory({
-        transactionIds: ids,
-        ...input,
-      });
-      setCategories((prev) =>
-        [...prev, created].sort(
-          (a, b) =>
-            a.type.localeCompare(b.type) || a.label.localeCompare(b.label),
-        ),
-      );
-      if (dropsResolvedRows) {
-        dismissRows(ids);
-        return;
-      }
-      setItems((prev) =>
-        prev.map((t) =>
-          ids.includes(t.id)
-            ? { ...t, categoryId: created.id, transferAccountId: null }
-            : t,
-        ),
-      );
-    });
     resetSearchForNextBatch();
   };
 
   const onBulkCreateAccountAndTransfer = (name: string) => {
-    const ids = Array.from(selected);
+    createAccountAndTransferFor(Array.from(selected), name);
     setSelected(new Set());
-    startTransition(async () => {
-      const created = await createAccountAndTransfer({
-        transactionIds: ids,
-        name,
-      });
-      setTransferAccounts((prev) =>
-        [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
-      );
-      if (dropsResolvedRows) {
-        dismissRows(ids);
-        return;
-      }
-      setItems((prev) =>
-        prev.map((t) =>
-          ids.includes(t.id)
-            ? { ...t, transferAccountId: created.id, categoryId: null }
-            : t,
-        ),
-      );
-    });
     resetSearchForNextBatch();
   };
 
@@ -1436,7 +1567,7 @@ export function Ledger({
       const hidden = chosen.filter((pair) => !isSkipped(pair));
       showNotice({
         text: dismissNotice(hidden.length, outcome.skipped.length),
-        undo: hidden.length > 0 ? hidden : null,
+        undo: hidden.length > 0 ? { kind: "pairs", pairs: hidden } : null,
       });
     });
   };
@@ -1451,15 +1582,31 @@ export function Ledger({
     });
   };
 
-  const onUndoDismiss = () => {
-    const chosen = notice?.undo;
-    if (!chosen) return;
+  // Undo: unhides the pairs "Not a transfer" hid, or puts back the rows a
+  // category change touched. Rows change when the server answers, not
+  // before: a row changed since keeps its newer change, and the notice says
+  // how many did.
+  const onUndo = () => {
+    const undo = notice?.undo;
+    if (!undo) return;
     setNotice(null);
     setNoticeHeld(false);
+    if (undo.kind === "pairs") {
+      startTransition(async () => {
+        await unhidePairs({ pairs: undo.pairs });
+      });
+      return;
+    }
     startTransition(async () => {
-      await unhidePairs({ pairs: chosen });
+      const { restored, skipped } = await restoreRows({ rows: undo.changes });
+      tagRows(restoredTags(undo.changes, restored));
+      showNotice({
+        text: undoNotice(restored.length, skipped.length),
+        undo: null,
+      });
     });
   };
+  undoRef.current = onUndo;
 
   const pairActions =
     selectedPairs.length === 0 ? null : query.showHiddenPairs ? (
@@ -1533,6 +1680,8 @@ export function Ledger({
       <Row
         $leaving={leavingIds.has(tx.id)}
         $isOpen={expandedId === tx.id}
+        $isFresh={freshIds.has(tx.id)}
+        $isSettled={isSettled(tx.id)}
         onClick={() => (inPair ? togglePair(inPair) : toggleRow(tx.id))}
       >
         <TdCheck>
@@ -1550,11 +1699,12 @@ export function Ledger({
         <TdNowrap>{shortDate(tx.date, today)}</TdNowrap>
         <Td>{tx.description}</Td>
         <TdNowrap title={tx.accountName}>{tx.accountName}</TdNowrap>
-        <Amount $negative={tx.amount < 0}>
+        <Amount $negative={tx.amount < 0} $isSettled={isSettled(tx.id)}>
           {formatAmount(currency, tx.amount, numberFormat)}
         </Amount>
         <Td onClick={(e) => e.stopPropagation()}>
           <CategoryCell
+            $isSettled={isSettled(tx.id)}
             $pencilled={
               suggestion !== null ||
               (tx.categoryId !== null && !tx.isCategoryConfirmed)
@@ -1924,11 +2074,30 @@ export function Ledger({
             onFocus={() => setNoticeHeld(true)}
             onBlur={() => setNoticeHeld(false)}
           >
-            {notice.text}
+            <ToastLine>
+              <ToastText>
+                {notice.lead ? <strong>{notice.lead}</strong> : null}
+                {notice.lead ? " " : null}
+                {notice.text}
+              </ToastText>
+              {notice.undo ? (
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={onUndo}
+                  aria-keyshortcuts="Control+Z Meta+Z"
+                >
+                  Undo
+                </Button>
+              ) : null}
+            </ToastLine>
             {notice.undo ? (
-              <Button variant="outline" type="button" onClick={onUndoDismiss}>
-                Undo
-              </Button>
+              <>
+                <Countdown aria-hidden $isPaused={isNoticeHeld} />
+                <KeyHint aria-hidden>
+                  <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> also undoes
+                </KeyHint>
+              </>
             ) : null}
           </Toast>
         )}

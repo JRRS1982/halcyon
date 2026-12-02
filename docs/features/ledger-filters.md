@@ -221,7 +221,8 @@ Show hidden pairs lists a row once. A row hidden in two pairs (A–B hidden, A
 then paired with C, A–C hidden too) appears in the first; unhiding that one
 reveals the next.
 
-The notice after a pair action (with Undo, after a dismissal) closes itself
+The notice after a pair action (with Undo, after a dismissal) is the same one a
+category change shows (see [transactions.md](transactions.md#undo)). It closes itself
 after eight seconds, but not while the pointer or keyboard focus is on it.
 Show hidden pairs is there after it goes. The status region it appears in is
 always in the page, and each notice is a new element in it, so a sentence
