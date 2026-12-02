@@ -8,7 +8,11 @@ import type { NumberFormat } from "@/lib/settings/currency";
 import type { FilterLookup } from "@/lib/transactions/activeFilters";
 import { importLimitHint } from "@/lib/transactions/limits";
 import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
-import type { LedgerCategory, LedgerPage } from "@/lib/transactions/server";
+import type {
+  LedgerCategory,
+  LedgerPage,
+  PickerHints,
+} from "@/lib/transactions/server";
 import { setCategoryApproval } from "./actions";
 import { ImportPanel } from "./ImportPanel";
 import { Ledger } from "./Ledger";
@@ -93,6 +97,7 @@ export function TransactionsView({
   currency,
   numberFormat,
   filterNames,
+  pickerHints,
 }: {
   // Importable accounts only (canImportTransactions: true) — the import
   // target picker, quick-add, and the ledger's account filter render from
@@ -112,6 +117,7 @@ export function TransactionsView({
   currency: string;
   numberFormat: NumberFormat;
   filterNames?: FilterLookup;
+  pickerHints?: PickerHints;
 }) {
   const [isApproving, startApproving] = useTransition();
   const addHeadId = useId();
@@ -165,6 +171,7 @@ export function TransactionsView({
         numberFormat={numberFormat}
         reviewAction={approveAll}
         filterNames={filterNames}
+        pickerHints={pickerHints}
         quickFilterCounts={{ uncategorized: uncategorizedCount }}
       />
     </Shell>

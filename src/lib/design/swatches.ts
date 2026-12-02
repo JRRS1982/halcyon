@@ -54,6 +54,7 @@ const groupOf: Record<ColorToken, GroupName> = {
 
   canvas: "surface",
   canvasSoft: "surface",
+  overlay: "surface",
   field: "surface",
   band: "surface",
   bandSoft: "surface",

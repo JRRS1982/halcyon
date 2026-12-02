@@ -155,10 +155,11 @@ whole sheet.
 ## The ledger's transfer picker
 
 Tagging a transaction as a transfer is what feeds the actuals above. The
-picker in `CategoryCombobox` shows **four** groups: Income, Expenses,
-Transfers, Repayments. The two account groups are one list partitioned on
-`Account.kind` — `LIABILITY` accounts are Repayments, **everything else** is a
-Transfer.
+picker in `CategoryCombobox` (ordered by `pickerGroups`, see
+[transactions.md](transactions.md#the-picker)) shows two account groups,
+"Move to an account" (or "from", on money in) and "Debt payments": one list
+partitioned on `Account.kind` — `LIABILITY` accounts are Debt payments,
+**everything else** is a Transfer.
 
 The picker does not filter on `Account.kind` beyond that partition. The unified-accounts design spec says it "filters on `kind != NONE`"; that was never true, and `NONE` no longer exists in `AccountKind`. Every account, including a plain current account, is a valid transfer target.
 
@@ -337,7 +338,7 @@ whole mitigation.
 | Create/copy fences, `withValidAnchorsOnly`, `copyPeriodFrom` | [`src/app/(app)/budget/actions.ts`](<../../src/app/(app)/budget/actions.ts>) |
 | Actual overlay routing, `serializedItems` carrying the anchor | [`src/app/(app)/budget/page.tsx`](<../../src/app/(app)/budget/page.tsx>) |
 | Add drawers, three sections, the Repayments bucket | [`src/app/(app)/budget/BudgetSheet.tsx`](<../../src/app/(app)/budget/BudgetSheet.tsx>) |
-| The picker's four groups | [`src/app/(app)/transactions/CategoryCombobox.tsx`](<../../src/app/(app)/transactions/CategoryCombobox.tsx>) |
+| The picker's groups | [`src/lib/transactions/picker.ts`](../../src/lib/transactions/picker.ts) |
 | `RealityRow.flow`, `budgetedFlow` | [`src/lib/plan/reality.ts`](../../src/lib/plan/reality.ts) |
 | `flow` in the update comparison and the zero-value guard | [`src/lib/plan/sync.ts`](../../src/lib/plan/sync.ts) |
 | Writing `monthlyContribution` / `monthlyRepayment` on add and update | [`src/lib/plan/applySyncPlan.ts`](../../src/lib/plan/applySyncPlan.ts) |
@@ -348,6 +349,6 @@ whole mitigation.
 
 Paths are under `tests/`.
 
-- **Unit**: `unit/lib/budget/` (`schemas.test.ts` for the anchor and direction invariants, `anchors.test.ts`, `sections.test.ts` for `sectionOf`, labels, `eligibleAnchorAccounts`, `anchorPickerEmptyReason` and `skippedRowsNotice`, `totals.test.ts` for `surplus` and `favourableVariance`), `unit/lib/transactions/` (`transfers.transferSource.test.ts` for the per-pair source rule and the month-bucketed variant, `actual.test.ts`, `breakdown.test.ts` for the Actual popover's list summing to the figure for every kind), `unit/app/(app)/transactions/CategoryCombobox.test.tsx` (the four picker groups), and `unit/lib/dashboard/series.test.ts` (`monthFlow` counts a repayment and excludes a transfer).
+- **Unit**: `unit/lib/budget/` (`schemas.test.ts` for the anchor and direction invariants, `anchors.test.ts`, `sections.test.ts` for `sectionOf`, labels, `eligibleAnchorAccounts`, `anchorPickerEmptyReason` and `skippedRowsNotice`, `totals.test.ts` for `surplus` and `favourableVariance`), `unit/lib/transactions/` (`transfers.transferSource.test.ts` for the per-pair source rule and the month-bucketed variant, `actual.test.ts`, `breakdown.test.ts` for the Actual popover's list summing to the figure for every kind), `unit/lib/transactions/picker.test.ts` (the picker's groups and their order), and `unit/lib/dashboard/series.test.ts` (`monthFlow` counts a repayment and excludes a transfer).
 - **Integration** (real Postgres): `integration/schema.budgetTransfers.integration.test.ts`; under `integration/app/(app)/budget/`, `actions.transfers` (cross-tenant, kind mismatches, the one-row-per-account fence), `actions.copyAnchors` (anchors carried and re-fenced across a copy) and `actions.copyComputedActuals` (a copied anchored row adopts the target month's flow); `integration/app/(app)/dashboard/page.cashFlow.integration.test.ts` (a repayment is charted as expenditure in both modes); `integration/lib/transactions/server.transferSource.integration.test.ts`; `integration/lib/plan/reality.integration.test.ts` (the flow read and the `OUTFLOW` zero); and `integration/app/(app)/plan/syncActions.integration.test.ts` (flow reaching both plan columns, the widened zero-value guard).
 - **E2E**: [`tests/e2e/budget-transfers.spec.ts`](../../tests/e2e/budget-transfers.spec.ts) budgets a transfer to an ISA and checks it sits in Transfers, outside Expenses, with the surplus falling by it. It then tags a real movement and watches the row's actual fill. It also budgets a repayment at a mortgage, checks it counts in Expenses, then Syncs and finds it on the plan's liability. Both are chromium-gated server-action journeys. Section placement is asserted through section totals, not DOM order, so no structural claim is engine-gated.

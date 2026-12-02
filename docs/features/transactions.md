@@ -42,10 +42,25 @@ Pipeline: parse the file in the browser, `previewImport`, user reviews left-out 
 
 ## Categorisation
 
-- **Single:** a row's category cell opens an inline picker (`CategoryCombobox.tsx`) that can also create a category or mark the row as a transfer to another account.
+- **Single:** a row's category cell opens a picker (`CategoryCombobox.tsx`) that can also create a category or mark the row as a transfer to another account.
 - **Bulk:** select rows, and the controls card's search box becomes a category picker. One server action updates every selected row. Selected rows can also be bulk-deleted (soft) or marked as transfers.
 
 Choosing a category or a transfer, singly or in bulk, also approves the row.
+
+### The picker
+
+What it lists, and in what order, is one pure function, `pickerGroups` in `src/lib/transactions/picker.ts`; the component only draws it.
+
+- **Likely choices first.** On a spending row: Suggested, Recent, Expenses (one group per section: Fixed, Variable, Discretionary), Move to an account, Debt payments, Income. On a money-in row: Suggested, Income, Move from an account, Debt payments, Expenses. The money-in order is a mirror of the spending one, not something the owner asked for; it lives in `GROUP_ORDER`, so changing it is one line.
+- **Suggested** is the category memory the import and quick entry use (`buildCategoryMemory`): the category this merchant (`descriptionKey`) was last filed under, among the latest `MEMORY_WINDOW` categorised rows, shown as "Filed here last time (28 Oct)", the date of that row. Last used, not most used. It is offered only on a row with no category or transfer yet, because a filed row's own filing is its merchant's latest and would only suggest itself.
+- **Recent** is the last three distinct categories on confirmed rows, newest `updatedAt` first, leaving out the suggested one. Pencilled rows are not picks. Spending rows only.
+- Both come from `getPickerHints` in `src/lib/transactions/server.ts`, loaded with the page for the merchants on it, so the list never shifts after it opens.
+- **Searching** drops Suggested and Recent and lists plain matches in every group, each with its section (or `transfer to` / `repay`). With no search the section column is left out: the group headings carry it.
+- **Create.** When a search matches nothing, one row offers `＋ Create "<text>"…`; choosing it asks whether the name is a spending category, an income category or (with transfers on) an account. A new spending category goes in Variable and a new income one in Other; both can be moved in Settings.
+- **State.** The current value is ticked and `aria-selected`; the keyboard highlight is the search box's `aria-activedescendant`. The trigger carries `aria-haspopup="listbox"` and `aria-expanded`. Picking, Esc or Cancel hands focus back to the trigger.
+- **Tablet and desktop** get a popover fixed to the window at the trigger, re-anchored as the page or the ledger pans (#284).
+- **Phones** (below 768px) get `PickerPanel`: a modal panel from the foot of the screen over a dimmed page, titled "Category for <description>" (bulk: "<n> selected"), with Cancel, a 16px search (so iOS does not zoom) and 44px rows. It sits above the on-screen keyboard by reading `visualViewport`, since iOS shrinks only the visual viewport when the keyboard rises. Cancel, a tap on the dimmed page, a swipe down on its head, Esc or a pick closes it. It is not the shared `Drawer`, whose close cross, footer and scrolling body suit a form, and which does not know about the keyboard.
+- Popover and panel are filled with the `overlay` colour, a step lighter than the page in dark mode.
 
 ### Undo
 
