@@ -25,6 +25,7 @@ const seed = async (userId = TEST_USER_ID) => {
     categoryId: string,
     date: string,
     isCategoryConfirmed = true,
+    updatedAt?: Date,
   ) =>
     prisma.transaction.create({
       data: {
@@ -35,6 +36,7 @@ const seed = async (userId = TEST_USER_ID) => {
         date: new Date(date),
         categoryId,
         isCategoryConfirmed,
+        updatedAt,
       },
     });
   return { category, filed };
@@ -64,10 +66,12 @@ describe("getPickerHints (integration)", () => {
     const b = await category("B");
     const c = await category("C");
     const d = await category("D");
-    // updatedAt follows write order, so these are written oldest pick first.
+    // Oldest pick first. Each gets its own updatedAt: stamped by the client
+    // in milliseconds, two quick writes could tie and come back either way.
     const picks = [a, b, a, c, d];
     for (const [n, cat] of picks.entries()) {
-      await filed(`Shop ${n}`, cat.id, "2026-10-01");
+      const pickedAt = new Date(Date.UTC(2026, 9, 1, 12, 0, n));
+      await filed(`Shop ${n}`, cat.id, "2026-10-01", true, pickedAt);
     }
 
     const { recentIds } = await getPickerHints(TEST_USER_ID, []);
