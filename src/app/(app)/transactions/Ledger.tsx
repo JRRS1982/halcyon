@@ -62,6 +62,11 @@ import {
   withdrawNotice,
   withHeldPairs,
 } from "@/lib/transactions/possibleTransfers";
+import {
+  type QuickFilterKey,
+  quickFilterPatch,
+  quickFilterViews,
+} from "@/lib/transactions/quickFilters";
 import type {
   LedgerCategory,
   LedgerPage,
@@ -868,6 +873,9 @@ type LedgerProps = {
    * they are. Not offered anywhere else.
    */
   filterNames?: FilterLookup;
+  /** Server-side counts for the quick filters (the user's whole ledger, not
+   *  this query), e.g. uncategorised rows. */
+  quickFilterCounts?: Partial<Record<QuickFilterKey, number>>;
 };
 
 export function Ledger({
@@ -880,6 +888,7 @@ export function Ledger({
   numberFormat = DEFAULT_NUMBER_FORMAT,
   reviewAction,
   filterNames = { accounts: [], categories: [] },
+  quickFilterCounts = {},
 }: LedgerProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1850,6 +1859,10 @@ export function Ledger({
           updateParams({ ...chip.clear, page: null }, "replace")
         }
         onOpenFilters={() => setFiltersOpen(true)}
+        quickFilters={quickFilterViews(chips, quickFilterCounts)}
+        onToggleQuickFilter={(key) =>
+          updateParams(quickFilterPatch(key, chips), "replace")
+        }
         selectedCount={selected.size}
         onClearSelection={() => setSelected(new Set())}
         onDelete={() => setConfirmDelete(true)}
