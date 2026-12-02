@@ -15,6 +15,13 @@ import { DateField } from "@/components/ui/DateField";
 import { Drawer, DrawerSection, Field } from "@/components/ui/Drawer";
 import { hoverFill } from "@/lib/pointer";
 import { datePresets } from "@/lib/transactions/dateRanges";
+import {
+  type Draft,
+  draftFrom,
+  EMPTY_DRAFT,
+  paramsFrom,
+  TRANSFERS,
+} from "@/lib/transactions/filterDraft";
 import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
 import type { LedgerCategory } from "@/lib/transactions/server";
 
@@ -74,71 +81,6 @@ const PresetButton = styled.button`
 `;
 
 type Account = { id: string; name: string };
-
-// The draft, in the shape the form fields speak: every value a string, because
-// that is what an <input> and a <select> hold. It converts back to URL params
-// on Apply, where an empty field simply means "unset".
-type Draft = {
-  onlyUncategorized: boolean;
-  onlyToCheck: boolean;
-  possibleTransfers: boolean;
-  showHiddenPairs: boolean;
-  from: string;
-  to: string;
-  accountId: string;
-  category: string;
-  amountMin: string;
-  amountMax: string;
-};
-
-const TRANSFERS = "transfers";
-
-export const draftFrom = (query: LedgerUrlQuery): Draft => ({
-  onlyUncategorized: query.onlyUncategorized,
-  onlyToCheck: query.onlyToCheck,
-  possibleTransfers: query.possibleTransfers,
-  showHiddenPairs: query.showHiddenPairs,
-  from: query.from ?? "",
-  to: query.to ?? "",
-  accountId: query.accountId ?? "",
-  category:
-    query.category.kind === "any"
-      ? ""
-      : query.category.kind === "transfers"
-        ? TRANSFERS
-        : query.category.categoryId,
-  amountMin: query.amountMin === null ? "" : String(query.amountMin),
-  amountMax: query.amountMax === null ? "" : String(query.amountMax),
-});
-
-const EMPTY_DRAFT: Draft = {
-  onlyUncategorized: false,
-  onlyToCheck: false,
-  possibleTransfers: false,
-  showHiddenPairs: false,
-  from: "",
-  to: "",
-  accountId: "",
-  category: "",
-  amountMin: "",
-  amountMax: "",
-};
-
-// A blank field clears its param rather than sending an empty string, so a
-// cleared filter leaves no trace in the URL.
-export const paramsFrom = (draft: Draft): Record<string, string | null> => ({
-  uncat: draft.onlyUncategorized ? "1" : null,
-  check: draft.onlyToCheck ? "1" : null,
-  pairs: draft.possibleTransfers ? "1" : null,
-  // Hidden pairs are a view of possible transfers, so they go with it.
-  hidden: draft.possibleTransfers && draft.showHiddenPairs ? "1" : null,
-  from: draft.from || null,
-  to: draft.to || null,
-  acct: draft.accountId || null,
-  cat: draft.category || null,
-  min: draft.amountMin || null,
-  max: draft.amountMax || null,
-});
 
 export function FilterDrawer({
   open,
