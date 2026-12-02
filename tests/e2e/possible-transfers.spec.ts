@@ -311,8 +311,12 @@ test.describe("possible transfers on a phone", () => {
       clientWidth: el.clientWidth,
     }));
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
+    // Scrolled to first: the check is that each row fits across the phone,
+    // not that the page above it is short enough to show both at once.
     for (const text of ["To Rainy Day", "From Everyday"]) {
-      await expect(page.getByText(text, { exact: true })).toBeInViewport();
+      const row = page.getByText(text, { exact: true });
+      await row.scrollIntoViewIfNeeded();
+      await expect(row).toBeInViewport({ ratio: 1 });
     }
   });
 });
