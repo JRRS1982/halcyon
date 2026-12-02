@@ -92,3 +92,64 @@ test.describe("Ledger on a phone", () => {
     }
   });
 });
+
+// A row near the foot of a phone opens its category picker upward. The ledger
+// sits in a scroller that clips its overflow, and the picker used to be laid
+// out inside it, so everything above the scroller's top edge — the search box
+// and the first options — was cut off under the controls card.
+for (const viewport of [PHONE, { width: 390, height: 667 }]) {
+  test.describe(`Category picker on a ${viewport.width}×${viewport.height} phone`, () => {
+    test.use({ viewport });
+
+    test("opening upward keeps the search box and options on screen", async ({
+      page,
+      db,
+    }) => {
+      await signIn(page);
+      const user = await signedInUser(db);
+      const account = await db.account.create({
+        data: {
+          userId: user.id,
+          name: "Current Account",
+          ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+        },
+      });
+      await db.transaction.create({
+        data: {
+          userId: user.id,
+          accountId: account.id,
+          date: new Date("2026-03-05"),
+          amount: -42.5,
+          description: "Supermarket weekly shop",
+        },
+      });
+
+      await page.goto("/transactions");
+      await page
+        .getByRole("row")
+        .filter({ hasText: "Supermarket weekly shop" })
+        .getByRole("button", { name: /Uncategori[sz]ed/ })
+        .click();
+
+      const popover = page.getByTestId("combobox-popover");
+      await expect(popover).toHaveAttribute("data-side", "above");
+
+      // Hit-test rather than measure: a clipped element still has a box, but
+      // the point at its centre belongs to whatever is painted there instead.
+      const search = popover.getByRole("combobox");
+      const firstOption = popover.getByRole("option").first();
+      for (const part of [search, firstOption]) {
+        const isPainted = await part.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            r.left + r.width / 2,
+            r.top + r.height / 2,
+          );
+          return hit !== null && el.contains(hit);
+        });
+        expect(isPainted).toBe(true);
+      }
+      await expect(search).toBeFocused();
+    });
+  });
+}
