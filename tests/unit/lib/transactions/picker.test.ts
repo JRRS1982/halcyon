@@ -1,4 +1,5 @@
 import {
+  canCreateCategory,
   type PickerGroup,
   type PickerInput,
   pickerGroups,
@@ -248,4 +249,23 @@ test("every option key is unique even when a category is listed twice", () => {
     .flatMap((g) => g.options)
     .map((o) => o.key);
   expect(new Set(keys).size).toBe(keys.length);
+});
+
+describe("canCreateCategory", () => {
+  test("offers Create while no category has exactly the typed name", () => {
+    const gas = [
+      {
+        id: "g",
+        label: "Gas & electric",
+        type: "EXPENSE" as const,
+        section: "Fixed",
+      },
+    ];
+    expect(canCreateCategory(gas, "Gas")).toBe(true);
+    expect(canCreateCategory(gas, "  gas & ELECTRIC ")).toBe(false);
+  });
+
+  test("offers nothing for an empty search", () => {
+    expect(canCreateCategory(categories, "   ")).toBe(false);
+  });
 });

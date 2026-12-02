@@ -221,17 +221,62 @@ describe("CategoryCombobox state for assistive tech", () => {
 });
 
 describe("CategoryCombobox create", () => {
-  test("offers one Create row only when nothing matches", () => {
-    renderit({ transfersEnabled: true });
+  test("offers one Create row, last, while no category has exactly that name", () => {
+    renderit({
+      categories: [
+        {
+          id: "gas",
+          label: "Gas & electric",
+          type: "EXPENSE" as const,
+          section: "Fixed",
+        },
+      ],
+    });
     const input = openPopup();
 
-    fireEvent.change(input, { target: { value: "gro" } });
-    expect(screen.queryByText(/create/i)).not.toBeInTheDocument();
-
-    fireEvent.change(input, { target: { value: "Pets" } });
+    fireEvent.change(input, { target: { value: "Gas" } });
     const options = screen.getAllByRole("option");
-    expect(options).toHaveLength(1);
-    expect(options[0]).toHaveTextContent("＋ Create “Pets”…");
+    expect(options.map((o) => o.textContent)).toEqual([
+      "Gas & electricFixed",
+      "＋ Create “Gas”…",
+    ]);
+
+    fireEvent.change(input, { target: { value: "gas & ELECTRIC" } });
+    expect(
+      screen.queryByRole("option", { name: /create/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("Enter on a new name beside a partial match asks what to create, filing nothing", () => {
+    const { onSelect } = renderit({
+      categories: [
+        {
+          id: "gas",
+          label: "Gas & electric",
+          type: "EXPENSE" as const,
+          section: "Fixed",
+        },
+      ],
+    });
+    const input = openPopup();
+
+    fireEvent.change(input, { target: { value: "Gas" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Spending category" }),
+    ).toHaveFocus();
+  });
+
+  test("Account is not offered for a name an account already has", () => {
+    renderit({ transfersEnabled: true });
+    const input = openPopup();
+    fireEvent.change(input, { target: { value: "savings" } });
+    fireEvent.click(screen.getByRole("option", { name: /create/i }));
+    expect(
+      screen.queryByRole("button", { name: "Account" }),
+    ).not.toBeInTheDocument();
   });
 
   test.each([
@@ -354,21 +399,21 @@ describe("CategoryCombobox keyboard navigation", () => {
     expect(onSelect).toHaveBeenCalledWith("c1");
   });
 
-  test("Enter with a query but no highlight commits the first match", () => {
+  test("Enter with a category's exact name and no highlight files under it", () => {
     const { onSelect } = renderit();
     const input = openPopup();
 
-    fireEvent.change(input, { target: { value: "sal" } });
+    fireEvent.change(input, { target: { value: "SALARY " } });
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(onSelect).toHaveBeenCalledWith("c3");
   });
 
-  test("Enter with an account-only query and no highlight commits the transfer", () => {
+  test("Enter with an account's exact name and no highlight commits the transfer", () => {
     const { onTransfer } = renderit({ transfersEnabled: true });
     const input = openPopup();
 
-    fireEvent.change(input, { target: { value: "savi" } });
+    fireEvent.change(input, { target: { value: "savings" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(onTransfer).toHaveBeenCalledWith("a2");

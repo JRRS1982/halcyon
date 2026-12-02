@@ -10,19 +10,13 @@ import { prisma } from "@/lib/prisma";
 import type { FilterLookup } from "./activeFilters";
 import { escapeLike, type LedgerFilters, ledgerWhere } from "./filters";
 import { PAIR_WINDOW_DAYS } from "./import";
-import {
-  buildCategoryHints,
-  type CategorisedRow,
-  descriptionKey,
-  MEMORY_WINDOW,
-} from "./memory";
+import { type HistoryRow, MEMORY_WINDOW } from "./memory";
 import {
   type CountedIn,
   type LedgerUrlQuery,
   PAGE_SIZE,
   PAIRS_PER_PAGE,
 } from "./pagination";
-import { type PickerHint, RECENT_PICKS } from "./picker";
 import {
   hiddenPairs,
   liveDismissals,
@@ -761,10 +755,11 @@ export async function getLedgerAccounts(
 
 // The user's most recent categorised rows, as the category memory reads them:
 // live rows in live categories only, so a deleted category is never offered
-// back. Shared by import, the "write a line" box and the ledger's picker.
+// back. Shared by import, the "write a line" box and the ledger's picker,
+// which also takes its recent picks from it (see pickerHints).
 export async function loadCategoryHistory(
   userId: string,
-): Promise<CategorisedRow[]> {
+): Promise<HistoryRow[]> {
   const history = await prisma.transaction.findMany({
     where: {
       userId,
@@ -774,51 +769,14 @@ export async function loadCategoryHistory(
     },
     orderBy: { date: "desc" },
     take: MEMORY_WINDOW,
-    select: { description: true, categoryId: true, date: true },
+    select: {
+      description: true,
+      categoryId: true,
+      date: true,
+      isCategoryConfirmed: true,
+    },
   });
-  return history.flatMap(({ description, categoryId, date }) =>
-    categoryId ? [{ description, categoryId, date }] : [],
+  return history.flatMap(({ categoryId, ...row }) =>
+    categoryId ? [{ ...row, categoryId }] : [],
   );
-}
-
-// How far back Recent looks for distinct picks. A user who filed one category
-// fifty times running has no other recent pick worth showing.
-const RECENT_LOOKBACK = 50;
-
-export type PickerHints = {
-  // Keyed by descriptionKey: the merchants on this page that have a history.
-  suggestions: Record<string, PickerHint>;
-  // Newest first: the categories the user most recently chose or approved.
-  recentIds: string[];
-};
-
-// What the ledger's category picker offers first, for the rows on this page:
-// the category each merchant was filed under last time, and the user's last
-// few picks. A pick is a confirmed row; a pencilled suggestion is not one.
-export async function getPickerHints(
-  userId: string,
-  descriptions: string[],
-): Promise<PickerHints> {
-  const [history, recent] = await Promise.all([
-    loadCategoryHistory(userId),
-    prisma.transaction.findMany({
-      where: {
-        userId,
-        deletedAt: null,
-        isCategoryConfirmed: true,
-        categoryId: { not: null },
-        category: { deletedAt: null },
-      },
-      orderBy: { updatedAt: "desc" },
-      take: RECENT_LOOKBACK,
-      select: { categoryId: true },
-    }),
-  ]);
-  const recentIds = [
-    ...new Set(recent.flatMap((r) => (r.categoryId ? [r.categoryId] : []))),
-  ].slice(0, RECENT_PICKS + 1);
-  return {
-    suggestions: buildCategoryHints(history, descriptions.map(descriptionKey)),
-    recentIds,
-  };
 }
