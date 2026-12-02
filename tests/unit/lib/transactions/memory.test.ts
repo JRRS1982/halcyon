@@ -1,5 +1,9 @@
 // src/lib/transactions/memory.test.ts
-import { buildCategoryMemory, descriptionKey } from "@/lib/transactions/memory";
+import {
+  buildCategoryHints,
+  buildCategoryMemory,
+  descriptionKey,
+} from "@/lib/transactions/memory";
 
 describe("descriptionKey", () => {
   test("case, whitespace and punctuation don't split a merchant", () => {
@@ -76,5 +80,32 @@ describe("buildCategoryMemory", () => {
       },
     ]);
     expect(memory.get(descriptionKey("BRAND NEW PLACE"))).toBeUndefined();
+  });
+});
+
+describe("buildCategoryHints", () => {
+  const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  const history = [
+    {
+      description: "TESCO 1",
+      categoryId: "groceries",
+      date: day("2026-09-01"),
+    },
+    {
+      description: "TESCO 2",
+      categoryId: "household",
+      date: day("2026-10-28"),
+    },
+    { description: "SHELL", categoryId: "travel", date: day("2026-10-01") },
+  ];
+
+  test("gives each asked merchant its latest category and that filing's date", () => {
+    expect(buildCategoryHints(history, ["tesco"])).toEqual({
+      tesco: { categoryId: "household", lastFiled: "2026-10-28" },
+    });
+  });
+
+  test("leaves out merchants with no history and the empty key", () => {
+    expect(buildCategoryHints(history, ["new place", ""])).toEqual({});
   });
 });

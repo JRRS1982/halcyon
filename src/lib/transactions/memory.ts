@@ -9,6 +9,8 @@
  * import automatically.
  */
 
+import type { PickerHint } from "./picker";
+
 /**
  * How many recent categorised transactions the memory is built from. Two
  * thousand rows is years of personal-finance history; the cap only exists so
@@ -36,6 +38,17 @@ export type CategorisedRow = {
   date: Date;
 };
 
+function latestFilings(history: CategorisedRow[]): Map<string, CategorisedRow> {
+  const latest = new Map<string, CategorisedRow>();
+  for (const row of history) {
+    const key = descriptionKey(row.description);
+    if (!key) continue;
+    const current = latest.get(key);
+    if (!current || row.date > current.date) latest.set(key, row);
+  }
+  return latest;
+}
+
 /**
  * description key → the categoryId it most recently had. Last-used wins, which
  * is the same rule the user applies by hand: however they filed it last month
@@ -44,15 +57,31 @@ export type CategorisedRow = {
 export function buildCategoryMemory(
   history: CategorisedRow[],
 ): Map<string, string> {
-  const latest = new Map<string, CategorisedRow>();
-  for (const row of history) {
-    const key = descriptionKey(row.description);
-    if (!key) continue;
-    const current = latest.get(key);
-    if (!current || row.date > current.date) latest.set(key, row);
-  }
-
   const memory = new Map<string, string>();
-  for (const [key, row] of latest) memory.set(key, row.categoryId);
+  for (const [key, row] of latestFilings(history)) {
+    memory.set(key, row.categoryId);
+  }
   return memory;
+}
+
+/**
+ * The same memory as {@link buildCategoryMemory}, for just the merchants
+ * `keys` names, with the date of the filing it comes from so the picker can
+ * say when that was.
+ */
+export function buildCategoryHints(
+  history: CategorisedRow[],
+  keys: Iterable<string>,
+): Record<string, PickerHint> {
+  const latest = latestFilings(history);
+  const hints: Record<string, PickerHint> = {};
+  for (const key of keys) {
+    const row = latest.get(key);
+    if (!row) continue;
+    hints[key] = {
+      categoryId: row.categoryId,
+      lastFiled: row.date.toISOString().slice(0, 10),
+    };
+  }
+  return hints;
 }

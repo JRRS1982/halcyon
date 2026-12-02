@@ -31,11 +31,7 @@ import {
   MAX_PAIRS_PER_ACTION,
   MAX_TRANSACTIONS_PER_USER,
 } from "@/lib/transactions/limits";
-import {
-  buildCategoryMemory,
-  descriptionKey,
-  MEMORY_WINDOW,
-} from "@/lib/transactions/memory";
+import { buildCategoryMemory, descriptionKey } from "@/lib/transactions/memory";
 import {
   beforeTags,
   isMarkedAsTransfer,
@@ -48,7 +44,10 @@ import {
   type TaggedRow,
   transferTags,
 } from "@/lib/transactions/possibleTransfers";
-import type { LedgerCategory } from "@/lib/transactions/server";
+import {
+  type LedgerCategory,
+  loadCategoryHistory,
+} from "@/lib/transactions/server";
 
 const mappingSchema = z.object({
   dateColumn: z.number().int().min(0),
@@ -232,30 +231,7 @@ export async function previewImport(
 // every call (nothing stored) and restricted to live categories so a deleted
 // one is never resurrected. Shared by import and the "write a line" box.
 async function loadCategoryMemory(userId: string) {
-  const history = await prisma.transaction.findMany({
-    where: {
-      userId,
-      deletedAt: null,
-      categoryId: { not: null },
-      category: { deletedAt: null },
-    },
-    orderBy: { date: "desc" },
-    take: MEMORY_WINDOW,
-    select: { description: true, categoryId: true, date: true },
-  });
-  return buildCategoryMemory(
-    history.flatMap((tx) =>
-      tx.categoryId
-        ? [
-            {
-              description: tx.description,
-              categoryId: tx.categoryId,
-              date: tx.date,
-            },
-          ]
-        : [],
-    ),
-  );
+  return buildCategoryMemory(await loadCategoryHistory(userId));
 }
 
 const suggestSchema = z.object({

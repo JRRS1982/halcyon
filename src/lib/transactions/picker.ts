@@ -65,7 +65,8 @@ export const GROUP_ORDER: Record<PickerInput["direction"], GroupName[]> = {
   in: ["suggested", "income", "moves", "debts", "expenses"],
 };
 
-const RECENT_LIMIT = 3;
+/** How many recent picks the picker lists. */
+export const RECENT_PICKS = 3;
 
 export function suggestionReason(lastFiled: string, today: Date): string {
   return `Filed here last time (${shortDate(lastFiled, today)})`;
@@ -155,7 +156,7 @@ export function pickerGroups(input: PickerInput): PickerGroup[] {
       const recent = input.recentIds
         .filter((id) => id !== suggested?.id)
         .flatMap((id) => byId.get(id) ?? [])
-        .slice(0, RECENT_LIMIT);
+        .slice(0, RECENT_PICKS);
       return [
         { heading: "Recent", options: recent.map(categoryOption("recent")) },
       ];

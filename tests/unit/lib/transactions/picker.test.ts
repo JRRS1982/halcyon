@@ -133,14 +133,21 @@ describe("Suggested", () => {
     expect(headings(pickerGroups(input()))).not.toContain("Suggested");
     expect(
       headings(
-        pickerGroups(input({ suggestion: { categoryId: "gone", lastFiled: "2026-10-28" } })),
+        pickerGroups(
+          input({
+            suggestion: { categoryId: "gone", lastFiled: "2026-10-28" },
+          }),
+        ),
       ),
     ).not.toContain("Suggested");
   });
 
   test("still lists a suggestion the row already has, ticked", () => {
     const groups = pickerGroups(
-      input({ value: "groc", suggestion: { categoryId: "groc", lastFiled: "2026-10-28" } }),
+      input({
+        value: "groc",
+        suggestion: { categoryId: "groc", lastFiled: "2026-10-28" },
+      }),
     );
     expect(group(groups, "Suggested")?.options[0]).toMatchObject({
       id: "groc",
@@ -175,9 +182,7 @@ describe("Recent", () => {
   });
 
   test("is not offered on a money-in row", () => {
-    const groups = pickerGroups(
-      input({ direction: "in", recentIds: ["eat"] }),
-    );
+    const groups = pickerGroups(input({ direction: "in", recentIds: ["eat"] }));
     expect(headings(groups)).not.toContain("Recent");
   });
 });
