@@ -32,6 +32,7 @@ export type ColorToken =
   | "hairlineBand"
   | "positive"
   | "positiveSoft"
+  | "negativeSoft"
   | "negative"
   | "focus"
   | "hover"
@@ -52,12 +53,17 @@ export type ColorToken =
   | "chartOtherAsset"
   | "chartPension"
   | "chartDbPension"
+  | "chartDebt"
   // One colour per spending section (Fixed / Variable / Discretionary), used
   // wherever that section appears: its budget heading, its share bars, its
   // dashboard chart. Graphics, so 3:1 against the page.
   | "sectionFixed"
   | "sectionVariable"
-  | "sectionDiscretionary";
+  | "sectionDiscretionary"
+  // A transfer between the user's own accounts: the dot beside it in the
+  // ledger and on the budget sheet. Neither spending nor income, so it takes
+  // none of their hues.
+  | "transfer";
 
 export type Palette = Record<ColorToken, string>;
 
@@ -69,7 +75,11 @@ export type Palette = Record<ColorToken, string>;
  * it used to be — would be a lie in half the app.
  */
 export const lightPalette: Palette = {
-  primary: "#1B4E8A",
+  // The one main-action colour: the claret accent, so a page's call to action
+  // and the place it asks you to look are the same colour. It used to be
+  // oxford blue, with Import statement in green beside it — three colours of
+  // button on one page, none of them meaning more than the others.
+  primary: "#8E1B3D",
   onPrimary: "#FFFFFF",
   ink: "#26211E",
   inkSoft: "#38302B",
@@ -100,6 +110,9 @@ export const lightPalette: Palette = {
   // that every text token still clears 4.5:1 on.
   positiveSoft: "#D9EFE4",
   negative: "#A3271F",
+  // The red twin of positiveSoft: the wash behind a brief note that says
+  // where the month ran over.
+  negativeSoft: "#F8DEDA",
   focus: "#1B4E8A",
   // The fill of the control under the pointer. Cool where every surface is
   // warm, so a hovered button can never turn the colour of what it sits on —
@@ -113,16 +126,18 @@ export const lightPalette: Palette = {
   // failed the 3:1 non-text rule — the line a user is meant to compare against
   // was the faintest thing on the chart.
   chartBudget: "#776C63",
-  chartCash: "#0E7C96",
-  chartIsa: "#15803D",
+  chartCash: "#1C8C99",
+  chartIsa: "#1E8A57",
   chartGia: "#7C3AED",
-  chartProperty: "#A66A00",
-  chartOtherAsset: "#BE185D",
-  chartPension: "#1D4ED8",
+  chartProperty: "#B87414",
+  chartOtherAsset: "#C2417A",
+  chartPension: "#3B5BCC",
   chartDbPension: "#C2410C",
+  chartDebt: "#B3261E",
   sectionFixed: "#1B4E8A",
   sectionVariable: "#B4530A",
   sectionDiscretionary: "#8E1B3D",
+  transfer: "#6B5B95",
 };
 
 /**
@@ -142,9 +157,9 @@ export const lightPalette: Palette = {
  * surface.
  */
 export const darkPalette: Palette = {
-  // The black CTA pill becomes a light one; its label goes dark to match.
-  primary: "#9DC1F0",
-  onPrimary: "#141A22",
+  // The accent, as in light: a light pink fill with a page-dark label.
+  primary: "#E59AAB",
+  onPrimary: "#1C1815",
   ink: "#F7EEE6",
   inkSoft: "#EADFD5",
   body: "#D3C5B8",
@@ -166,23 +181,26 @@ export const darkPalette: Palette = {
   positive: "#5FC79C",
   positiveSoft: "#1E3329",
   negative: "#F38E80",
+  negativeSoft: "#3A2321",
   // Light, so the ring reads against a dark page — the mirror of the light
   // mode's near-black ring on white.
   focus: "#F7EEE6",
   hover: "#22364E",
-  accent: "#D4899A",
+  accent: "#E59AAB",
   chartRate: "#E9A23B",
   chartBudget: "#8C8177",
-  chartCash: "#359DD1",
-  chartIsa: "#5AA33F",
+  chartCash: "#43B9C6",
+  chartIsa: "#4CC38A",
   chartGia: "#9B7BE0",
-  chartProperty: "#C08329",
-  chartOtherAsset: "#D06B95",
-  chartPension: "#5B8DEF",
+  chartProperty: "#E2A64B",
+  chartOtherAsset: "#E47BA6",
+  chartPension: "#7F97F2",
   chartDbPension: "#D96A45",
+  chartDebt: "#F0725F",
   sectionFixed: "#7FA9E6",
   sectionVariable: "#E39A4F",
   sectionDiscretionary: "#E58AA6",
+  transfer: "#A99BD6",
 };
 
 export const cssVariableName = (token: string) => `--c-${token}`;

@@ -25,7 +25,12 @@ import { PLOT_HEIGHT, PLOT_RIGHT_INSET } from "./axisGeometry";
 import { ChartTextures, wrapperFill } from "./ChartTextures";
 import { ageReferenceLines } from "./chartRefLines";
 import { StackedTooltip } from "./chartTooltip";
-import { NET_WORTH_COLOUR, WRAPPER_COLOURS, WRAPPER_LABELS } from "./colours";
+import {
+  AREA_STROKE_OPACITY,
+  NET_WORTH_COLOUR,
+  WRAPPER_COLOURS,
+  WRAPPER_LABELS,
+} from "./colours";
 import { useIsPhonePlot, usePlotLeftInset } from "./usePlotLeftInset";
 
 // Drawdownable pots stacked over time, with a total line so depletion in
@@ -130,7 +135,7 @@ export function LiquidAssetsChart({
             {...wrapperFill(w)}
             stroke={WRAPPER_COLOURS[w]}
             strokeWidth={1}
-            strokeOpacity={0.55}
+            strokeOpacity={AREA_STROKE_OPACITY}
             isAnimationActive={false}
           />
         ))}
