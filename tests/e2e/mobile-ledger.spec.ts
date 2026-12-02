@@ -92,3 +92,150 @@ test.describe("Ledger on a phone", () => {
     }
   });
 });
+
+// A row near the foot of a phone opens its category picker upward. The ledger
+// sits in a scroller that clips its overflow, and the picker used to be laid
+// out inside it, so everything above the scroller's top edge — the search box
+// and the first options — was cut off under the controls card.
+for (const viewport of [PHONE, { width: 390, height: 667 }]) {
+  test.describe(`Category picker on a ${viewport.width}×${viewport.height} phone`, () => {
+    test.use({ viewport });
+
+    test("opening upward keeps the search box and options on screen", async ({
+      page,
+      db,
+    }) => {
+      await signIn(page);
+      const user = await signedInUser(db);
+      const account = await db.account.create({
+        data: {
+          userId: user.id,
+          name: "Current Account",
+          ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+        },
+      });
+      await db.transaction.create({
+        data: {
+          userId: user.id,
+          accountId: account.id,
+          date: new Date("2026-03-05"),
+          amount: -42.5,
+          description: "Supermarket weekly shop",
+        },
+      });
+
+      await page.goto("/transactions");
+      await page
+        .getByRole("row")
+        .filter({ hasText: "Supermarket weekly shop" })
+        .getByRole("button", { name: /Uncategori[sz]ed/ })
+        .click();
+
+      const popover = page.getByTestId("combobox-popover");
+      await expect(popover).toHaveAttribute("data-side", "above");
+
+      // Hit-test rather than measure: a clipped element still has a box, but
+      // the point at its centre belongs to whatever is painted there instead.
+      const search = popover.getByRole("combobox");
+      const firstOption = popover.getByRole("option").first();
+      for (const part of [search, firstOption]) {
+        const isPainted = await part.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const hit = document.elementFromPoint(
+            r.left + r.width / 2,
+            r.top + r.height / 2,
+          );
+          return hit !== null && el.contains(hit);
+        });
+        expect(isPainted).toBe(true);
+      }
+      await expect(search).toBeFocused();
+    });
+  });
+}
+
+// The picker is fixed to the window, so it has to follow its trigger as the
+// page scrolls and the ledger pans: on the side it opened on, without flipping
+// mid-gesture, and gone once the trigger itself has scrolled out of sight. A
+// tablet is the size where the ledger still pans sideways.
+test.describe("Category picker while the page scrolls", () => {
+  const TABLET = { width: 820, height: 700 };
+  test.use({ viewport: TABLET });
+
+  test("follows its trigger, keeps its side, and closes when the trigger leaves", async ({
+    page,
+    db,
+  }) => {
+    await signIn(page);
+    const user = await signedInUser(db);
+    const account = await db.account.create({
+      data: {
+        userId: user.id,
+        name: "Current Account",
+        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+      },
+    });
+    await db.transaction.createMany({
+      data: Array.from({ length: 12 }, (_, i) => ({
+        userId: user.id,
+        accountId: account.id,
+        date: new Date(`2026-03-${String(i + 1).padStart(2, "0")}`),
+        amount: -(10 + i),
+        description: `Shop number ${i + 1}`,
+      })),
+    });
+
+    await page.goto("/transactions");
+    const trigger = page
+      .getByRole("row")
+      .filter({ hasText: "Shop number 12" })
+      .getByRole("button", { name: /Uncategori[sz]ed/ });
+    // At the foot of the window, so it opens upward.
+    await trigger.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await trigger.click();
+    const popover = page.getByTestId("combobox-popover");
+    await expect(popover).toHaveAttribute("data-side", "above");
+
+    // How far the popover has drifted from where it belongs against the
+    // trigger: its bottom edge above the trigger's top, its aligned side flush.
+    const drift = () =>
+      page.evaluate(() => {
+        const pop = document.querySelector<HTMLElement>(
+          "[data-testid=combobox-popover]",
+        );
+        const wrap = pop?.parentElement;
+        if (!pop || !wrap) return null;
+        const p = pop.getBoundingClientRect();
+        const t = wrap.getBoundingClientRect();
+        const edge =
+          pop.dataset.align === "right" ? p.right - t.right : p.left - t.left;
+        return {
+          vertical: Math.round(Math.abs(t.top - p.bottom)),
+          horizontal: Math.round(Math.abs(edge)),
+        };
+      });
+
+    // Scroll the trigger up to a third of the way down. Re-measured from
+    // scratch there would be more room below, so it would flip; it keeps the
+    // side it opened on instead.
+    await page.evaluate((h) => {
+      const t = document
+        .querySelector("[data-testid=combobox-popover]")
+        ?.parentElement?.getBoundingClientRect();
+      if (t) window.scrollBy(0, t.top - h / 3);
+    }, TABLET.height);
+    await expect.poll(drift).toEqual({ vertical: 2, horizontal: 0 });
+    await expect(popover).toHaveAttribute("data-side", "above");
+
+    // Pan the ledger sideways: the popover moves with the cell.
+    await page
+      .locator("[data-ledger-scroller]")
+      .evaluate((el) => el.scrollBy(60, 0));
+    await expect.poll(drift).toEqual({ vertical: 2, horizontal: 0 });
+
+    // Scroll the trigger off the top of the window: nothing is left to anchor
+    // to, so the picker closes rather than floating over the page.
+    await page.evaluate((h) => window.scrollBy(0, h), TABLET.height);
+    await expect(popover).toBeHidden();
+  });
+});

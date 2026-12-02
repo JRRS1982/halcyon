@@ -53,23 +53,44 @@ const POPOVER_WIDTH = 280;
 // opens above instead of below the fold.
 const POPOVER_HEIGHT = 320;
 
-type Placement = { align: "left" | "right"; side: "below" | "above" };
+// Space between the trigger and the popover, and kept clear at the window edge.
+const GAP = 2;
+const EDGE = 8;
+// The search box plus the create panel. The side chosen at open is kept while
+// the page scrolls, unless it shrinks below this and the other side has more.
+const MIN_ROOM = 160;
 
-const Popover = styled.div<{
-  $align: Placement["align"];
-  $side: Placement["side"];
-}>`
-  position: absolute;
+type Side = "below" | "above";
+type Align = "left" | "right";
+
+// Viewport coordinates: `inset` is the distance from the window edge named by
+// `align`, `offset` from the one named by `side`, and `room` the height the
+// popover may take on that side before it meets the window edge.
+type Placement = {
+  align: Align;
+  side: Side;
+  inset: number;
+  offset: number;
+  room: number;
+};
+
+// Fixed, not absolute: the ledger's table sits in a sideways scroller, and an
+// element that clips sideways clips vertically too, so an absolute popover
+// opening upward from a row near the top of it lost its search box and first
+// options under the controls card above. Fixed escapes every scroller.
+const Popover = styled.div`
+  position: fixed;
   z-index: 30;
-  ${({ $side }) =>
-    $side === "above" ? "bottom: calc(100% + 2px);" : "top: calc(100% + 2px);"}
-  ${({ $align }) => ($align === "right" ? "right: 0;" : "left: 0;")}
+  display: flex;
+  flex-direction: column;
   width: min(${POPOVER_WIDTH}px, calc(100vw - 24px));
   background: ${({ theme }) => theme.colors.canvas};
   border: 1px solid ${({ theme }) => theme.colors.hairlineStrong};
   border-radius: ${({ theme }) => theme.rounded.sm};
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
-  overflow: hidden;
+  /* The list shrinks first; only when even the search box and the create
+     panel outgrow the room does the popover scroll, so Create stays reachable. */
+  overflow: hidden auto;
   ${appear}
 `;
 
@@ -82,6 +103,7 @@ const SearchInput = styled.input`
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
   font-size: 13px;
   outline: none;
+  flex-shrink: 0;
 `;
 
 const List = styled.ul`
@@ -89,6 +111,7 @@ const List = styled.ul`
   margin: 0;
   padding: 0;
   max-height: 260px;
+  min-height: 0;
   overflow-y: auto;
 `;
 
@@ -136,6 +159,7 @@ const CreatePanel = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.spacing.sm};
   background: ${({ theme }) => theme.colors.canvasSoft};
+  flex-shrink: 0;
 `;
 
 const CreateLine = styled.div`
@@ -220,17 +244,68 @@ type NavOption = {
   run: () => void;
 };
 
-// Measured at open (not render): the trigger can sit anywhere — a table cell
-// mid-pan, the controls card — so the anchor is a property of the moment.
-// Above only when the room beneath is short and there is more room overhead.
-function placementFor(rect: DOMRect): Placement {
+// The side and edge are chosen once, at open: the trigger can sit anywhere —
+// a table cell mid-pan, the controls card — and a popover that flipped while
+// the page scrolled under it would jump away mid-gesture. Above only when the
+// room beneath is short and there is more room overhead.
+function sideFor(rect: DOMRect): Side {
   const below = window.innerHeight - rect.bottom;
+  return below < POPOVER_HEIGHT && rect.top > below ? "above" : "below";
+}
+
+function alignFor(rect: DOMRect): Align {
+  return rect.left + POPOVER_WIDTH > window.innerWidth - 12 ? "right" : "left";
+}
+
+/** Where a popover on `side`/`align` sits for a trigger at `rect`, in viewport px. */
+function anchorAt(rect: DOMRect, side: Side, align: Align): Placement {
+  const { clientWidth, clientHeight } = document.documentElement;
+  const roomOn = (s: Side) =>
+    (s === "below" ? clientHeight - rect.bottom : rect.top) - GAP - EDGE;
+  const other = side === "below" ? "above" : "below";
+  const kept =
+    roomOn(side) < MIN_ROOM && roomOn(other) > roomOn(side) ? other : side;
   return {
-    align:
-      rect.left + POPOVER_WIDTH > window.innerWidth - 12 ? "right" : "left",
-    side: below < POPOVER_HEIGHT && rect.top > below ? "above" : "below",
+    align,
+    side: kept,
+    inset: Math.max(
+      EDGE,
+      align === "left" ? rect.left : clientWidth - rect.right,
+    ),
+    offset:
+      kept === "below" ? rect.bottom + GAP : clientHeight - rect.top + GAP,
+    room: Math.max(0, roomOn(kept)),
   };
 }
+
+// True once nothing of the trigger is left to see: it has scrolled out of the
+// window, or out of a scroller that clips it, such as the ledger's pan.
+function isOutOfSight(el: HTMLElement): boolean {
+  const r = el.getBoundingClientRect();
+  let top = 0;
+  let left = 0;
+  let bottom = window.innerHeight;
+  let right = window.innerWidth;
+  for (let a = el.parentElement; a; a = a.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(a);
+    if (overflowX === "visible" && overflowY === "visible") continue;
+    const c = a.getBoundingClientRect();
+    top = Math.max(top, c.top);
+    left = Math.max(left, c.left);
+    bottom = Math.min(bottom, c.bottom);
+    right = Math.min(right, c.right);
+  }
+  return (
+    r.bottom <= top || r.top >= bottom || r.right <= left || r.left >= right
+  );
+}
+
+const samePlacement = (a: Placement, b: Placement) =>
+  a.side === b.side &&
+  a.align === b.align &&
+  a.inset === b.inset &&
+  a.offset === b.offset &&
+  a.room === b.room;
 
 const byLabel = (a: { label: string }, b: { label: string }) =>
   a.label.localeCompare(b.label);
@@ -259,6 +334,9 @@ export function CategoryCombobox({
   const [placement, setPlacement] = useState<Placement>({
     align: "left",
     side: "below",
+    inset: 0,
+    offset: 0,
+    room: POPOVER_HEIGHT,
   });
   const [query, setQuery] = useState("");
   // Index into the keyboard-navigable options below; -1 means none highlighted.
@@ -271,10 +349,8 @@ export function CategoryCombobox({
   const listboxId = useId();
 
   const toggleOpen = () => {
-    if (!open) {
-      const rect = wrapRef.current?.getBoundingClientRect();
-      if (rect) setPlacement(placementFor(rect));
-    }
+    const rect = open ? null : wrapRef.current?.getBoundingClientRect();
+    if (rect) setPlacement(anchorAt(rect, sideFor(rect), alignFor(rect)));
     setOpen((o) => !o);
   };
 
@@ -318,13 +394,42 @@ export function CategoryCombobox({
 
   const sectionOptions = sectionsFor(newType);
 
-  // Focus without the browser's own scroll — it only brings the search box
-  // into view — then bring the whole popover on screen, list included, when
-  // neither side had room for it.
+  // Focus without the browser's own scroll: the popover is already on screen,
+  // its list shortened to the room it has.
   useEffect(() => {
     if (!open) return;
     inputRef.current?.focus({ preventScroll: true });
-    popoverRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [open]);
+
+  // A fixed popover stays put while the page or the ledger pans beneath it,
+  // so it re-anchors to the trigger on every scroll and resize, keeping the
+  // side and edge it opened on, and closes once the trigger is out of sight.
+  // Its own list scrolling moves nothing, so those events are skipped.
+  useEffect(() => {
+    if (!open) return;
+    const place = (e: Event) => {
+      const wrap = wrapRef.current;
+      if (!wrap) return;
+      if (e.target instanceof Node && popoverRef.current?.contains(e.target))
+        return;
+      if (isOutOfSight(wrap)) {
+        setOpen(false);
+        setQuery("");
+        setActiveIndex(-1);
+        return;
+      }
+      const rect = wrap.getBoundingClientRect();
+      setPlacement((cur) => {
+        const next = anchorAt(rect, cur.side, cur.align);
+        return samePlacement(cur, next) ? cur : next;
+      });
+    };
+    window.addEventListener("scroll", place, { capture: true, passive: true });
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, { capture: true });
+      window.removeEventListener("resize", place);
+    };
   }, [open]);
 
   // Keep the highlighted option visible as arrow keys move it.
@@ -510,8 +615,11 @@ export function CategoryCombobox({
       {open && (
         <Popover
           ref={popoverRef}
-          $align={placement.align}
-          $side={placement.side}
+          style={{
+            [placement.align]: placement.inset,
+            [placement.side === "below" ? "top" : "bottom"]: placement.offset,
+            maxHeight: placement.room,
+          }}
           data-align={placement.align}
           data-side={placement.side}
           data-testid="combobox-popover"
