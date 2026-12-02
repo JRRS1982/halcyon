@@ -21,6 +21,8 @@ export type ColorToken =
   | "hairlineStrong"
   | "canvas"
   | "canvasSoft"
+  // The fill of a surface floating over the page: the category picker.
+  | "overlay"
   | "field"
   | "fieldBorder"
   | "band"
@@ -80,6 +82,8 @@ export const lightPalette: Palette = {
   hairlineStrong: "#D8BBA2",
   canvas: "#FCEEE2",
   canvasSoft: "#F6E1CF",
+  // The page's own paper: in light the shadow is what lifts it.
+  overlay: "#FCEEE2",
   // Form fields: a slip of brighter paper, edged firmly enough (3:1, WCAG
   // 1.4.11) that a field reads as something to write in, not part of the page.
   field: "#FFFAF5",
@@ -150,6 +154,8 @@ export const darkPalette: Palette = {
   hairlineStrong: "#4A3F37",
   canvas: "#1C1815",
   canvasSoft: "#27211D",
+  // A step above the page, since a shadow barely shows on a dark one.
+  overlay: "#332B25",
   field: "#2A231E",
   fieldBorder: "#837262",
   band: "#352C26",

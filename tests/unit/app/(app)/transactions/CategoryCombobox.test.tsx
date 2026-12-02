@@ -34,6 +34,7 @@ const renderit = (overrides: Record<string, unknown> = {}) => {
         ownAccountId="a1"
         defaultType="EXPENSE"
         transfersEnabled={false}
+        subject="TESCO STORES"
         onSelect={onSelect}
         onCreate={jest.fn()}
         onTransfer={onTransfer}
@@ -93,21 +94,51 @@ describe("CategoryCombobox popover placement", () => {
   });
 });
 
-describe("CategoryCombobox flat grouped list", () => {
-  test("renders income, expenses then transfers as one list with headings", () => {
+// The highlighted option is the one the search box points at.
+const expectHighlighted = (name: RegExp) => {
+  const option = screen.getByRole("option", { name });
+  expect(screen.getByRole("combobox")).toHaveAttribute(
+    "aria-activedescendant",
+    option.id,
+  );
+};
+
+describe("CategoryCombobox list", () => {
+  test("a spending row lists expenses by section, then moves, then income", () => {
     renderit({ transfersEnabled: true });
     openPopup();
 
-    expect(screen.getByText("Income")).toBeInTheDocument();
-    expect(screen.getByText("Expenses")).toBeInTheDocument();
-    expect(screen.getByText("Transfers and saving")).toBeInTheDocument();
+    const options = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(options).toEqual(["Rent", "Groceries", "Savings", "Salary"]);
+    expect(
+      screen.getByRole("group", { name: "Move to an account" }),
+    ).toBeInTheDocument();
+  });
+
+  test("a money-in row lists income first and moves from an account", () => {
+    renderit({ transfersEnabled: true, defaultType: "INCOME" });
+    openPopup();
 
     const options = screen.getAllByRole("option").map((o) => o.textContent);
-    // Income first, then expenses alphabetical, then the other accounts.
-    expect(options[0]).toMatch(/salary/i);
-    expect(options[1]).toMatch(/groceries/i);
-    expect(options[2]).toMatch(/rent/i);
-    expect(options[3]).toMatch(/savings/i);
+    expect(options).toEqual(["Salary", "Savings", "Rent", "Groceries"]);
+    expect(
+      screen.getByRole("group", { name: "Move from an account" }),
+    ).toBeInTheDocument();
+  });
+
+  test("leads with the suggestion, saying when the merchant was last filed there", () => {
+    renderit({
+      suggestion: { categoryId: "c1", lastFiled: "2025-10-28" },
+      recentIds: ["c2"],
+    });
+    openPopup();
+
+    expect(screen.getAllByRole("option")[0]).toHaveTextContent(
+      "GroceriesFiled here last time (28 Oct 2025)",
+    );
+    expect(screen.getByRole("group", { name: "Recent" })).toHaveTextContent(
+      "Rent",
+    );
   });
 
   test("transfer group excludes the transaction's own account", () => {
@@ -121,34 +152,16 @@ describe("CategoryCombobox flat grouped list", () => {
   test("no transfer group when transfers are disabled", () => {
     renderit();
     openPopup();
-    expect(screen.queryByText("Transfers and saving")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("option", { name: /savings/i }),
     ).not.toBeInTheDocument();
   });
 
-  test("liability accounts appear under Repayments, assets under Transfers", () => {
+  test("liability accounts appear under Debt payments, assets under Move", () => {
     renderit({
       transfersEnabled: true,
       transferAccounts: [
         { id: "vg1", name: "Vanguard ISA", kind: "ASSET" as const },
-        { id: "mtg1", name: "Mortgage", kind: "LIABILITY" as const },
-      ],
-    });
-    openPopup();
-
-    expect(
-      screen.getByRole("group", { name: "Transfers and saving" }),
-    ).toHaveTextContent("Vanguard ISA");
-    expect(
-      screen.getByRole("group", { name: "Debt payments" }),
-    ).toHaveTextContent("Mortgage");
-  });
-
-  test("a mortgage you cannot import statements from is still offered as a repayment target", () => {
-    renderit({
-      transfersEnabled: true,
-      transferAccounts: [
         {
           id: "mtg1",
           name: "Mortgage",
@@ -160,23 +173,125 @@ describe("CategoryCombobox flat grouped list", () => {
     openPopup();
 
     expect(
-      screen.getByRole("option", { name: /mortgage/i }),
-    ).toBeInTheDocument();
+      screen.getByRole("group", { name: "Move to an account" }),
+    ).toHaveTextContent("Vanguard ISA");
+    expect(
+      screen.getByRole("group", { name: "Debt payments" }),
+    ).toHaveTextContent("Mortgage");
   });
 
-  test("typing filters categories and accounts together", () => {
-    renderit({ transfersEnabled: true });
+  test("typing lists plain matches with their section", () => {
+    renderit({ transfersEnabled: true, recentIds: ["c2"] });
     const input = openPopup();
 
     fireEvent.change(input, { target: { value: "sa" } });
-    expect(screen.getByRole("option", { name: /salary/i })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /salary/i })).toHaveTextContent(
+      "SalaryPay",
+    );
     expect(
       screen.getByRole("option", { name: /savings/i }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("option", { name: /rent/i }),
     ).not.toBeInTheDocument();
-    expect(screen.queryByText("Expenses")).not.toBeInTheDocument();
+    expect(screen.queryByText("Recent")).not.toBeInTheDocument();
+  });
+});
+
+describe("CategoryCombobox state for assistive tech", () => {
+  test("the trigger says it opens a listbox and whether it is open", () => {
+    renderit();
+    const trigger = screen.getByRole("button", { name: /uncategorised/i });
+    expect(trigger).toHaveAttribute("aria-haspopup", "listbox");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("the current category is ticked and selected, and nothing else", () => {
+    renderit({ value: "c1" });
+    fireEvent.click(screen.getByRole("button", { name: /groceries/i }));
+
+    const selected = screen
+      .getAllByRole("option")
+      .filter((o) => o.getAttribute("aria-selected") === "true");
+    expect(selected).toHaveLength(1);
+    expect(selected[0]).toHaveTextContent("✓Groceries");
+  });
+});
+
+describe("CategoryCombobox create", () => {
+  test("offers one Create row only when nothing matches", () => {
+    renderit({ transfersEnabled: true });
+    const input = openPopup();
+
+    fireEvent.change(input, { target: { value: "gro" } });
+    expect(screen.queryByText(/create/i)).not.toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "Pets" } });
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(1);
+    expect(options[0]).toHaveTextContent("＋ Create “Pets”…");
+  });
+
+  test.each([
+    [
+      "Spending category",
+      { label: "Pets", type: "EXPENSE", section: "VARIABLE" },
+    ],
+    ["Income category", { label: "Pets", type: "INCOME", section: "OTHER" }],
+  ])("choosing %s creates that category", (choice, expected) => {
+    const onCreate = jest.fn();
+    renderit({ onCreate });
+    const input = openPopup();
+    fireEvent.change(input, { target: { value: " Pets " } });
+    fireEvent.click(screen.getByRole("option", { name: /create/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: choice }));
+
+    expect(onCreate).toHaveBeenCalledWith(expected);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  test("choosing Account creates a transfer account, offered only with transfers on", () => {
+    const onCreateAccount = jest.fn();
+    renderit({ onCreateAccount, transfersEnabled: true });
+    const input = openPopup();
+    fireEvent.change(input, { target: { value: "Pets" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(
+      screen.getByRole("button", { name: "Spending category" }),
+    ).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    expect(onCreateAccount).toHaveBeenCalledWith("Pets");
+  });
+
+  test("Escape from the choice closes the picker and returns focus", () => {
+    renderit();
+    const input = openPopup();
+    fireEvent.change(input, { target: { value: "Pets" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: "Spending category" }),
+      { key: "Escape" },
+    );
+
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /uncategorised/i }),
+    ).toHaveFocus();
+  });
+
+  test("no Account choice when transfers are off", () => {
+    renderit();
+    const input = openPopup();
+    fireEvent.change(input, { target: { value: "Pets" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(
+      screen.queryByRole("button", { name: "Account" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -186,40 +301,20 @@ describe("CategoryCombobox keyboard navigation", () => {
     const input = openPopup();
 
     fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(screen.getByRole("option", { name: /salary/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-
+    expectHighlighted(/rent/i);
     fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(screen.getByRole("option", { name: /groceries/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-
+    expectHighlighted(/groceries/i);
     fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(screen.getByRole("option", { name: /rent/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-
-    // One more press wraps past the last option back to the first.
+    expectHighlighted(/salary/i);
     fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(screen.getByRole("option", { name: /salary/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expectHighlighted(/rent/i);
   });
 
   test("ArrowUp from no selection jumps to the last option", () => {
     renderit({ transfersEnabled: true });
     const input = openPopup();
-
     fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(screen.getByRole("option", { name: /savings/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
+    expectHighlighted(/salary/i);
   });
 
   test("Enter commits the highlighted category and closes the popup", () => {
@@ -238,11 +333,25 @@ describe("CategoryCombobox keyboard navigation", () => {
     const { onTransfer } = renderit({ transfersEnabled: true });
     const input = openPopup();
 
-    fireEvent.keyDown(input, { key: "ArrowUp" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(onTransfer).toHaveBeenCalledWith("a2");
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
+  test("Enter on a suggestion listed twice runs the highlighted one once", () => {
+    const { onSelect } = renderit({
+      suggestion: { categoryId: "c1", lastFiled: "2026-10-28" },
+    });
+    const input = openPopup();
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith("c1");
   });
 
   test("Enter with a query but no highlight commits the first match", () => {
@@ -253,7 +362,6 @@ describe("CategoryCombobox keyboard navigation", () => {
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(onSelect).toHaveBeenCalledWith("c3");
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
   test("Enter with an account-only query and no highlight commits the transfer", () => {
@@ -276,16 +384,6 @@ describe("CategoryCombobox keyboard navigation", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
-  test("Escape closes without selecting", () => {
-    const { onSelect } = renderit();
-    const input = openPopup();
-
-    fireEvent.keyDown(input, { key: "Escape" });
-
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-  });
-
   test("typing narrows matches and the highlight resets", () => {
     renderit();
     const input = openPopup();
@@ -293,42 +391,13 @@ describe("CategoryCombobox keyboard navigation", () => {
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.change(input, { target: { value: "gro" } });
 
-    expect(screen.getByRole("option", { name: /groceries/i })).toHaveAttribute(
-      "aria-selected",
-      "false",
-    );
+    expect(input).not.toHaveAttribute("aria-activedescendant");
     expect(
       screen.queryByRole("option", { name: /rent/i }),
     ).not.toBeInTheDocument();
   });
 
-  test("ArrowDown carries keyboard navigation across the Transfers/Repayments group boundary", () => {
-    const { onTransfer } = renderit({
-      transfersEnabled: true,
-      transferAccounts: [
-        { id: "sav1", name: "Savings", kind: "ASSET" as const },
-        { id: "mtg1", name: "Mortgage", kind: "LIABILITY" as const },
-      ],
-    });
-    const input = openPopup();
-
-    // Salary, Groceries, Rent, Savings (Transfers), then Mortgage (Repayments).
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-
-    expect(screen.getByRole("option", { name: /mortgage/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(onTransfer).toHaveBeenCalledWith("mtg1");
-  });
-
-  test("the clear option participates when a value is set", () => {
+  test("the clear option leads when a value is set", () => {
     const { onSelect } = renderit({ value: "c1" });
     fireEvent.click(screen.getByRole("button", { name: /groceries/i }));
     const input = screen.getByRole("combobox");
@@ -337,5 +406,82 @@ describe("CategoryCombobox keyboard navigation", () => {
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(onSelect).toHaveBeenCalledWith(null);
+  });
+});
+
+describe("CategoryCombobox focus", () => {
+  test("picking an option returns focus to the trigger", () => {
+    renderit();
+    openPopup();
+    fireEvent.click(screen.getByRole("option", { name: /groceries/i }));
+    expect(
+      screen.getByRole("button", { name: /uncategorised/i }),
+    ).toHaveFocus();
+  });
+
+  test("Escape closes without selecting and returns focus to the trigger", () => {
+    const { onSelect } = renderit();
+    const input = openPopup();
+
+    fireEvent.keyDown(input, { key: "Escape" });
+
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /uncategorised/i }),
+    ).toHaveFocus();
+  });
+});
+
+describe("CategoryCombobox on a phone", () => {
+  beforeEach(() => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: true });
+  });
+  afterEach(() => {
+    // jsdom has no matchMedia of its own; leave it as the other tests found it.
+    Reflect.deleteProperty(window, "matchMedia");
+  });
+
+  test("opens as a panel titled for the row, not a popover", () => {
+    renderit({ subject: "TESCO STORES 3021" });
+    openPopup();
+
+    expect(
+      screen.getByRole("dialog", { name: "Category for TESCO STORES 3021" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("combobox-popover")).not.toBeInTheDocument();
+  });
+
+  test.each([
+    [
+      "Cancel",
+      () => fireEvent.click(screen.getByRole("button", { name: "Cancel" })),
+    ],
+    [
+      "a tap on the dimmed page",
+      () => fireEvent.click(screen.getByTestId("picker-panel-scrim")),
+    ],
+    [
+      "Escape",
+      () => fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" }),
+    ],
+  ])("%s closes it and returns focus to the trigger", (_how, dismiss) => {
+    const { onSelect } = renderit();
+    openPopup();
+
+    dismiss();
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: /uncategorised/i }),
+    ).toHaveFocus();
+  });
+
+  test("losing focus does not close it", () => {
+    renderit();
+    const input = openPopup();
+    fireEvent.blur(input, { relatedTarget: null });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });

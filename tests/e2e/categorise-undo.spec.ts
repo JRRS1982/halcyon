@@ -58,7 +58,7 @@ async function fileAsGroceries(page: Page, description: string) {
   await ledgerRow(page, description)
     .getByRole("button", { name: /Uncategorised/ })
     .click();
-  const search = page.getByPlaceholder("Type to search or create…");
+  const search = page.getByPlaceholder("Search or create…");
   await search.fill("Groceries");
   await withServerAction(page, () => search.press("Enter"));
 }

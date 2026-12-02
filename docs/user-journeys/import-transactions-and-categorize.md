@@ -52,7 +52,7 @@ On import, each row whose description matches one you categorized before takes t
 
 When rows lack a category, the ledger header shows "N uncategorized — assign a category below". Two ways to fix:
 
-- **Single:** click a row's category cell and pick a category. The picker can also create a category or mark the row as a transfer to another account.
+- **Single:** click a row's category cell and pick a category. The likely choices come first: the category that merchant was filed under last time, your recent picks, then Expenses on spending and Income on money in. The picker can also create a category or mark the row as a transfer to another account. On a phone it opens as a panel from the bottom of the screen.
 - **Bulk:** tick rows. The search box becomes a category picker; applying it sets the category on all selected rows.
 
 Categorized transactions feed the **Actual** column in `/budget` for their category and month.

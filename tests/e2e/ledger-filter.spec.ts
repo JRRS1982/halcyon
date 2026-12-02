@@ -65,9 +65,10 @@ test.describe("ledger uncategorized filter", () => {
 
     // Categorise row A (create + assign).
     await rowA.getByRole("button", { name: /Uncategorised/ }).click();
-    await page.getByPlaceholder("Type to search or create…").fill(category);
+    await page.getByPlaceholder("Search or create…").fill(category);
+    await page.getByRole("option", { name: /Create/ }).click();
     await withServerAction(page, () =>
-      page.getByRole("button", { name: "Create & assign" }).click(),
+      page.getByRole("button", { name: "Spending category" }).click(),
     );
 
     // Once the write has answered, A is kept where it was and B remains —

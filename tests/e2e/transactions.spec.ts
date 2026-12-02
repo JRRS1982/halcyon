@@ -72,9 +72,10 @@ test.describe("transactions journey", () => {
     // Categorise the imported row via the combobox: type a new name → create.
     const row = page.locator("tr", { hasText: description });
     await row.getByRole("button", { name: /Uncategorised/ }).click();
-    await page.getByPlaceholder("Type to search or create…").fill(category);
+    await page.getByPlaceholder("Search or create…").fill(category);
+    await page.getByRole("option", { name: /Create/ }).click();
     await withServerAction(page, () =>
-      page.getByRole("button", { name: "Create & assign" }).click(),
+      page.getByRole("button", { name: "Spending category" }).click(),
     );
     // The cell updates optimistically, so this alone would not prove the write
     // landed — withServerAction above is what makes it safe to navigate.
