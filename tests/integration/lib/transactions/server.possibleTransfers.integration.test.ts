@@ -8,6 +8,7 @@ import {
   snapshotOf,
 } from "@/lib/transactions/possibleTransfers";
 import {
+  countPossibleTransfers,
   getTransactionsPage,
   possibleTransferCandidates,
 } from "@/lib/transactions/server";
@@ -217,5 +218,49 @@ describe("possibleTransferCandidates (integration)", () => {
 
     expect(found).toEqual(expected);
     expect(found.length).toBeGreaterThan(0);
+  });
+});
+
+// The Show strip's Possible transfers pill counts what the view would list
+// with no other filter: every pair of the user's, less the ones they hid.
+describe("countPossibleTransfers (integration)", () => {
+  test("counts the user's undismissed pairs, not another user's", async () => {
+    const current = await account("Current");
+    const savings = await account("Savings");
+    await tx(current.id, "2026-11-01", -10);
+    await tx(savings.id, "2026-11-01", 10);
+    const out = await tx(current.id, "2026-11-03", -75);
+    const into = await tx(savings.id, "2026-11-03", 75);
+    await prisma.dismissedTransferPair.create({
+      data: {
+        userId: TEST_USER_ID,
+        ...snapshotOf(
+          {
+            id: out.id,
+            date: "2026-11-03",
+            amount: -75,
+            accountId: current.id,
+            transferAccountId: null,
+          },
+          {
+            id: into.id,
+            date: "2026-11-03",
+            amount: 75,
+            accountId: savings.id,
+            transferAccountId: null,
+          },
+        ),
+        firstDate: new Date("2026-11-03"),
+        secondDate: new Date("2026-11-03"),
+      },
+    });
+    await prisma.user.create({ data: { id: OTHER_USER } });
+    const theirs = await account("Theirs", OTHER_USER);
+    const theirSavings = await account("Their savings", OTHER_USER);
+    await tx(theirs.id, "2026-11-01", -40, { userId: OTHER_USER });
+    await tx(theirSavings.id, "2026-11-01", 40, { userId: OTHER_USER });
+
+    expect(await countPossibleTransfers(TEST_USER_ID)).toBe(1);
+    expect(await countPossibleTransfers(OTHER_USER)).toBe(1);
   });
 });

@@ -107,6 +107,18 @@ const approveAll = (page: import("@playwright/test").Page) =>
 const pairCheckbox = (page: import("@playwright/test").Page) =>
   page.getByRole("checkbox", { name: /Select pair Everyday → Rainy Day/ });
 
+// Ticks the pair, clicking again until the selection bar shows it took. The
+// box is server-rendered, so a tick that lands before React hydrates flips the
+// box on screen with no handler behind it: nothing is selected, and check()
+// still passes because the box reads as ticked.
+const selectPair = async (page: import("@playwright/test").Page) => {
+  const selection = page.getByText("2 selected");
+  await expect(async () => {
+    if (!(await selection.isVisible())) await pairCheckbox(page).click();
+    await expect(selection).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+};
+
 test.describe("possible transfers", () => {
   test.beforeEach(({ browserName }) => {
     test.skip(browserName !== "chromium", "journey runs on chromium only");
@@ -127,8 +139,7 @@ test.describe("possible transfers", () => {
       page.getByRole("button", { name: "Remove filter: Possible transfers" }),
     ).toBeVisible();
 
-    await pairCheckbox(page).check();
-    await expect(page.getByText("2 selected")).toBeVisible();
+    await selectPair(page);
     await withServerAction(page, () =>
       page.getByRole("button", { name: "Mark as transfer" }).click(),
     );
@@ -235,7 +246,7 @@ test.describe("possible transfers", () => {
     await seedPair(db);
 
     await page.goto("/transactions?pairs=1");
-    await pairCheckbox(page).check();
+    await selectPair(page);
     await withServerAction(page, () =>
       page.getByRole("button", { name: "Not a transfer" }).click(),
     );
@@ -311,13 +322,12 @@ test.describe("possible transfers on a phone", () => {
       clientWidth: el.clientWidth,
     }));
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
-    // Brought into view first: the question is whether a row fits across the
-    // phone, not whether the second one happens to land above the fold. It
-    // sat 4px above it, so a 2px heavier section rule pushed it under.
+    // Scrolled to first: the check is that each row fits across the phone,
+    // not that the page above it is short enough to show both at once.
     for (const text of ["To Rainy Day", "From Everyday"]) {
       const row = page.getByText(text, { exact: true });
       await row.scrollIntoViewIfNeeded();
-      await expect(row).toBeInViewport();
+      await expect(row).toBeInViewport({ ratio: 1 });
     }
   });
 });

@@ -64,7 +64,7 @@ import {
   withHeldPairs,
 } from "@/lib/transactions/possibleTransfers";
 import {
-  type QuickFilterKey,
+  type QuickFilterCounts,
   quickFilterPatch,
   quickFilterViews,
 } from "@/lib/transactions/quickFilters";
@@ -875,9 +875,10 @@ type LedgerProps = {
    * they are. Not offered anywhere else.
    */
   filterNames?: FilterLookup;
-  /** Server-side counts for the quick filters (the user's whole ledger, not
-   *  this query), e.g. uncategorised rows. */
-  quickFilterCounts?: Partial<Record<QuickFilterKey, number>>;
+  /** Server-side counts for the Show strip's pills (the user's whole ledger,
+   *  not this query). Required per pill, so a new one cannot show 0 by
+   *  omission; null leaves a pill out. */
+  quickFilterCounts: QuickFilterCounts;
   /** What the category picker offers first: each merchant's last category
    *  (keyed by descriptionKey) and the user's recent picks. */
   pickerHints?: PickerHints;
@@ -895,7 +896,7 @@ export function Ledger({
   numberFormat = DEFAULT_NUMBER_FORMAT,
   reviewAction,
   filterNames = { accounts: [], categories: [] },
-  quickFilterCounts = {},
+  quickFilterCounts,
   pickerHints = NO_HINTS,
 }: LedgerProps) {
   const router = useRouter();
@@ -1026,8 +1027,15 @@ export function Ledger({
   // navigation, or a revalidation after a mutation. Stale row selections are
   // dropped with it. A held pair's rows stay when the page stops listing them,
   // and so does a row changed in this view (see keepRows).
+  //
+  // Not on mount: state already starts from this page, and a box ticked while
+  // the page hydrates lands before this effect runs, so clearing here unticks
+  // it under the user's cursor.
+  const adoptedPage = useRef(page);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is the trigger; the held pairs and kept rows are read as they stand when it arrives.
   useEffect(() => {
+    if (page === adoptedPage.current) return;
+    adoptedPage.current = page;
     const listed = new Set(page.items.map((row) => row.id));
     setItems((prev) =>
       page.pairs === null
