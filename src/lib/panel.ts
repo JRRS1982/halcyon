@@ -1,8 +1,8 @@
 import { css, keyframes } from "styled-components";
 
 const easeIn = keyframes`
-  from { opacity: 0.35; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0.35; }
+  to { opacity: 1; }
 `;
 
 /**
@@ -11,9 +11,9 @@ const easeIn = keyframes`
  * column of them lines up. Rows inside take a wash under the pointer, and the
  * panel eases in on load unless the user has asked for less motion.
  *
- * The animation fills backwards only, so once it ends the panel carries no
- * transform: a transformed ancestor would become the containing block of a
- * popover positioned `fixed` inside it.
+ * The ease-in is a fade only, with no rise: a transform, even mid-animation,
+ * makes the panel the containing block of a popover positioned `fixed` inside
+ * it, so a picker opened in the first moments lands in the wrong place.
  */
 export const panel = css`
   ${({ theme }) => css`

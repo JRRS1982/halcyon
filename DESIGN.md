@@ -547,7 +547,7 @@ Lines are horizontal. Tables have no vertical rules; columns are held apart by a
 The page is still. Motion is used only where it says what just happened, and it is brief.
 
 - **Arriving surfaces** (popovers, pickers, panels, confirm dialogs): fade in and rise 4px over 120ms, ease-out. The side drawer slides, as before.
-- **Page panels** ease in on load: from 35% opacity and 6px down, over 350ms, ease-out. The toolbar and the sheet under it arrive together.
+- **Page panels** ease in on load: a fade from 35% opacity over 350ms, ease-out. A fade only, never a rise: a transform would make the panel the containing block of any popover opened inside it. The toolbar and the sheet under it arrive together.
 - **Row hover**: a table row's wash fades in over 150ms.
 - **Leaving rows**: a ledger row that a categorise or delete removes fades over 160ms before it goes.
 - **State changes on a control** (button hover, Approve turning to Approved, a switch): colour or opacity over 100–150ms.
