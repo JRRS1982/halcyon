@@ -24,6 +24,12 @@ import type {
   LedgerTransaction,
 } from "@/lib/transactions/server";
 
+const NO_QUICK_COUNTS = {
+  uncategorized: 0,
+  toCheck: 0,
+  possibleTransfers: null,
+};
+
 jest.mock("next/navigation", () => ({
   useRouter: () => ({
     push: jest.fn(),
@@ -111,6 +117,7 @@ const renderPairs = (params: Record<string, string> = { pairs: "1" }) =>
   render(
     <ThemeProvider theme={theme}>
       <Ledger
+        quickFilterCounts={NO_QUICK_COUNTS}
         page={{
           items: [
             row("out", -200, CURRENT, "Current"),
@@ -352,6 +359,7 @@ const ledger = (
 ) => (
   <ThemeProvider theme={theme}>
     <Ledger
+      quickFilterCounts={NO_QUICK_COUNTS}
       page={page}
       query={parseLedgerSearchParams(params)}
       categories={[

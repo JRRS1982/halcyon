@@ -7,6 +7,12 @@ import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
 import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
 
+const NO_QUICK_COUNTS = {
+  uncategorized: 0,
+  toCheck: 0,
+  possibleTransfers: null,
+};
+
 jest.mock("next/navigation", () => ({
   useRouter: () => ({
     push: jest.fn(),
@@ -35,6 +41,7 @@ const renderLedger = () =>
   render(
     <ThemeProvider theme={theme}>
       <Ledger
+        quickFilterCounts={NO_QUICK_COUNTS}
         page={{
           items: [
             tx("t1", "SHELL GARAGE 91", "fuel"),
