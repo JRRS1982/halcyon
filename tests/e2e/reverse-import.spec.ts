@@ -34,7 +34,11 @@ test.describe("reverse import", () => {
       .filter({ has: page.locator("option", { hasText: "New account" }) });
     await accountSelect.selectOption("__new__");
     await page.getByPlaceholder("e.g. Current account").fill(account);
-    await page.getByRole("button", { name: /Import 1 transaction/ }).click();
+    // Two actions in turn (preview, then commit), so wait for both to land
+    // rather than giving the pair the 5s default.
+    await withServerAction(page, () =>
+      page.getByRole("button", { name: /Import 1 transaction/ }).click(),
+    );
     await expect(page.getByText(/Imported 1/)).toBeVisible();
     await expect(page.locator("tr", { hasText: desc })).toHaveCount(1);
 
