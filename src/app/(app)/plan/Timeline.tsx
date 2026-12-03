@@ -46,6 +46,7 @@ const Panel = styled(PlanCard)`
 `;
 const Heading = styled.h2`
   font-family: ${({ theme }) => theme.typography.displayLg.family};
+  letter-spacing: ${({ theme }) => theme.typography.displayLg.letterSpacing};
   font-size: ${({ theme }) => theme.typography.displayLg.size};
   font-weight: ${({ theme }) => theme.typography.displayLg.weight};
   color: ${({ theme }) => theme.colors.ink};

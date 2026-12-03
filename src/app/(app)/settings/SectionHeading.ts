@@ -1,23 +1,24 @@
 import styled from "styled-components";
+import { panel } from "@/lib/panel";
 
 // Shared section heading for the Settings page (Format, Transactions,
-// Categories): the serif section head, distinct from the small field labels.
+// Categories): the display section head, distinct from the small field labels.
 export const SectionHeading = styled.h2`
   margin: ${({ theme }) => theme.spacing["3xl"]} 0
     ${({ theme }) => theme.spacing.lg};
   font-family: ${({ theme }) => theme.typography.displayLg.family};
+  letter-spacing: ${({ theme }) => theme.typography.displayLg.letterSpacing};
   font-size: ${({ theme }) => theme.typography.displayLg.size};
   font-weight: ${({ theme }) => theme.typography.displayLg.weight};
   line-height: ${({ theme }) => theme.typography.displayLg.lineHeight};
   color: ${({ theme }) => theme.colors.ink};
 `;
 
-// One settings section (heading + its fields), ruled off from the one above
-// so the page's sections read as distinct blocks rather than one continuous
-// scroll, the same ruled-section treatment the plan and dashboard panels use.
+// One settings section (heading + its fields) on its own raised panel, so the
+// page's sections read as distinct blocks rather than one continuous scroll,
+// as the plan and dashboard sections do.
 export const SettingsCard = styled.div`
-  border-top: 1px solid ${({ theme }) => theme.colors.ink};
-  padding: ${({ theme }) => theme.spacing.lg} 0 ${({ theme }) => theme.spacing.xl};
+  ${panel}
   margin-top: ${({ theme }) => theme.spacing.xl};
 
   /* The heading opens the section, so the flow margin that separates it from a

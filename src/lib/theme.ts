@@ -2,14 +2,21 @@
 // Keep this file in lockstep with /DESIGN.md; if a token here ever drifts
 // from the doc, the doc wins and this file is wrong.
 
-import { type ColorToken, cssVariableName } from "./palette";
+import {
+  type ColorToken,
+  cssVariableName,
+  type ShadowToken,
+  shadowVariableName,
+} from "./palette";
 
-// Two faces: an editorial serif for headlines, section rows and the big
-// figures, and a sturdy grotesk for tables and controls. Both are loaded by
-// next/font in the root layout and reached through these variables.
+// One face, Libre Franklin, loaded by next/font in the root layout and reached
+// through this variable. Headlines, section rows and the big figures set it
+// heavy (800) and drawn in slightly; tables, controls and running text set it
+// at 400 to 600.
 const SANS =
   "var(--font-sans), system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
-const SERIF = "var(--font-serif), Georgia, 'Times New Roman', serif";
+const DISPLAY_WEIGHT = 800;
+const DISPLAY_TRACKING = "-0.02em";
 
 // Colours resolve to CSS custom properties rather than to literal hex, so a
 // single set of styled components serves both schemes and the browser does the
@@ -22,6 +29,7 @@ const SERIF = "var(--font-serif), Georgia, 'Times New Roman', serif";
 // not "#FFFFFF". Anything that needs a real value (contrast maths, a canvas
 // element, a colour comparison) must import the palette directly.
 const cssVar = (token: ColorToken) => `var(${cssVariableName(token)})`;
+const shadowVar = (token: ShadowToken) => `var(${shadowVariableName(token)})`;
 
 export const theme = {
   colors: {
@@ -34,8 +42,13 @@ export const theme = {
     dim: cssVar("dim"),
     hairline: cssVar("hairline"),
     hairlineStrong: cssVar("hairlineStrong"),
+    page: cssVar("page"),
     canvas: cssVar("canvas"),
     canvasSoft: cssVar("canvasSoft"),
+    bar: cssVar("bar"),
+    panelBorder: cssVar("panelBorder"),
+    rowHover: cssVar("rowHover"),
+    track: cssVar("track"),
     overlay: cssVar("overlay"),
     field: cssVar("field"),
     fieldBorder: cssVar("fieldBorder"),
@@ -74,18 +87,18 @@ export const theme = {
   // The type tokens. See DESIGN.md → Typography → Hierarchy for the scale.
   typography: {
     displayXl: {
-      family: SERIF,
+      family: SANS,
       size: "32px",
-      weight: 700,
+      weight: DISPLAY_WEIGHT,
       lineHeight: 1.12,
-      letterSpacing: "-0.01em",
+      letterSpacing: DISPLAY_TRACKING,
     },
     displayLg: {
-      family: SERIF,
+      family: SANS,
       size: "20px",
-      weight: 700,
+      weight: DISPLAY_WEIGHT,
       lineHeight: 1.25,
-      letterSpacing: "-0.005em",
+      letterSpacing: DISPLAY_TRACKING,
     },
     bodyMd: {
       family: SANS,
@@ -116,11 +129,11 @@ export const theme = {
       letterSpacing: "0",
     },
     amountXl: {
-      family: SERIF,
+      family: SANS,
       size: "20px",
-      weight: 700,
+      weight: DISPLAY_WEIGHT,
       lineHeight: 1.25,
-      letterSpacing: "0",
+      letterSpacing: DISPLAY_TRACKING,
     },
     // Buttons, toolbar tools, selects and table column heads: sentence case,
     // the one weight a control is set in everywhere.
@@ -144,7 +157,14 @@ export const theme = {
   rounded: {
     none: "0px",
     sm: "2px",
+    // A raised panel's corners.
+    lg: "12px",
     full: "9999px",
+  },
+
+  shadow: {
+    panel: shadowVar("panel"),
+    pop: shadowVar("pop"),
   },
 
   spacing: {

@@ -49,7 +49,17 @@ const TEXT_TOKENS = [
   "negative",
 ] as const;
 
-const SURFACES = ["canvas", "canvasSoft", "overlay", "field"] as const;
+// `page` carries the page headers set straight on it, `bar` the masthead's
+// links, and `rowHover` a whole row's text while the pointer is on it.
+const SURFACES = [
+  "page",
+  "canvas",
+  "canvasSoft",
+  "bar",
+  "rowHover",
+  "overlay",
+  "field",
+] as const;
 
 describe("colour contrast", () => {
   // Sanity check the maths against two ratios anyone can verify: black on
@@ -218,6 +228,25 @@ describe("colour contrast", () => {
     // holds either way.
     test("the band is distinguishable from the canvas", () => {
       expect(contrast(palette.band, palette.canvas)).toBeGreaterThan(1.2);
+    });
+
+    // A budget row's progress bar fills in its section's colour over the
+    // track; the fill is the graphic, so it answers to 3:1 against the track.
+    test.each([
+      "sectionFixed",
+      "sectionVariable",
+      "sectionDiscretionary",
+      "chartIsa",
+      "chartOtherAsset",
+      "chartCash",
+      "chartDbPension",
+      "chartGia",
+      "transfer",
+      "accent",
+    ] as const)("a %s progress fill is visible on its track", (token) => {
+      expect(contrast(palette[token], palette.track)).toBeGreaterThanOrEqual(
+        AA_NON_TEXT,
+      );
     });
   });
 

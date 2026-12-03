@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import styled from "styled-components";
 import { DateField } from "@/components/ui/DateField";
 import { InfoTip } from "@/components/ui/InfoTip";
+import { panel } from "@/lib/panel";
 import type { Regime } from "@/lib/tax/types";
 import { updatePlanAssumptions } from "./actions";
 import { BoolCell, NumberCell, SelectCell } from "./EditableCell";
@@ -22,13 +23,13 @@ const TAX_REGIME_LABELS: Record<Regime, string> = {
 };
 
 const Panel = styled.section`
-  border-top: 1px solid ${({ theme }) => theme.colors.ink};
-  padding: ${({ theme }) => theme.spacing.lg} 0;
+  ${panel}
   display: grid;
   gap: ${({ theme }) => theme.spacing.md};
 `;
 const Heading = styled.h2`
   font-family: ${({ theme }) => theme.typography.displayLg.family};
+  letter-spacing: ${({ theme }) => theme.typography.displayLg.letterSpacing};
   font-size: ${({ theme }) => theme.typography.displayLg.size};
   font-weight: ${({ theme }) => theme.typography.displayLg.weight};
   color: ${({ theme }) => theme.colors.ink};

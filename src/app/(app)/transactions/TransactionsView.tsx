@@ -4,6 +4,7 @@ import { useId, useTransition } from "react";
 import styled from "styled-components";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { panel } from "@/lib/panel";
 import type { NumberFormat } from "@/lib/settings/currency";
 import type { FilterLookup } from "@/lib/transactions/activeFilters";
 import { importLimitHint } from "@/lib/transactions/limits";
@@ -44,6 +45,10 @@ const Shell = styled.main`
 // they never read as part of the ledger below: a statement first, the usual
 // way, with its undo and its limits beside it; adding one by hand apart, at
 // the end of the row.
+const AddSection = styled.section`
+  ${panel}
+`;
+
 const Actions = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -151,7 +156,7 @@ export function TransactionsView({
         title={headlineFor(toCheck)}
         lead={standfirstFor(uncategorizedCount, suggestedCount)}
       />
-      <section aria-labelledby={addHeadId}>
+      <AddSection aria-labelledby={addHeadId}>
         <SectionHead id={addHeadId}>Add transactions</SectionHead>
         <Actions>
           <ImportPanel
@@ -164,7 +169,7 @@ export function TransactionsView({
           <Apart />
           <QuickAdd accounts={accounts} categories={categories} />
         </Actions>
-      </section>
+      </AddSection>
       <Ledger
         page={page}
         query={query}

@@ -29,6 +29,7 @@ import {
 } from "@/lib/plan/chartData";
 import { formatAmount, type NumberFormat } from "@/lib/settings/currency";
 import { PLOT_HEIGHT, PLOT_RIGHT_INSET } from "./axisGeometry";
+import { type ChartExtrasProps, chartExtras, inYearCard } from "./chartExtras";
 import { ageReferenceLines } from "./chartRefLines";
 import {
   Key,
@@ -155,7 +156,9 @@ export function CashFlowChart({
   retirementAge,
   statePensionAge,
   expectedDeathAge,
-}: {
+  events,
+  cardSlot,
+}: ChartExtrasProps & {
   years: YearProjection[];
   currency: string;
   numberFormat: NumberFormat;
@@ -247,15 +250,19 @@ export function CashFlowChart({
           tickFormatter={amountTick}
         />
         <Tooltip
-          content={({ active, payload, label }) => (
-            <CashFlowTooltip
-              active={active}
-              payload={payload}
-              label={label}
-              currency={currency}
-              numberFormat={numberFormat}
-            />
-          )}
+          defaultIndex={0}
+          content={({ active, payload, label }) =>
+            inYearCard(
+              cardSlot,
+              <CashFlowTooltip
+                active={active}
+                payload={payload}
+                label={label}
+                currency={currency}
+                numberFormat={numberFormat}
+              />,
+            )
+          }
         />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         <ReferenceLine y={0} stroke={theme.colors.hairlineStrong} />
@@ -318,6 +325,13 @@ export function CashFlowChart({
           liquidDepletionAge: liquidDepletionAge(years),
           minAge,
           maxAge,
+          theme,
+        })}
+        {chartExtras({
+          events,
+          minAge,
+          maxAge,
+          depletionAge: liquidDepletionAge(years),
           theme,
         })}
       </ComposedChart>

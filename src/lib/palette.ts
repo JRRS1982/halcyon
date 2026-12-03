@@ -19,8 +19,19 @@ export type ColorToken =
   | "dim"
   | "hairline"
   | "hairlineStrong"
+  // The ground every panel sits on: a shade deeper than the panels, so a
+  // section lifts off it rather than being ruled off it.
+  | "page"
   | "canvas"
   | "canvasSoft"
+  // The masthead's fill: one level above the panels in dark, where a shadow
+  // barely shows, so page < panel < bar reads as three steps.
+  | "bar"
+  // A panel's edge, and the wash a row takes under the pointer.
+  | "panelBorder"
+  | "rowHover"
+  // The empty part of a budget row's progress bar.
+  | "track"
   // The fill of a surface floating over the page: the category picker.
   | "overlay"
   | "field"
@@ -88,15 +99,20 @@ export const lightPalette: Palette = {
   // ticks — at 11-13px, so both clear 4.5:1 against canvas *and* canvasSoft.
   bodyMuted: "#5E544C",
   dim: "#62574F",
-  hairline: "#E9D2BE",
+  hairline: "#F0DFD0",
   hairlineStrong: "#D8BBA2",
-  canvas: "#FCEEE2",
-  canvasSoft: "#F6E1CF",
-  // The page's own paper: in light the shadow is what lifts it.
-  overlay: "#FCEEE2",
+  page: "#F2DECB",
+  canvas: "#FFF8F2",
+  canvasSoft: "#FBF0E6",
+  bar: "#FFF8F2",
+  panelBorder: "#E8CDB7",
+  rowHover: "#FCEFE4",
+  track: "#F0DFD0",
+  // Brighter than the panels: in light the shadow is what lifts it.
+  overlay: "#FFFFFF",
   // Form fields: a slip of brighter paper, edged firmly enough (3:1, WCAG
   // 1.4.11) that a field reads as something to write in, not part of the page.
-  field: "#FFFAF5",
+  field: "#FFFFFF",
   fieldBorder: "#937C6B",
   band: "#EED3BD",
   bandSoft: "#F6E1CF",
@@ -146,8 +162,9 @@ export const lightPalette: Palette = {
  * (see contrast.test.ts, which asserts every text token against all three dark
  * surfaces).
  *
- * Surfaces get *lighter* as they rise: canvas → canvasSoft (header, subtotal
- * and group rows) → band (section strips). That preserves the light mode's
+ * Surfaces get *lighter* as they rise: page → canvas (the panels) → bar and
+ * overlay (the masthead, popovers), and inside a panel canvas → canvasSoft
+ * (header, subtotal and group rows) → band (section strips). That preserves the light mode's
  * reading — a band separates groups of rows — by flipping which direction
  * counts as raised, rather than by keeping the band literally dark, which on a
  * dark page would separate nothing.
@@ -165,12 +182,17 @@ export const darkPalette: Palette = {
   body: "#D3C5B8",
   bodyMuted: "#B8A99B",
   dim: "#AE9F91",
-  hairline: "#362E28",
+  hairline: "#2E2621",
   hairlineStrong: "#4A3F37",
-  canvas: "#1C1815",
-  canvasSoft: "#27211D",
-  // A step above the page, since a shadow barely shows on a dark one.
-  overlay: "#332B25",
+  page: "#110E0C",
+  canvas: "#1F1A16",
+  canvasSoft: "#27211C",
+  bar: "#2A241F",
+  panelBorder: "#2F2822",
+  rowHover: "#29231E",
+  track: "#362E28",
+  // A step above the panels, since a shadow barely shows on a dark one.
+  overlay: "#2F2823",
   field: "#2A231E",
   fieldBorder: "#837262",
   band: "#352C26",
@@ -203,13 +225,40 @@ export const darkPalette: Palette = {
   transfer: "#A99BD6",
 };
 
-export const cssVariableName = (token: string) => `--c-${token}`;
+/**
+ * The two shadows, per scheme: a panel resting on the page, and a popover
+ * (tooltip, drawer) floating over it. In dark a shadow barely shows, so the
+ * panel's carries a faint top highlight as well, and the surfaces' own steps
+ * (page < canvas < overlay) do most of the lifting.
+ */
+export type ShadowToken = "panel" | "pop";
 
-/** Renders a palette as the body of a CSS rule. */
-export const paletteToCss = (palette: Palette): string =>
-  Object.entries(palette)
-    .map(([token, value]) => `  ${cssVariableName(token)}: ${value};`)
-    .join("\n");
+export const lightShadows: Record<ShadowToken, string> = {
+  panel: "0 1px 2px rgba(90, 55, 30, 0.06), 0 10px 26px rgba(90, 55, 30, 0.08)",
+  pop: "0 8px 28px rgba(60, 35, 20, 0.18)",
+};
+
+export const darkShadows: Record<ShadowToken, string> = {
+  panel: "0 1px 0 rgba(255, 255, 255, 0.03), 0 14px 32px rgba(0, 0, 0, 0.5)",
+  pop: "0 12px 34px rgba(0, 0, 0, 0.6)",
+};
+
+export const cssVariableName = (token: string) => `--c-${token}`;
+export const shadowVariableName = (token: string) => `--shadow-${token}`;
+
+/** Renders a palette, and its scheme's shadows, as the body of a CSS rule. */
+export const paletteToCss = (
+  palette: Palette,
+  shadows: Record<ShadowToken, string>,
+): string =>
+  [
+    ...Object.entries(palette).map(
+      ([token, value]) => `  ${cssVariableName(token)}: ${value};`,
+    ),
+    ...Object.entries(shadows).map(
+      ([token, value]) => `  ${shadowVariableName(token)}: ${value};`,
+    ),
+  ].join("\n");
 
 /**
  * Why these seven, and what they do not achieve.

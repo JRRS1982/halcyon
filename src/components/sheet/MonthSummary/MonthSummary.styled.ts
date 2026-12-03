@@ -1,13 +1,13 @@
 import styled, { css } from "styled-components";
+import { panel } from "@/lib/panel";
 
-// The past-months table under the budget and balance sheets. Opened by an ink
-// rule and its own heading like every other ruled section, and set at the
-// sheet's reading size so it reads as part of the page, not a footnote.
+// The past-months table under the budget and balance sheets. A panel with its
+// own heading like every other section, and set at the sheet's reading size so
+// it reads as part of the page, not a footnote.
 export const SummaryStrip = styled.section`
+  ${panel}
   overflow-x: auto;
   margin-top: ${({ theme }) => theme.spacing["3xl"]};
-  padding-top: ${({ theme }) => theme.spacing.lg};
-  border-top: 1px solid ${({ theme }) => theme.colors.ink};
 
   @media (max-width: 767px) {
     display: none;

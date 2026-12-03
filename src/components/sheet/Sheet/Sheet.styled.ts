@@ -1,4 +1,5 @@
 import styled from "styled-components";
+import { flushPanel } from "@/lib/panel";
 
 // The Sheet is the bordered grid container. Rows inside it lay out with the
 // same 6-column template, so amount columns align top-to-bottom across the
@@ -10,8 +11,7 @@ import styled from "styled-components";
 // Collapsing Strategy → Sheet). The category cell stays sticky-left; see
 // SheetRow.styled.
 export const SheetContainer = styled.div`
-  background: ${({ theme }) => theme.colors.canvas};
-  overflow: hidden;
+  ${flushPanel}
 
   @media (max-width: 991px) {
     overflow-x: auto;

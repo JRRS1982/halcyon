@@ -33,10 +33,10 @@ const Sheet = styled.dialog<{ $open: boolean }>`
   left: 50%;
   width: min(460px, 94vw);
   max-height: min(88vh, 720px);
-  background: ${({ theme }) => theme.colors.canvas};
+  background: ${({ theme }) => theme.colors.overlay};
   border: 1px solid ${({ theme }) => theme.colors.hairline};
   border-radius: ${({ theme }) => theme.rounded.sm};
-  box-shadow: 0 24px 64px rgba(15, 17, 22, 0.22);
+  box-shadow: ${({ theme }) => theme.shadow.pop};
   transform: translate(-50%, -50%)
     scale(${({ $open }) => ($open ? "1" : "0.98")});
   opacity: ${({ $open }) => ($open ? 1 : 0)};

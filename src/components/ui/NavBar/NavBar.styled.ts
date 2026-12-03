@@ -1,16 +1,17 @@
 import Link from "next/link";
 import styled, { css } from "styled-components";
 
-// A two-tier masthead on desktop: the serif wordmark and account actions on top,
-// the section links on a row beneath, closed by a full-strength ink rule that
-// the active link's claret underline sits on. The bar and its rule run full
+// A two-tier masthead on desktop: the wordmark and account actions on top,
+// the section links on a row beneath, closed by a panel-edge line that the
+// active link's claret underline sits on. The bar and its rule run full
 // width; what sits on it keeps to the page's own column, so the wordmark lines
 // up with the headline below and the account actions with the content's right
 // edge, at every width.
 export const Bar = styled.nav`
   ${({ theme }) => css`
-    border-bottom: 1px solid ${theme.colors.ink};
-    background: ${theme.colors.canvas};
+    border-bottom: 1px solid transparent;
+    background: ${theme.colors.bar};
+    box-shadow: 0 1px 0 ${theme.colors.panelBorder};
     position: sticky;
     top: 0;
     z-index: 10;
@@ -48,8 +49,8 @@ export const Brand = styled(Link)`
     grid-area: brand;
     font-family: ${theme.typography.displayLg.family};
     font-size: 26px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    font-weight: ${theme.typography.displayLg.weight};
+    letter-spacing: ${theme.typography.displayLg.letterSpacing};
     line-height: 1.1;
 
     @media (max-width: 767px) {

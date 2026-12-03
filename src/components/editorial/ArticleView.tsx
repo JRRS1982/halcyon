@@ -35,7 +35,8 @@ const Section = styled.section`
 const SectionTitle = styled.h2`
   ${({ theme }) => css`
     font-family: ${theme.typography.displayLg.family};
-    font-weight: 700;
+    letter-spacing: ${theme.typography.displayLg.letterSpacing};
+    font-weight: ${theme.typography.displayLg.weight};
     font-size: 26px;
     line-height: 1.2;
     color: ${theme.colors.ink};
@@ -68,7 +69,8 @@ const Brief = styled.div`
 
     h3 {
       font-family: ${theme.typography.displayLg.family};
-      font-weight: 700;
+      letter-spacing: ${theme.typography.displayLg.letterSpacing};
+      font-weight: ${theme.typography.displayLg.weight};
       font-size: 19px;
       line-height: 1.25;
     }

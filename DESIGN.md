@@ -1,15 +1,15 @@
 ---
 version: beta
 name: Halcyon-design-system
-description: Balanced Money's design language, "Market Pages". Your money is set like the markets page of a serious financial paper — warm salmon paper, near-black warm ink, an editorial serif for headlines, section rows and big figures, a sturdy grotesk for tables and controls. Every category is a quoted line with its budget, its actual, its distance from plan and its share of the month. Claret carries the one primary action and marks where to look, teal-green and muted red carry sign, and colour sits on the data rather than the chrome. Hairline and ink rules do the structural work; corners are near-square and nothing on the page floats.
+description: Balanced Money's design language, "Market Pages". Your money is set like the markets page of a serious financial paper — warm salmon paper, near-black warm ink, one sturdy grotesk set heavy for headlines, section rows and big figures and plain for tables and controls. Every category is a quoted line with its budget, its actual, its distance from plan and its share of the month. Claret carries the one primary action and marks where to look, teal-green and muted red carry sign, and colour sits on the data rather than the chrome. Each section sits on a raised panel with soft 12px corners; inside a panel, hairline and ink rules do the structural work and controls keep near-square corners.
 
 # Type scale, as built (sizes in use across the signed-in app):
-#   40 → the brief's left-over figure (serif)
-#   32 → page headline, key figures (serif)        display-xl
-#   26 → masthead wordmark (serif; 21 on a phone)
-#   20 → section heads, sheet section rows, grand total (serif)   display-lg / amount-xl
+#   40 → the brief's left-over figure (display)
+#   32 → page headline, key figures (display)        display-xl
+#   26 → masthead wordmark (display; 21 on a phone)
+#   20 → section heads, sheet section rows, grand total (display)   display-lg / amount-xl
 #   17 → standfirst under the headline (sans)
-#   16 → sheet subhead rows: Fixed, Variable, Discretionary (serif)
+#   16 → sheet subhead rows: Fixed, Variable, Discretionary (display)
 #   15 → nav links, brief notes (sans)
 #   14 → body, cells, amounts, buttons and toolbar controls (sans)   body-md / amount / control
 #   13 → table column heads, deltas, share-of-spend %, dense UI (sans)
@@ -25,12 +25,17 @@ colors:
   body: "#4D443E"
   body-muted: "#5E544C"
   dim: "#62574F"
-  hairline: "#E9D2BE"
+  hairline: "#F0DFD0"
   hairline-strong: "#D8BBA2"
-  canvas: "#FCEEE2"
-  canvas-soft: "#F6E1CF"
-  overlay: "#FCEEE2"
-  field: "#FFFAF5"
+  page: "#F2DECB"
+  canvas: "#FFF8F2"
+  canvas-soft: "#FBF0E6"
+  bar: "#FFF8F2"
+  panel-border: "#E8CDB7"
+  row-hover: "#FCEFE4"
+  track: "#F0DFD0"
+  overlay: "#FFFFFF"
+  field: "#FFFFFF"
   field-border: "#937C6B"
   band: "#EED3BD"
   band-soft: "#F6E1CF"
@@ -61,17 +66,17 @@ colors:
 
 typography:
   display-xl:
-    fontFamily: Source Serif 4, Georgia, Times New Roman, serif
+    fontFamily: Libre Franklin, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif
     fontSize: 32px
-    fontWeight: 700
+    fontWeight: 800
     lineHeight: 1.12
-    letterSpacing: -0.01em
+    letterSpacing: -0.02em
   display-lg:
-    fontFamily: Source Serif 4, Georgia, Times New Roman, serif
+    fontFamily: Libre Franklin, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif
     fontSize: 20px
-    fontWeight: 700
+    fontWeight: 800
     lineHeight: 1.25
-    letterSpacing: -0.005em
+    letterSpacing: -0.02em
   body-md:
     fontFamily: Libre Franklin, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif
     fontSize: 14px
@@ -97,11 +102,11 @@ typography:
     lineHeight: 1.5
     letterSpacing: 0
   amount-xl:
-    fontFamily: Source Serif 4, Georgia, Times New Roman, serif
+    fontFamily: Libre Franklin, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif
     fontSize: 20px
-    fontWeight: 700
+    fontWeight: 800
     lineHeight: 1.25
-    letterSpacing: 0
+    letterSpacing: -0.02em
   control:
     fontFamily: Libre Franklin, system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif
     fontSize: 14px
@@ -119,7 +124,12 @@ typography:
 rounded:
   none: 0px
   sm: 2px
+  lg: 12px
   full: 9999px
+
+shadow:
+  panel: 0 1px 2px rgba(90, 55, 30, 0.06), 0 10px 26px rgba(90, 55, 30, 0.08)
+  pop: 0 8px 28px rgba(60, 35, 20, 0.18)
 
 spacing:
   xxs: 2px
@@ -136,14 +146,14 @@ spacing:
 
 components:
   masthead:
-    description: "Two-tier nav. Serif wordmark and the account action on the top tier; a plain text link row beneath. Closed by a 1px ink rule."
-    backgroundColor: "{colors.canvas}"
+    description: "Two-tier nav. Display wordmark and the account action on the top tier; a plain text link row beneath. On the bar surface, closed by a 1px panel-border line."
+    backgroundColor: "{colors.bar}"
     textColor: "{colors.ink}"
-    borderBottom: "1px solid {colors.ink}"
+    boxShadow: "0 1px 0 {colors.panel-border}"
     padding: "{spacing.lg} {spacing.2xl} 0"
 
   nav-link:
-    description: "A link in the masthead's lower tier. Active page in claret with a 4px claret underline sitting on the ink rule."
+    description: "A link in the masthead's lower tier. Active page in claret with a 4px claret underline sitting on the masthead's foot."
     textColor: "{colors.ink}"
     activeTextColor: "{colors.accent}"
     activeBorderBottom: "4px solid {colors.accent}"
@@ -210,7 +220,7 @@ components:
     size: 18px
 
   page-header:
-    description: "Serif headline (display-xl) with a 17px standfirst, actions aligned to its foot."
+    description: "Display headline (display-xl) with a 17px standfirst, actions aligned to its foot. Set straight on the page, not on a panel."
     typography: "{typography.display-xl}"
     textColor: "{colors.ink}"
     standfirstColor: "{colors.body}"
@@ -221,18 +231,19 @@ components:
     borderBottom: "2px solid {colors.ink}"
 
   sheet-row-section:
-    description: "Section row (Income, Expenses, Assets): display-lg serif in claret, name and totals alike, 1px ink rule beneath."
+    description: "Section row (Income, Expenses, Assets): display-lg in claret, name and totals alike, 1px ink rule beneath."
     typography: "{typography.display-lg}"
     textColor: "{colors.accent}"
     borderBottom: "1px solid {colors.ink}"
 
   sheet-row-subhead:
-    description: "Subhead row (Fixed / Variable / Discretionary, the income sections, the balance buckets): 16px serif label with a 4px bar in its section colour; figures stay in the sans."
+    description: "Subhead row (Fixed / Variable / Discretionary, the income sections, the balance buckets): 16px display label with a 4px bar in its section colour; figures stay at 600."
     textColor: "{colors.ink}"
 
   sheet-row-item:
-    description: "Line item. 1px hairline beneath, no vertical rules; amounts right-aligned in tabular figures."
+    description: "Line item. 1px hairline beneath, no vertical rules; amounts right-aligned in tabular figures. Takes row-hover under the pointer."
     backgroundColor: "{colors.canvas}"
+    hoverBackgroundColor: "{colors.row-hover}"
     textColor: "{colors.ink}"
     typography: "{typography.body-md}"
     padding: "{spacing.sm} {spacing.md}"
@@ -242,28 +253,32 @@ components:
     borderTop: "1px solid {colors.ink}"
 
   sheet-row-grand:
-    description: "The bottom line (Left over, Net worth). amount-xl serif on canvas-soft between two 2px ink rules."
+    description: "The bottom line (Left over, Net worth). amount-xl on canvas-soft between two 2px ink rules."
     backgroundColor: "{colors.canvas-soft}"
     textColor: "{colors.ink}"
     typography: "{typography.amount-xl}"
     padding: "{spacing.md} {spacing.md}"
 
   brief-strip:
-    description: "The month in brief: a big serif figure, then up to three computed notes led in claret, each toned by what it says. 2px ink rule above, strong hairline below."
-    borderTop: "1px solid {colors.ink}"
-    borderBottom: "1px solid {colors.hairline-strong}"
-    padding: "{spacing.lg} 0 {spacing.xl}"
+    description: "The month in brief, on its own panel: a big display figure, then up to three computed notes led in claret, each toned by what it says."
 
   index-strip:
-    description: "Ruled row of key figures: caps label, 32px serif figure, 13px delta with ▲▼. 2px ink rule above, 1px below, hairline-strong between tiles."
-    borderTop: "2px solid {colors.ink}"
-    borderBottom: "1px solid {colors.ink}"
+    description: "Row of key figures inside the month's panel: caps label, 32px display figure, 13px delta with ▲▼. Hairline-strong between tiles."
     padding: "{spacing.lg}"
 
-  ruled-section:
-    description: "A page section opened by a 1px ink rule and a display-lg serif head. Dashboard panels, settings sections, plan sections."
-    borderTop: "1px solid {colors.ink}"
-    padding: "{spacing.lg} 0 {spacing.xl}"
+  panel:
+    description: "A page section raised off the page: canvas fill, 1px panel-border edge, 12px corners, the panel shadow, 22px padding (14px on a phone), a display-lg head. Dashboard charts, plan sections, settings sections, the brief strip, the transactions sections, past months. Eases in on load."
+    backgroundColor: "{colors.canvas}"
+    borderColor: "{colors.panel-border}"
+    rounded: "{rounded.lg}"
+    boxShadow: "{shadow.panel}"
+    padding: 22px
+
+  progress-bar:
+    description: "A budget row's actual against its budget: a 4px rounded bar under the vs budget figure, filled in the section colour on the track, full at the budget."
+    backgroundColor: "{colors.track}"
+    height: 4px
+    rounded: "{rounded.full}"
 
   status-pip:
     description: "Save-state indicator in the toolbar row: a coloured dot and a caps label, no box, so it never reads as a button."
@@ -279,15 +294,15 @@ Balanced Money reads like the markets page of a serious financial paper. Each mo
 
 Every sentence of written feedback is computed. The budget headline, standfirst and brief notes come from pure functions in `src/lib/insights/` (`monthBrief`, `balanceBrief`, `overallBrief`) working on the user's own rows. A note can only say what a row beneath it already shows; nothing is invented, and the same month always reads the same way.
 
-The page is flat paper. Structure comes from rules: hairlines between rows, ink rules to open sections, a heavy ink rule under table heads and a pair of them around the bottom line. Nothing floats except overlays.
+The page is paper a shade deeper than the panels set on it. Each section sits on its own raised panel with soft corners and a soft shadow; inside a panel, structure comes from rules: hairlines between rows, an ink rule under a section row, a heavy ink rule under table heads and a pair of them around the bottom line.
 
 **Key Characteristics:**
 
 - Warm salmon paper ground with near-black warm ink.
-- Two faces: Source Serif 4 for headlines, section rows and big figures; Libre Franklin for tables, controls and body.
+- One face, Libre Franklin: heavy (800, drawn in slightly) for headlines, section rows and big figures; 400 to 700 for tables, controls and body.
 - Claret for the one primary action and as the house accent, teal-green and muted red for sign, and colour on the data: section dots, toned notes, distinct chart series.
-- Ruled sections and ruled tables, no vertical rules, no card shadows.
-- Near-square 2px corners.
+- Sections on raised panels; ruled tables inside them, no vertical rules.
+- 12px corners on panels, near-square 2px corners on controls.
 
 ## Colors
 
@@ -308,16 +323,21 @@ A paper-and-ink palette with two working hues: claret for action and the house a
 
 ### Neutral
 
-- **Salmon Paper** (`canvas`): the page and every table cell.
+- **Page** (`page`): the ground every panel sits on, a shade deeper than the panels. Page headers sit straight on it.
+- **Salmon Paper** (`canvas`): a panel's surface and every table cell.
+- **Bar** (`bar`): the masthead. In light it matches the panels; in dark it is a step above them, so page < panel < bar reads as three levels.
+- **Panel Border** (`panel-border`): a panel's 1px edge and the masthead's foot.
+- **Row Hover** (`row-hover`): the wash a table row takes under the pointer.
+- **Track** (`track`): the empty part of a budget row's progress bar.
 - **Deeper Paper** (`canvas-soft`): the grand-total row, group (parent) rows in a sheet, a hovered ledger row, and a boxed button at rest: outline and destructive buttons, toolbar tools and the toolbar's select, Filters, page numbers, the money in/out toggle, date presets. On the page's own colour only their outline set those buttons apart, so they read as drawn on the paper rather than as things to press. `band-soft` shares the value.
-- **Overlay** (`overlay`): the fill of a surface floating over the page: the category picker's popover and its phone panel. In light it is the page's paper and the shadow lifts it; in dark it is a step lighter than `canvas-soft`, because a shadow barely shows on a dark page.
+- **Overlay** (`overlay`): the fill of a surface floating over the page: the category picker's popover and its phone panel. In light it is a brighter paper than the panels and the shadow lifts it; in dark it is a step lighter than the panels, because a shadow barely shows on a dark page.
 - **Field** (`field`) and **Field Border** (`field-border`): every boxed form field — inputs, selects, text areas — in the app, drawers and dialogs, except the toolbar's select, which takes the `canvas-soft` fill of the buttons beside it. The fill is a brighter paper than the page so a field reads as somewhere to write; the edge clears 3:1 against the field and every surface, as WCAG asks of an input boundary. Cells edited in place on a sheet stay transparent.
 - **Band** (`band`): the deepest paper tint. In the app it is not used; on the public landing page it fills the call-to-action band and the step markers. It is a tint of the paper, not a dark strip.
-- **Ink** (`ink`): headlines, body figures, every structural rule (masthead, footer, section openers, table head rule, grand-total rules). `ink-soft` is a half-step lighter for secondary emphasis; `on-band` matches ink.
+- **Ink** (`ink`): headlines, body figures, every structural rule inside a panel (under a section row, the table head rule, the grand-total rules) and the footer. `ink-soft` is a half-step lighter for secondary emphasis; `on-band` matches ink.
 - **Body** (`body`): standfirsts, table column heads, caps labels over figures, chart axis ticks. `body-on-band` matches it.
 - **Body Muted** (`body-muted`) and **Dim** (`dim`): quieter text. Dim marks a £0 or empty amount and "On budget"; both clear 4.5:1 on canvas and canvas-soft.
 - **Hairline** (`hairline`): row rules, card and overlay borders, the empty track behind a share bar, chart gridlines.
-- **Hairline Strong** (`hairline-strong`): the rule closing the brief strip, dividers between index-strip tiles. `hairline-band` shares the value.
+- **Hairline Strong** (`hairline-strong`): dividers between index-strip tiles. `hairline-band` shares the value.
 
 ### Semantic
 
@@ -341,23 +361,21 @@ A paper-and-ink palette with two working hues: claret for action and the house a
 
 **The Claret Points Rule.** Claret locates: the page you are on, the lead-in of a note. If it is not helping the reader find something, use ink.
 
-**The Sky Is The Pointer Rule.** Sky means the pointer is on this control, and nothing else. It never fills a surface or a button at rest, and rows are not controls: a hovered row keeps `canvas-soft`.
+**The Sky Is The Pointer Rule.** Sky means the pointer is on this control, and nothing else. It never fills a surface or a button at rest, and rows are not controls: a hovered row takes `row-hover`, a warm wash.
 
 ## Typography
 
-**Display Font:** Source Serif 4 (with Georgia, Times New Roman), loaded by `next/font` as `--font-serif`.
+**Font:** Libre Franklin (with system-ui), loaded by `next/font` as `--font-sans`. It is the only face.
 
-**Body Font:** Libre Franklin (with system-ui), loaded as `--font-sans`.
-
-**Character:** a newspaper's serif for what you read as a headline or a bottom line, a sturdy grotesk for what you scan in a column. The serif is always bold (700); the sans runs 400 to 700.
+**Character:** a sturdy grotesk throughout. What you read as a headline or a bottom line is set heavy (800) and drawn in slightly (-0.02em); what you scan in a column runs 400 to 700.
 
 ### Hierarchy
 
 | Token | Size | Weight | Line height | Use |
 |---|---|---|---|---|
-| `display-xl` | 32px serif | 700 | 1.12 | Page headline (the month's verdict on Budget); index-strip figures. |
-| `display-lg` | 20px serif | 700 | 1.25 | Section heads: sheet section rows, dashboard panels, settings sections. |
-| `amount-xl` | 20px serif | 700 | 1.25 | Grand-total row ("Left over", "Net worth"). |
+| `display-xl` | 32px display | 800 | 1.12 | Page headline (the month's verdict on Budget); index-strip figures. Tracked -0.02em. |
+| `display-lg` | 20px display | 800 | 1.25 | Section heads: sheet section rows, panel heads, settings sections. Tracked -0.02em. |
+| `amount-xl` | 20px display | 800 | 1.25 | Grand-total row ("Left over", "Net worth"). Tracked -0.02em. |
 | `body-md` | 14px sans | 400 | 1.5 | Body copy and sheet cells. |
 | `body-md-strong` | 14px sans | 500 | 1.5 | Emphasis in body text. |
 | `amount` | 14px sans | 400 | 1.5 | Cell figures. |
@@ -367,31 +385,32 @@ A paper-and-ink palette with two working hues: claret for action and the house a
 
 Sizes outside the tokens, each used in one role:
 
-- **40px serif** for the brief strip's left-over figure, coloured by sign.
-- **26px serif** for the masthead wordmark (21px on a phone).
+- **40px display** for the brief strip's left-over figure, coloured by sign.
+- **26px display** for the masthead wordmark (21px on a phone).
 - **17px sans** for the standfirst under a page headline, capped at 720px wide.
-- **16px serif** for sheet subhead rows (Fixed, Variable, Discretionary).
+- **16px display** for sheet subhead rows (Fixed, Variable, Discretionary).
+- **22px sans at 800** for the plan verdict's pulled-out figures.
 - **15px sans** semibold for nav links, and regular for brief notes.
 
 The public pages (front page, features, articles) set larger, as a paper's front page does. These sizes live in `src/components/editorial/Editorial.styled.ts` and are used nowhere in the app:
 
-- **38–64px serif** (fluid, `clamp(38px, 4.8vw, 64px)`), line height 1.04, for the front-page and article headline.
-- **26–36px serif** (fluid) for section heads ("Inside", "More").
-- **26px serif** for story headlines.
+- **38–64px display** (fluid, `clamp(38px, 4.8vw, 64px)`), line height 1.04, for the front-page and article headline.
+- **26–36px display** (fluid) for section heads ("Inside", "More").
+- **26px display** for story headlines.
 - **20px sans** (18px on a phone), line height 1.45, for the editorial standfirst, capped at 60ch.
 - **16px sans**, line height 1.6, for story teasers, and for the call-to-action links at 44px tall.
-- **14px serif italic** for picture captions; **14px sans** for the trust line under the actions.
+- **14px italic** for picture captions; **14px sans** for the trust line under the actions.
 
 Headlines use `text-wrap: balance`; standfirsts, teasers, captions and the trust line use `text-wrap: pretty`, so no line ends on a lone word at any width.
 - **13px sans** for table column heads (semibold), deltas, share-of-spend percentages and dense UI.
 
 ### Figures
 
-Every right-aligned cell sets `tabular-nums`, so a column of amounts lines up digit for digit. Amounts carry the currency symbol and two decimals. Amount columns are right-aligned; labels are left-aligned.
+Every right-aligned cell sets `tabular-nums`, and every panel sets it for all it holds, so a column of amounts lines up digit for digit. Amounts carry the currency symbol and two decimals. Amount columns are right-aligned; labels are left-aligned.
 
 ### Named Rules
 
-**The Serif Is News Rule.** The serif sets what the page is telling you: headlines, section heads, the bottom line and the big figures. Table cells, controls and running text stay in the sans.
+**The Heavy Is News Rule.** The heavy display weight sets what the page is telling you: headlines, section heads, the bottom line and the big figures. Table cells, controls and running text stay at their own weights.
 
 **The Sentence Case Rule.** Headlines, buttons, column heads and nav links are sentence case. Capitals belong only to the 12px label over a figure.
 
@@ -413,13 +432,13 @@ The balance sheet has four: Account · Value · Since (the previous month, such 
 
 ### Page order
 
-A signed-in page reads top to bottom: page header (headline, standfirst, actions), then the brief or index strip that states where you stand, then the toolbar row, then the table or ruled sections. The first answer comes before any control.
+A signed-in page reads top to bottom: page header (headline, standfirst, actions), then the brief or index strip that states where you stand, then the toolbar row, then the table or the section panels. On Budget and Balance the toolbar and sheet are one panel in two parts, the seam between them left open. The first answer comes before any control.
 
 ### Breakpoints
 
 | Name | Width | Changes |
 |---|---|---|
-| Phone | up to 767px | Masthead becomes wordmark plus menu button; the link row moves into a full-screen menu. Page header stacks. Brief strip goes one column, index strip two-up. Sheets drop to three columns. Toolbar groups stretch to full-width rows. |
+| Phone | up to 767px | Panels pad 14px instead of 22px. Masthead becomes wordmark plus menu button; the link row moves into a full-screen menu. Page header stacks. Brief strip goes one column, index strip two-up. Sheets drop to three columns, so the vs budget column and its progress bars are hidden. Toolbar groups stretch to full-width rows. |
 | Tablet | 768–991px | Brief strip two columns. Sheets narrow and pan with the first column pinned. |
 | Desktop | 992px and up | Full six-column budget grid; brief strip is the figure plus three note columns. |
 
@@ -436,7 +455,7 @@ Two schemes, both first-class. Every colour token resolves to a CSS custom prope
 - **Light** is the default and is the paper described above.
 - **Dark** is its own ramp, not an inversion: a warm near-black page with light warm ink. Sign, section and chart hues are lightened until they clear the contrast floor on the dark page.
 
-Surfaces rise in the same order in both: `canvas` → `canvas-soft` → `band`. In dark they get lighter as they rise.
+Surfaces rise in the same order in both: `page` → `canvas` (the panels) → `bar` and `overlay` (the masthead and popovers), and inside a panel `canvas` → `canvas-soft` → `band`. In dark they get lighter as they rise, so the page, a panel and the masthead read as three levels.
 
 | Token | Dark value |
 |---|---|
@@ -447,11 +466,16 @@ Surfaces rise in the same order in both: `canvas` → `canvas-soft` → `band`. 
 | `body` | #D3C5B8 |
 | `body-muted` | #B8A99B |
 | `dim` | #AE9F91 |
-| `hairline` | #362E28 |
+| `hairline` | #2E2621 |
 | `hairline-strong` | #4A3F37 |
-| `canvas` | #1C1815 |
-| `canvas-soft` | #27211D |
-| `overlay` | #332B25 |
+| `page` | #110E0C |
+| `canvas` | #1F1A16 |
+| `canvas-soft` | #27211C |
+| `bar` | #2A241F |
+| `panel-border` | #2F2822 |
+| `row-hover` | #29231E |
+| `track` | #362E28 |
+| `overlay` | #2F2823 |
 | `field` | #2A231E |
 | `field-border` | #837262 |
 | `band` | #352C26 |
@@ -493,27 +517,28 @@ Resolving this on the server avoids a flash of the wrong scheme. Every text toke
 
 ## Elevation & Depth
 
-The page is flat. Depth is drawn with rules, not light.
+Three levels: the page, the panels raised on it, and what floats above both. Inside a panel, depth is drawn with rules, not light.
 
 | Weight | Treatment | Use |
 |---|---|---|
+| Panel | `canvas` fill, 1px `panel-border`, 12px corners, `shadow.panel` | Every page section. In dark the shadow carries a faint top highlight and the steps between surfaces do most of the lifting. |
 | Hairline | 1px `hairline` | Between sheet rows, chart gridlines, card and overlay borders. |
 | Field edge | 1px `field-border` | Every boxed form field. |
-| Strong hairline | 1px `hairline-strong` | The foot of the brief strip, dividers between index-strip tiles. |
-| Ink rule | 1px `ink` | Masthead foot, footer top, under a sheet section row, above a subtotal, opening every ruled section. |
-| Heavy ink rule | 2px `ink` | Under the table column heads; the first rule under a page heading (above the brief strip, the index strip, the plan verdict and the Transactions sections); both sides of the grand-total row. |
+| Strong hairline | 1px `hairline-strong` | Dividers between index-strip tiles. |
+| Ink rule | 1px `ink` | Footer top, under a sheet section row, above a subtotal. |
+| Heavy ink rule | 2px `ink` | Under the table column heads; both sides of the grand-total row. |
 | Tint | `canvas-soft` fill | Grand-total row and group rows. |
-| Float | soft shadow plus scrim | Overlays only: drawers, popovers, menus, toasts. |
+| Float | `overlay` fill, `shadow.pop`, plus scrim | Drawers, popovers, menus, toasts, chart tooltips. |
 
 ### Named Rules
 
-**The Rules Not Boxes Rule.** A section is opened by an ink rule and a serif head, not wrapped in a card. Dashboard panels, settings sections and plan sections all follow it.
+**The One Panel Per Section Rule.** A section sits on one raised panel, opened by a display-lg head; rules divide what is inside it, never another panel. Dashboard charts, plan sections, the brief strip and the transactions sections all follow it.
 
-**The Nothing Floats Rule.** Shadows belong to things that sit above the page: drawers, popovers, toasts, dialogs. Never on an inline card, a row or a panel.
+**The Two Shadows Rule.** There are two shadows: `panel`, soft and low, for a section resting on the page, and `pop`, for what floats above it (drawers, popovers, toasts, dialogs, tooltips). Never on a row, a control or an inline card.
 
 ## Shapes
 
-Corners are near-square. `sm` 2px is the radius for buttons, toolbar tools, inputs, cards and overlays. `none` is used on rules and table rows. `full` appears only on dots: the status dot in the plan verdict and the drag handle on a mobile bottom sheet.
+Panels take `lg` 12px corners. Inside them corners are near-square: `sm` 2px is the radius for buttons, toolbar tools, inputs, cards and overlays. `none` is used on rules and table rows. `full` appears only on dots, bars and pills: the status dot in the plan verdict, the drag handle on a mobile bottom sheet, a budget row's progress bar and the plan chart's flags.
 
 Lines are horizontal. Tables have no vertical rules; columns are held apart by alignment and padding. The only vertical marks are the hairline dividers between index-strip and verdict figures, and the 4px colour bar on a subhead row or the active item in the mobile menu.
 
@@ -522,18 +547,20 @@ Lines are horizontal. Tables have no vertical rules; columns are held apart by a
 The page is still. Motion is used only where it says what just happened, and it is brief.
 
 - **Arriving surfaces** (popovers, pickers, panels, confirm dialogs): fade in and rise 4px over 120ms, ease-out. The side drawer slides, as before.
+- **Page panels** ease in on load: from 35% opacity and 6px down, over 350ms, ease-out. The toolbar and the sheet under it arrive together.
+- **Row hover**: a table row's wash fades in over 150ms.
 - **Leaving rows**: a ledger row that a categorise or delete removes fades over 160ms before it goes.
 - **State changes on a control** (button hover, Approve turning to Approved, a switch): colour or opacity over 100–150ms.
-- **Reduced motion**: arriving and leaving animations are dropped when the system asks for reduced motion.
+- **Reduced motion**: arriving, leaving and panel animations and the row-hover fade are dropped when the system asks for reduced motion.
 - **Never:** charts (see Data visualization), figures counting up, anything that loops other than the loading skeleton's slow pulse.
 
-The helpers live in `src/lib/motion.ts`.
+The helpers live in `src/lib/motion.ts`; the panel's own is in `src/lib/panel.ts`.
 
 ## Components
 
 ### Masthead
 
-Two tiers on a paper ground, sticky to the top. The upper tier is the "Balanced Money" wordmark in 26px bold serif on the left; the lower tier is a plain text link row in 15px semibold sans, 24px apart. The account action ("Sign out" when signed in; a "Sign in" link and a claret "Get started" link when signed out) sits on the right, spanning both tiers and centred between them, so it balances against the masthead as a whole rather than the wordmark alone. The whole masthead closes on a 1px ink rule; the active page is set in claret with a 4px claret underline that sits on that rule. Hover draws a strong-hairline underline. Below 768px the masthead is 56px tall with the wordmark and a 44px menu button; the menu opens full-screen with 17px links ruled by hairlines and the active link marked with a 4px claret bar.
+Two tiers on the `bar` surface, sticky to the top. The upper tier is the "Balanced Money" wordmark in 26px display on the left; the lower tier is a plain text link row in 15px semibold sans, 24px apart. The account action ("Sign out" when signed in; a "Sign in" link and a claret "Get started" link when signed out) sits on the right, spanning both tiers and centred between them, so it balances against the masthead as a whole rather than the wordmark alone. The whole masthead closes on a 1px `panel-border` line; the active page is set in claret with a 4px claret underline that sits on that line. Hover draws a strong-hairline underline. Below 768px the masthead is 56px tall with the wordmark and a 44px menu button; the menu opens full-screen with 17px links ruled by hairlines and the active link marked with a 4px claret bar.
 
 ### Footer
 
@@ -541,7 +568,7 @@ One ruled line, centred in the page column: a 1px ink rule above, "Balanced Mone
 
 ### Page Header
 
-A claret kicker in 12px caps naming the page and its period ("Budget · October 2026"), then a 32px serif headline, a 17px body-colour standfirst up to 720px wide, and the page's actions aligned to the foot on the right (stacked below on a phone). The kicker is how a page is named: the headline under it is a sentence about the user's money, not the page title. Budget, Balance, Dashboard and Transactions compute their headline and standfirst from the user's own figures; Plan's headline is its verdict.
+A claret kicker in 12px caps naming the page and its period ("Budget · October 2026"), then a 32px display headline, a 17px body-colour standfirst up to 720px wide, and the page's actions aligned to the foot on the right (stacked below on a phone). The kicker is how a page is named: the headline under it is a sentence about the user's money, not the page title. Budget, Balance, Dashboard and Transactions compute their headline and standfirst from the user's own figures; Plan's headline is its verdict.
 
 ### Buttons
 
@@ -555,44 +582,44 @@ A claret kicker in 12px caps naming the page and its period ("Budget · October 
 
 ### Toolbar
 
-One row above a sheet: the primary Add first, secondary actions after, the month stepper pushed right, Delete apart. Tools are 34px, edged in `field-border` on `canvas-soft` (the toolbar's select too), `control` type, 2px corners; an active toggle fills claret, and a tool under the pointer fills `hover`. On a phone each group becomes a full-width row of evenly stretched tools, and row-scoped groups appear only while a row is selected. The status pip (12px caps label and a coloured dot: green saved, muted saving, red error) sits at the row's right end with no box: it is status, not a control, and a box made it read as a disabled button.
+One row above a sheet, on the top half of the sheet's panel: the primary Add first, secondary actions after, the month stepper pushed right, Delete apart. Tools are 34px, edged in `field-border` on `canvas-soft` (the toolbar's select too), `control` type, 2px corners; an active toggle fills claret, and a tool under the pointer fills `hover`. On a phone each group becomes a full-width row of evenly stretched tools, and row-scoped groups appear only while a row is selected. The status pip (12px caps label and a coloured dot: green saved, muted saving, red error) sits at the row's right end with no box: it is status, not a control, and a box made it read as a disabled button.
 
 ### The Sheet
 
-A market-data table on paper.
+A market-data table on a panel that runs its rows to the panel's edges.
 
 - **Column heads:** 13px semibold sans in body colour, closed by a 2px ink rule.
-- **Section rows** (Income, Expenses, Assets, Liabilities): 20px serif in claret, 24px space above, a 1px ink rule beneath, carrying the section's totals.
-- **Subhead rows** (Fixed, Variable, Discretionary, the income sections, and the balance buckets): 16px serif label; figures stay in the sans at 600 so the column reads as one. Each carries a 4px bar in its section colour on the left (see Section Codes).
-- **Item rows:** 14px sans, 8px by 12px padding (12px by 8px on a phone), a hairline beneath, no vertical rules. Nesting is shown by indent only: 32px, 48px, 64px.
+- **Section rows** (Income, Expenses, Assets, Liabilities): 20px display in claret, 24px space above, a 1px ink rule beneath, carrying the section's totals.
+- **Subhead rows** (Fixed, Variable, Discretionary, the income sections, and the balance buckets): 16px display label; figures stay at 600 so the column reads as one. Each carries a 4px bar in its section colour on the left (see Section Codes).
+- **Item rows:** 14px sans, 8px by 12px padding (12px by 8px on a phone), a hairline beneath, no vertical rules. A row under the pointer takes `row-hover`. Nesting is shown by indent only: 32px, 48px, 64px.
 - **Group rows:** a parent whose figures roll up its children is tinted `canvas-soft` with weight-500 figures.
 - **Subtotal rows:** a 1px ink rule above, semibold label and figures.
-- **Grand total:** "Left over" on Budget, "Net worth" on Balance. 20px serif on `canvas-soft` between two 2px ink rules. The balance sheet colours net worth by sign.
+- **Grand total:** "Left over" on Budget, "Net worth" on Balance. 20px display on `canvas-soft` between two 2px ink rules. The balance sheet colours net worth by sign.
 - **Focused cell:** a 2px oxford outline inside the cell and a 7px square handle at its bottom-right corner.
 - **Zero cells:** a £0 or empty figure is set in `dim`.
 
 The insight columns on Budget. Their column heads are hidden from sight, because "£12.00 over" and a bar with its percentage say what they are; screen readers still announce each column by name.
 
-- **vs budget:** the distance from plan in words, such as "£12.00 over" or "£40.00 under", semibold and coloured favourable or adverse. A row that landed on plan reads "On budget" in dim; a row with nothing budgeted or spent is blank.
+- **vs budget:** the distance from plan in words, such as "£12.00 over" or "£40.00 under", semibold and coloured favourable or adverse. A row that landed on plan reads "On budget" in dim; a row with nothing budgeted or spent is blank. Under it, on any row with a budget, a 4px progress bar of actual against budget in the row's section colour on `track`, full at the budget and no further. On a phone the column is hidden, and its bars with it.
 - **Share:** a 64 by 8px bar on a hairline track, filled to scale in the row's section colour, followed by the percentage in 13px. A spending row's share is of the month's spending; an income row's is of the month's income. The Income, Expenses and Left over rows show none, since each is the whole of itself.
 
 On Balance, the **Since** column shows each account's movement against the previous month as ▲ or ▼ and the amount.
 
 ### The Brief Strip
 
-"The month in brief", under the Budget page header. A 2px ink rule above and a strong hairline below. On the left, a 220px column with the 12px caps label "Left over" (or "Short"), the figure in 40px serif coloured by sign, and "£x planned" in 13px. Beside it, up to three notes in 15px ink, each opening with a bold claret lead-in, like a news brief. A note is toned by what it says: where it ran over takes a 4px `negative` edge on `negative-soft`, where you saved a `positive` edge on `positive-soft`, what held a `dim` edge on `canvas-soft`; any other note stays plain. The dashboard uses the same strip without the figure, because its index strip already shows it. Notes come from `monthBrief`; the strip renders nothing when there is nothing to say.
+"The month in brief", under the Budget page header, on its own panel. On the left, a 220px column with the 12px caps label "Left over" (or "Short"), the figure in 40px display coloured by sign, and "£x planned" in 13px. Beside it, up to three notes in 15px ink, each opening with a bold claret lead-in, like a news brief. A note is toned by what it says: where it ran over takes a 4px `negative` edge on `negative-soft`, where you saved a `positive` edge on `positive-soft`, what held a `dim` edge on `canvas-soft`; any other note stays plain. The dashboard uses the same strip without the figure, because its index strip already shows it. Notes come from `monthBrief`; the strip renders nothing when there is nothing to say.
 
 ### The Index Strip
 
-The dashboard's key figures, set like a market index row: a 2px ink rule above, 1px below, tiles divided by strong hairlines. Each tile has a 12px caps label, the figure in 32px serif with tabular figures, and a 13px delta (▲, ▼ or →) coloured by whether the move is good, followed by its comparison in body colour. Two-up on a phone, with the second row ruled off.
+The dashboard's key figures, set like a market index row inside the month's panel, tiles divided by strong hairlines. Each tile has a 12px caps label, the figure in 32px display with tabular figures, and a 13px delta (▲, ▼ or →) coloured by whether the move is good, followed by its comparison in body colour. Two-up on a phone, with the second row ruled off.
 
 ### Plan Verdict
 
-The plan opens with a verdict banner between a 2px ink rule and a 1px one: a status label with a coloured dot (green on track, red not), a serif headline, a short explanation, and on the right the pulled-out ages and figures under 12px caps labels, divided by hairlines.
+The plan opens with a verdict banner on its own panel: a status label with a coloured dot (green on track, red not), a display headline, a short explanation, and on the right the pulled-out ages and figures in 22px at 800 under 12px caps labels, divided by hairlines.
 
-### Ruled Sections
+### Panels
 
-Dashboard chart panels, settings sections and plan sections each open with a 1px ink rule and a 20px serif head, with 16px above the content and 20px below. No card, no fill, no shadow.
+Dashboard charts, plan sections, settings sections, the brief strip, the transactions sections and the past-months table each sit on a raised panel (see Elevation & Depth): `canvas` fill, a 1px `panel-border` edge, 12px corners, the `panel` shadow and 22px padding, 14px on a phone. Each opens with a 20px display head. The budget and balance toolbars join their sheet as one panel in two parts. A panel lets a page grid shrink it to the screen, so a wide chart or the timeline pans sideways inside it rather than widening the page.
 
 Dashboard charts read as one column, so they share their geometry (`dashboard/chartGeometry.ts`):
 
@@ -608,7 +635,7 @@ Dashboard charts read as one column, so they share their geometry (`dashboard/ch
 The public site is a financial paper: articles, each one a link to the next level of detail.
 
 - **Front page:** the lead article only says what Balanced is: the h1, a standfirst that leads with the spender's payoff (bring in a statement, see where your money went) and offers the budget, savings and plan as what comes next, Get started and Sign in at 44px, a trust line worded as a lasting value (you choose what goes in, export or delete any time), and the lead picture with an italic caption. Below, an "Inside" section in the order a month runs: transactions and budget in two columns, the dashboard's chart story across the page, then balance and plan, with Plan last as where the app grows. Then a "More" row of three: what you need to start (links to sign-up), the guide, and settings. The engineering tour lives in the footer. No sample figures, no in-page jump links.
-- **Stories** are whole-card links: picture, 26px serif headline 16px below it, two-sentence teaser, and the one-word name of where it goes in claret. Every story picture sits in the same 2:1 frame, cropped from the top, so pictures side by side share a height and their headlines line up; an article page shows the plate whole. Stacked on a phone, the dashboard lead puts its picture first like the rest. Columns are divided by hairlines; each story is ruled off above.
+- **Stories** are whole-card links: picture, 26px display headline 16px below it, two-sentence teaser, and the one-word name of where it goes in claret. Every story picture sits in the same 2:1 frame, cropped from the top, so pictures side by side share a height and their headlines line up; an article page shows the plate whole. Stacked on a phone, the dashboard lead puts its picture first like the rest. Columns are divided by hairlines; each story is ruled off above.
 - **Article pages** (`/features/<slug>`) use one template: headline and standfirst across the page, then a 720px column of ruled sections with pictures and italic captions, "The small print" as ruled briefs in three columns, and the way in. The content is plain data (`src/lib/editorial/features.ts`), so a future blog can reuse the template.
 - **Navigation labels are one word:** Features and Guide in the signed-out bar; the footer's Features, Guide, Engineering, Design, Terms, Privacy, Cookies.
 - **Pictures are plates,** never whole-app screenshots: a crop of one region of a screen, captured at 2x so its text is legible where it is shown, with a phone plate beside each one: the same section as a phone renders it, swapped in below 761px and shown whole, so a phone downloads only the plate it can read. Every plate also has a dark twin shot from the same screen in the dark scheme; the page shows whichever matches it (the OS scheme, or a signed-in user's stored choice) and the other, hidden and lazy, is never fetched.
@@ -627,11 +654,11 @@ Every date is the `DateField` component: one boxed field in three typed parts, l
 
 The `Card` primitive is paper with a 1px hairline border, 2px corners and 16px padding, used for auth forms and contained panels. Drawers, popovers and menus are paper with a hairline border and a soft shadow over a light scrim; on a phone a drawer becomes a bottom sheet with a round drag handle.
 
-Every dialog has the same anatomy: an optional claret kicker, a 20px serif title, a close × top right, the fields, then a footer with Cancel first and the action last. Editors that save as you go say so in the footer instead ("Changes save as you go", or "Changes update your plan instantly" in the plan). A row created by an Add button and closed untouched is discarded.
+Every dialog has the same anatomy: an optional claret kicker, a 20px display title, a close × top right, the fields, then a footer with Cancel first and the action last. Editors that save as you go say so in the footer instead ("Changes save as you go", or "Changes update your plan instantly" in the plan). A row created by an Add button and closed untouched is discarded.
 
 View switches read like the masthead nav: words on a hairline rule, the chosen one in claret with a 3px claret underline. No frame, no filled pill. The plan uses one for its charts (Net worth · Cash flow · Liquid assets) and one for its record lists (Assets · Liabilities · Income · Expenses · Events), where each tab carries its row count in dim 13px so a closed list still says what it holds. Both are the `ViewSwitch` component.
 
-The plan's lists open with a ruled section head, "What the plan is built from", a sentence saying the rows are copied from the accounts and budget, and the sync state at the end of that line: a primary "Sync with latest — N changes" button when something has changed, otherwise the words "✓ Up to date with your accounts and budget". A state with nothing to do is said, never shown as a disabled button.
+The plan's lists open with a panel head, "What the plan is built from", a sentence saying the rows are copied from the accounts and budget, and the sync state at the end of that line: a primary "Sync with latest — N changes" button when something has changed, otherwise the words "✓ Up to date with your accounts and budget". A state with nothing to do is said, never shown as a disabled button.
 
 ## Data visualization
 
@@ -650,7 +677,9 @@ Conventions:
 - **Dash patterns are identity.** Where series share a colour the dash tells them apart, so every legend draws each entry's true colour and dash.
 - **Gridlines** are horizontal hairlines only; axis ticks are 11px in body colour.
 - **No animation.** Every chart sets `isAnimationActive={false}`.
-- **No gradients or decorative fills.** Charts keep the same flat, ruled restraint as the sheet.
+- **One gradient.** The plan charts' return-range band fades from 3% to 20% of the net-worth colour, top to bottom; nothing else in a chart is a gradient or a decorative fill.
+- **Plan chart marks.** Every plan chart draws a claret "You are here" line at the plan's first year with a filled claret pill, each life event as a thin line with a small outlined flag pill (green for money in, property amber for money out), and shades the years after "Pots depleted" in an 8% wash of `negative`.
+- **The year card.** The plan charts' readout for the year under the pointer sits in a card under the chart (on `canvas-soft`, a `panel-border` edge, 10px corners) as one wrapping line of figures, showing the first year until the pointer moves.
 - Tooltips carry full-precision amounts; axis ticks abbreviate (£8k).
 
 ## Do's and Don'ts
@@ -659,19 +688,19 @@ Conventions:
 
 - **Do** lead every signed-in page with its answer: the headline, the brief or index strip, then the controls.
 - **Do** compute every written sentence from the user's rows with a pure function in `src/lib/insights/`, and say only what a row on the page shows.
-- **Do** open sections with a 1px ink rule and a 20px serif head, and close table heads with a 2px ink rule.
+- **Do** set each section on one raised panel opened by a 20px display head, and close table heads with a 2px ink rule.
 - **Do** keep the grand total between two 2px ink rules, one per table.
 - **Do** set amounts right-aligned in tabular figures with the currency symbol and two decimals; dim a £0.
 - **Do** carry a spending section's colour everywhere that section appears: subhead bar, share bars, dashboard chart.
 - **Do** use claret for the one primary action in a view, and `field-border`-edged outline buttons for the rest.
-- **Do** keep 2px corners on every control and container.
+- **Do** keep 12px corners on panels and 2px corners on every control inside them.
 
 ### Don't:
 
-- **Don't** wrap a page section in a card with a shadow; rule it instead.
+- **Don't** nest a panel in a panel, or put the panel shadow on anything but a page section.
 - **Don't** draw vertical rules inside a table.
 - **Don't** use green or red for anything but a favourable or adverse figure or a money-in or money-out series.
 - **Don't** fill more than one button per view; claret both locates and acts, so two filled buttons point two ways.
-- **Don't** set table cells, controls or running text in the serif.
+- **Don't** set table cells, controls or running text at the heavy display weight.
 - **Don't** write a headline, standfirst or note that is not computed from the user's data.
-- **Don't** shadow anything that does not float above the page.
+- **Don't** shadow a row, a control or an inline card.

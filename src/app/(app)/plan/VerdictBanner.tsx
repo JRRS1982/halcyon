@@ -2,19 +2,19 @@
 "use client";
 
 import styled from "styled-components";
+import { panel } from "@/lib/panel";
 import type { BandedVerdict } from "@/lib/plan";
 import { formatAmount, type NumberFormat } from "@/lib/settings/currency";
 
 // The verdict is the page's headline answer ("can I retire, does it last?"):
 // a status kicker and the answer set as the page's headline on the left, and
-// the numbers that matter pulled out on the right, between two rules.
+// the numbers that matter pulled out on the right, on a raised panel.
 const Card = styled.section<{ $ok: boolean }>`
+  ${panel}
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: stretch;
   gap: ${({ theme }) => theme.spacing["2xl"]};
-  border-top: 2px solid ${({ theme }) => theme.colors.ink};
-  padding: ${({ theme }) => theme.spacing.xl} 0;
 
   @media (max-width: 640px) {
     grid-template-columns: 1fr;
@@ -139,7 +139,7 @@ const StatKey = styled.dt`
 const StatVal = styled.dd<{ $danger?: boolean }>`
   margin: 0;
   font-size: 22px;
-  font-weight: 500;
+  font-weight: 800;
   letter-spacing: -0.012em;
   white-space: nowrap;
 

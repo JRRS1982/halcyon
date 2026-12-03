@@ -15,7 +15,7 @@ const GROUPS = [
     name: "surface",
     title: "Surfaces",
     blurb:
-      "A page is canvas end to end. Bands are the full-width strips that group sheet rows — named for the job because the colour inverts between schemes.",
+      "Three levels: the page, the panels raised on it (canvas), and the masthead and popovers above those. Bands are the full-width strips that group sheet rows — named for the job because the colour inverts between schemes.",
   },
   {
     name: "text",
@@ -27,7 +27,7 @@ const GROUPS = [
     name: "line",
     title: "Lines",
     blurb:
-      "Hairlines are the entire separation system — cards and panels never float on a shadow.",
+      "Hairlines separate rows inside a panel; a panel itself is edged by panel-border and lifted by a soft shadow. The track is the empty part of a budget row's progress bar.",
   },
   {
     name: "sign",
@@ -52,8 +52,11 @@ const groupOf: Record<ColorToken, GroupName> = {
   focus: "brand",
   hover: "brand",
 
+  page: "surface",
   canvas: "surface",
   canvasSoft: "surface",
+  bar: "surface",
+  rowHover: "surface",
   overlay: "surface",
   field: "surface",
   band: "surface",
@@ -71,6 +74,8 @@ const groupOf: Record<ColorToken, GroupName> = {
   hairlineStrong: "line",
   fieldBorder: "line",
   hairlineBand: "line",
+  panelBorder: "line",
+  track: "line",
 
   positive: "sign",
   positiveSoft: "sign",
