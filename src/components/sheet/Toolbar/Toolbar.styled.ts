@@ -74,7 +74,7 @@ export const ToolbarTool = styled.button<{
     padding: 0 ${theme.spacing.md};
     background: ${$active ? theme.colors.primary : theme.colors.canvasSoft};
     color: ${$active ? theme.colors.onPrimary : theme.colors.ink};
-    border: 1px solid ${$active ? theme.colors.primary : theme.colors.ink};
+    border: 1px solid ${$active ? theme.colors.primary : theme.colors.fieldBorder};
     border-radius: ${theme.rounded.sm};
     font-family: ${theme.typography.bodyMdStrong.family};
     font-size: 14px;
@@ -126,7 +126,7 @@ export const ToolbarSelect = styled.select`
   ${({ theme }) => css`
     height: 34px;
     padding: 0 ${theme.spacing.sm};
-    border: 1px solid ${theme.colors.ink};
+    border: 1px solid ${theme.colors.fieldBorder};
     border-radius: ${theme.rounded.sm};
     background: ${theme.colors.canvasSoft};
     color: ${theme.colors.ink};

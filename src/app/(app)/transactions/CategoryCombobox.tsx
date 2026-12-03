@@ -2,6 +2,11 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import styled, { css } from "styled-components";
+import { CategoryDot } from "@/components/ui/CategoryDot";
+import {
+  sectionColorForLabel,
+  TRANSFER_COLOR,
+} from "@/lib/categories/sectionColor";
 import type { CategorySection } from "@/lib/categories/sections";
 import { appear } from "@/lib/motion";
 import { hoverFill } from "@/lib/pointer";
@@ -701,10 +706,14 @@ export function CategoryCombobox({
       >
         {current ? (
           <>
+            <CategoryDot
+              $color={sectionColorForLabel(current.section) ?? TRANSFER_COLOR}
+            />
             {current.label} <Muted>· {current.section}</Muted>
           </>
         ) : transferAccount ? (
           <>
+            <CategoryDot $color={TRANSFER_COLOR} />
             <Muted>Transfer {direction === "out" ? "to" : "from"}</Muted>{" "}
             {transferAccount.name}
           </>

@@ -13,10 +13,12 @@ const variantStyles = {
       opacity: 0.85;
     }
   `,
+  // Edged like a field rather than in ink, so the page's one filled primary
+  // is the loudest button on it; the edge still clears 3:1.
   outline: css`
     background: ${({ theme }) => theme.colors.canvasSoft};
     color: ${({ theme }) => theme.colors.ink};
-    border: 1px solid ${({ theme }) => theme.colors.ink};
+    border: 1px solid ${({ theme }) => theme.colors.fieldBorder};
 
     ${hoverFill}
   `,

@@ -88,9 +88,10 @@ const baseRow = css`
 // own three-column grid but sets them exactly as this one does.
 export const sectionCells = css`
   /* Section heading (Income / Expenses): the serif, set like a page's
-     section head, ruled off in ink beneath. */
+     section head, ruled off in ink beneath. Its name and totals take the
+     accent, so the eye finds each section's bottom line first. */
   > div {
-    color: ${({ theme }) => theme.colors.ink};
+    color: ${({ theme }) => theme.colors.accent};
     font-family: ${({ theme }) => theme.typography.displayLg.family};
     font-size: ${({ theme }) => theme.typography.displayLg.size};
     font-weight: ${({ theme }) => theme.typography.displayLg.weight};

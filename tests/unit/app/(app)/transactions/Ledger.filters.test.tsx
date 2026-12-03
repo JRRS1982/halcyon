@@ -10,6 +10,12 @@ import { theme } from "@/lib/theme";
 import type { FilterLookup } from "@/lib/transactions/activeFilters";
 import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
 
+const NO_QUICK_COUNTS = {
+  uncategorized: 0,
+  toCheck: 0,
+  possibleTransfers: null,
+};
+
 const replace = jest.fn();
 let currentParams = new URLSearchParams();
 
@@ -41,6 +47,7 @@ const renderLedger = (search: string, filterNames?: FilterLookup) => {
   return render(
     <ThemeProvider theme={theme}>
       <Ledger
+        quickFilterCounts={NO_QUICK_COUNTS}
         page={{ items: [], total: 0, pairs: null }}
         query={query}
         categories={[
@@ -276,6 +283,7 @@ describe("ledger filter drawer draft", () => {
     rerender(
       <ThemeProvider theme={theme}>
         <Ledger
+          quickFilterCounts={NO_QUICK_COUNTS}
           page={{ items: [], total: 0, pairs: null }}
           // Same values, new identity — exactly what a re-render produces.
           query={parseLedgerSearchParams({})}

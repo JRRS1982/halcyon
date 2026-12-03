@@ -86,9 +86,9 @@ describe("colour contrast", () => {
       ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
     });
 
-    // Import statement is filled green with a page-coloured label; a call to
-    // action nobody can read is no call at all.
-    test("the import button's label clears 4.5:1 on its green fill", () => {
+    // A switch that is on is filled green under a page-coloured knob. (Import
+    // statement used to be filled green too; it is a primary button now.)
+    test("page-coloured marks clear 4.5:1 on a green fill", () => {
       expect(contrast(palette.canvas, palette.positive)).toBeGreaterThanOrEqual(
         AA_NORMAL_TEXT,
       );
@@ -134,6 +134,38 @@ describe("colour contrast", () => {
       );
     });
 
+    // The month in brief tints each note by what it says: red where the month
+    // ran over, green where it saved, paper where it held. Every note sets its
+    // body in ink and its lead-in in the accent, on whichever wash it gets.
+    test.each(["negativeSoft", "positiveSoft", "canvasSoft"] as const)(
+      "a brief note's text clears 4.5:1 on %s",
+      (wash) => {
+        for (const token of ["ink", "accent"] as const) {
+          expect(
+            contrast(palette[token], palette[wash]),
+          ).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+        }
+      },
+    );
+
+    // ...and the note's coloured edge has to show against the page beside it.
+    test.each(["negative", "positive", "dim"] as const)(
+      "a brief note's %s edge is visible on the page",
+      (edge) => {
+        expect(contrast(palette[edge], palette.canvas)).toBeGreaterThanOrEqual(
+          AA_NON_TEXT,
+        );
+      },
+    );
+
+    // Section totals on the budget and balance sheets are set in the accent
+    // on the section's own strip.
+    test("the accent clears 4.5:1 on the band", () => {
+      expect(contrast(palette.accent, palette.band)).toBeGreaterThanOrEqual(
+        AA_NORMAL_TEXT,
+      );
+    });
+
     // The focus ring is the only thing telling a keyboard user where they are.
     test.each(SURFACES)("the focus ring is visible on %s", (surface) => {
       expect(contrast(palette.focus, palette[surface])).toBeGreaterThanOrEqual(
@@ -147,7 +179,25 @@ describe("colour contrast", () => {
       "sectionFixed",
       "sectionVariable",
       "sectionDiscretionary",
+      "transfer",
     ] as const)("%s is visible on every surface", (token) => {
+      for (const surface of SURFACES) {
+        expect(
+          contrast(palette[token], palette[surface]),
+        ).toBeGreaterThanOrEqual(AA_NON_TEXT);
+      }
+    });
+
+    // An income category's dot takes the plan's hue for that kind of income,
+    // and sits on the page, a parent row's canvasSoft and the ledger picker's
+    // field. Light chartCash is the thinnest, at 3.15:1 on canvasSoft.
+    test.each([
+      "chartIsa",
+      "chartOtherAsset",
+      "chartCash",
+      "chartDbPension",
+      "chartGia",
+    ] as const)("the %s income dot is visible on every surface", (token) => {
       for (const surface of SURFACES) {
         expect(
           contrast(palette[token], palette[surface]),

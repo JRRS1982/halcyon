@@ -12,6 +12,7 @@ import {
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
 import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import type { QuickFilterCounts } from "@/lib/transactions/quickFilters";
 
 const replace = jest.fn();
 let currentParams = new URLSearchParams();
@@ -34,7 +35,7 @@ jest.mock("@/app/(app)/transactions/actions", () => ({
 
 const ACCOUNT = "22222222-2222-2222-2222-222222222222";
 
-const renderLedger = (search = "", uncategorized = 12) => {
+const renderLedger = (search = "", counts: Partial<QuickFilterCounts> = {}) => {
   currentParams = new URLSearchParams(search);
   return render(
     <ThemeProvider theme={theme}>
@@ -84,7 +85,12 @@ const renderLedger = (search = "", uncategorized = 12) => {
         ]}
         transferAccounts={[{ id: ACCOUNT, name: "Current", kind: "ASSET" }]}
         transfersEnabled={true}
-        quickFilterCounts={{ uncategorized }}
+        quickFilterCounts={{
+          uncategorized: 12,
+          toCheck: 15,
+          possibleTransfers: 2,
+          ...counts,
+        }}
       />
     </ThemeProvider>,
   );
@@ -228,45 +234,80 @@ describe("ledger controls card", () => {
   });
 });
 
-// The one-click Uncategorised toggle is the drawer's ?uncat=1, not a copy of
-// it. If it drifted, a user could see it pressed over an unfiltered ledger.
-describe("quick filter toggle", () => {
-  const toggle = () =>
-    screen.getByRole("button", { name: /^Uncategorised, \d+$/ });
+// The Show strip's pills are the drawer's own params, not copies of them. If
+// one drifted, a user could see it pressed over an unfiltered ledger.
+describe("Show strip", () => {
+  const strip = () => screen.getByRole("group", { name: "Show" });
+  const pill = (name: RegExp) => within(strip()).getByRole("button", { name });
 
-  test("shows the uncategorised count, unpressed", () => {
-    renderLedger("", 12);
-    expect(toggle()).toHaveAccessibleName("Uncategorised, 12");
-    expect(toggle()).toHaveAttribute("aria-pressed", "false");
+  test("offers Uncategorised, To approve and Possible transfers with their counts", () => {
+    renderLedger();
+    const pills = within(strip()).getAllByRole("button");
+    expect(pills.map((p) => p.getAttribute("aria-label"))).toEqual([
+      "Uncategorised, 12",
+      "To approve, 15",
+      "Possible transfers, 2",
+    ]);
+    for (const p of pills) expect(p).toHaveAttribute("aria-pressed", "false");
   });
 
-  test("pressing it filters to uncategorised rows from page one", () => {
-    renderLedger("page=2", 12);
-    fireEvent.click(toggle());
-    expect(replace).toHaveBeenCalledWith("/transactions?uncat=1", {
+  test("the visible count matches the name, grouped", () => {
+    renderLedger("", { toCheck: 1234 });
+    const p = pill(/^To approve/);
+    expect(p).toHaveAccessibleName("To approve, 1,234");
+    expect(p).toHaveTextContent("1,234");
+  });
+
+  test.each([
+    [/^Uncategorised/, "uncat=1"],
+    [/^To approve/, "check=1"],
+    [/^Possible transfers/, "pairs=1"],
+  ])("pressing %s sets %s from page one", (name, param) => {
+    renderLedger("page=2");
+    fireEvent.click(pill(name));
+    expect(replace).toHaveBeenCalledWith(`/transactions?${param}`, {
       scroll: false,
     });
   });
 
-  test("with the drawer's Uncategorised on, it is pressed and unpresses it", () => {
-    renderLedger(`uncat=1&acct=${ACCOUNT}&page=2`, 12);
-    expect(toggle()).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(toggle());
+  test("a pill is pressed by its drawer filter, and unpressing clears only it", () => {
+    renderLedger(`check=1&acct=${ACCOUNT}&page=2`);
+    expect(pill(/^To approve/)).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(pill(/^To approve/));
     expect(replace).toHaveBeenCalledWith(`/transactions?acct=${ACCOUNT}`, {
       scroll: false,
     });
   });
 
-  test("stays on the row at zero, so the controls do not jump", () => {
-    renderLedger("", 0);
-    expect(toggle()).toHaveAccessibleName("Uncategorised, 0");
+  test("Uncategorised stays at zero, so the strip does not jump", () => {
+    renderLedger("", { uncategorized: 0 });
+    expect(pill(/^Uncategorised/)).toHaveAccessibleName("Uncategorised, 0");
   });
 
-  test("steps aside with Filters while rows are selected", () => {
+  test("with transfers off there is no Possible transfers pill", () => {
+    renderLedger("", { possibleTransfers: null });
+    expect(
+      within(strip()).queryByRole("button", { name: /^Possible transfers/ }),
+    ).toBeNull();
+  });
+
+  // Hidden, not removed: the strip keeps its height so the table holds still.
+  test("steps aside while rows are selected, keeping its place", () => {
     renderLedger();
     selectRow("Greggs");
-    expect(
-      screen.queryByRole("button", { name: /^Uncategorised, \d+$/ }),
-    ).toBeNull();
+    expect(screen.queryByRole("group", { name: "Show" })).toBeNull();
+    const strip = screen.getByLabelText("Show");
+    // inert takes the pills out of the tab order and the pointer's reach;
+    // aria-hidden takes them out of the accessibility tree.
+    expect(strip).toHaveAttribute("inert");
+    expect(strip).toHaveAttribute("aria-hidden", "true");
+  });
+
+  test("comes back when the selection clears", () => {
+    renderLedger();
+    selectRow("Greggs");
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    const strip = screen.getByRole("group", { name: "Show" });
+    expect(strip).not.toHaveAttribute("inert");
   });
 });
