@@ -1026,8 +1026,15 @@ export function Ledger({
   // navigation, or a revalidation after a mutation. Stale row selections are
   // dropped with it. A held pair's rows stay when the page stops listing them,
   // and so does a row changed in this view (see keepRows).
+  //
+  // Not on mount: state already starts from this page, and a box ticked while
+  // the page hydrates lands before this effect runs, so clearing here unticks
+  // it under the user's cursor.
+  const adoptedPage = useRef(page);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the page is the trigger; the held pairs and kept rows are read as they stand when it arrives.
   useEffect(() => {
+    if (page === adoptedPage.current) return;
+    adoptedPage.current = page;
     const listed = new Set(page.items.map((row) => row.id));
     setItems((prev) =>
       page.pairs === null
