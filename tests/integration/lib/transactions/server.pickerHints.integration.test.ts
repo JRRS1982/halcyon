@@ -66,11 +66,11 @@ describe("getPickerHints (integration)", () => {
     const b = await category("B");
     const c = await category("C");
     const d = await category("D");
-    // Oldest pick first. Each gets its own updatedAt: stamped by the client
-    // in milliseconds, two quick writes could tie and come back either way.
+    // Oldest pick first, a minute apart. Left to the clock, two writes in the
+    // same millisecond tie on updatedAt and come back in either order.
     const picks = [a, b, a, c, d];
     for (const [n, cat] of picks.entries()) {
-      const pickedAt = new Date(Date.UTC(2026, 9, 1, 12, 0, n));
+      const pickedAt = new Date(Date.UTC(2026, 9, 1, 12, n));
       await filed(`Shop ${n}`, cat.id, "2026-10-01", true, pickedAt);
     }
 
