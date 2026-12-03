@@ -1,7 +1,11 @@
 "use client";
 
 import type { Wrapper } from "@/lib/plan";
-import { WRAPPER_COLOURS } from "./colours";
+import {
+  AREA_FILL_OPACITY,
+  AREA_STROKE_OPACITY,
+  WRAPPER_COLOURS,
+} from "./colours";
 
 /**
  * A second channel for the stacked plan charts, so identity is not colour
@@ -44,8 +48,8 @@ const ANGLE: Record<Exclude<Texture, "plain">, number> = {
 
 // Matches the flat areas: same base tint, with the hatch drawn at the same
 // weight as the series stroke so textured and plain slots carry equal loudness.
-const BASE_OPACITY = 0.18;
-const LINE_OPACITY = 0.55;
+const BASE_OPACITY = AREA_FILL_OPACITY;
+const LINE_OPACITY = AREA_STROKE_OPACITY;
 
 const patternId = (wrapper: Wrapper) => `plan-texture-${wrapper.toLowerCase()}`;
 
@@ -54,7 +58,7 @@ const patternId = (wrapper: Wrapper) => `plan-texture-${wrapper.toLowerCase()}`;
  * flat colour when it is not.
  *
  * Textured areas take fillOpacity 1 because the tint is already baked into the
- * pattern — applying the area's own 0.18 on top would fade the hatch to
+ * pattern — applying the area's own opacity on top would fade the hatch to
  * nothing, which is the whole point of it.
  */
 export const wrapperFill = (wrapper: Wrapper) =>

@@ -49,6 +49,7 @@ export const theme = {
     positive: cssVar("positive"),
     positiveSoft: cssVar("positiveSoft"),
     negative: cssVar("negative"),
+    negativeSoft: cssVar("negativeSoft"),
     focus: cssVar("focus"),
     hover: cssVar("hover"),
     // The single highlight accent. Used sparingly — period dates in eyebrows,
@@ -63,9 +64,11 @@ export const theme = {
     chartOtherAsset: cssVar("chartOtherAsset"),
     chartPension: cssVar("chartPension"),
     chartDbPension: cssVar("chartDbPension"),
+    chartDebt: cssVar("chartDebt"),
     sectionFixed: cssVar("sectionFixed"),
     sectionVariable: cssVar("sectionVariable"),
     sectionDiscretionary: cssVar("sectionDiscretionary"),
+    transfer: cssVar("transfer"),
   },
 
   // The type tokens. See DESIGN.md → Typography → Hierarchy for the scale.

@@ -1,4 +1,5 @@
 import { WRAPPER_TEXTURES, wrapperFill } from "@/app/(app)/plan/ChartTextures";
+import { AREA_FILL_OPACITY } from "@/app/(app)/plan/colours";
 import { darkPalette, lightPalette } from "@/lib/palette";
 import type { Wrapper } from "@/lib/plan";
 
@@ -38,7 +39,7 @@ describe("plan chart textures", () => {
   test("plain wrappers keep the flat colour and the shared opacity", () => {
     const isa = wrapperFill("ISA");
     expect(isa.fill).not.toMatch(/^url\(/);
-    expect(isa.fillOpacity).toBeCloseTo(0.18);
+    expect(isa.fillOpacity).toBe(AREA_FILL_OPACITY);
   });
 
   // Texture answers CVD, print and forced-colors — cases where hue is gone

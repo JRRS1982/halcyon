@@ -1,7 +1,8 @@
 "use client";
 
 import styled, { css } from "styled-components";
-import type { BriefNote } from "@/lib/insights/monthBrief";
+import type { BriefNote, BriefTone } from "@/lib/insights/monthBrief";
+import type { Theme } from "@/lib/theme";
 
 // The strip under the headline: the month's bottom line as a big figure, then
 // the brief's notes as short columns, each led in claret like a news brief.
@@ -12,7 +13,7 @@ const Strip = styled.section<{ $withFigure: boolean }>`
     gap: ${theme.spacing["2xl"]};
     padding: ${theme.spacing.lg} 0 ${theme.spacing.xl};
     margin-bottom: ${theme.spacing.xl};
-    border-top: 1px solid ${theme.colors.ink};
+    border-top: 2px solid ${theme.colors.ink};
     border-bottom: 1px solid ${theme.colors.hairlineStrong};
 
     @media (max-width: 991px) {
@@ -56,11 +57,31 @@ const FigureNote = styled.div`
   `}
 `;
 
-const Note = styled.p`
-  ${({ theme }) => css`
+// A toned note wears its meaning: a coloured left edge and a faint wash of the
+// same colour. The wash is the note's own padding, so an untoned note keeps
+// today's plain column.
+type ColorName = keyof Theme["colors"];
+const TONE: Record<BriefTone, { edge: ColorName; wash: ColorName }> = {
+  over: { edge: "negative", wash: "negativeSoft" },
+  saved: { edge: "positive", wash: "positiveSoft" },
+  held: { edge: "dim", wash: "canvasSoft" },
+};
+
+const Note = styled.p<{ $tone?: BriefTone }>`
+  ${({ theme, $tone }) => css`
     font-size: 15px;
     line-height: 1.5;
     color: ${theme.colors.ink};
+    ${
+      $tone &&
+      css`
+        border-left: 4px solid ${theme.colors[TONE[$tone].edge]};
+        background: ${theme.colors[TONE[$tone].wash]};
+        border-radius: 0 ${theme.spacing.sm} ${theme.spacing.sm} 0;
+        padding: ${theme.spacing.sm} ${theme.spacing.md};
+        align-self: start;
+      `
+    }
 
     b {
       color: ${theme.colors.accent};
@@ -96,7 +117,7 @@ export function MonthBriefPanel({
         </div>
       )}
       {notes.map((note) => (
-        <Note key={note.lead}>
+        <Note key={note.lead} $tone={note.tone}>
           <b>{note.lead}</b> {note.body}
         </Note>
       ))}

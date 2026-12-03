@@ -1,7 +1,7 @@
 ---
 version: beta
 name: Halcyon-design-system
-description: Balanced Money's design language, "Market Pages". Your money is set like the markets page of a serious financial paper — warm salmon paper, near-black warm ink, an editorial serif for headlines, section rows and big figures, a sturdy grotesk for tables and controls. Every category is a quoted line with its budget, its actual, its distance from plan and its share of the month. Oxford blue carries primary actions, claret is the house accent, teal-green and muted red carry sign. Hairline and ink rules do the structural work; corners are near-square and nothing on the page floats.
+description: Balanced Money's design language, "Market Pages". Your money is set like the markets page of a serious financial paper — warm salmon paper, near-black warm ink, an editorial serif for headlines, section rows and big figures, a sturdy grotesk for tables and controls. Every category is a quoted line with its budget, its actual, its distance from plan and its share of the month. Claret carries the one primary action and marks where to look, teal-green and muted red carry sign, and colour sits on the data rather than the chrome. Hairline and ink rules do the structural work; corners are near-square and nothing on the page floats.
 
 # Type scale, as built (sizes in use across the signed-in app):
 #   40 → the brief's left-over figure (serif)
@@ -18,7 +18,7 @@ description: Balanced Money's design language, "Market Pages". Your money is set
 # surface and sit outside the scale.
 
 colors:
-  primary: "#1B4E8A"
+  primary: "#8E1B3D"
   on-primary: "#FFFFFF"
   ink: "#26211E"
   ink-soft: "#38302B"
@@ -40,21 +40,24 @@ colors:
   positive: "#0B6A4C"
   positive-soft: "#D9EFE4"
   negative: "#A3271F"
+  negative-soft: "#F8DEDA"
   focus: "#1B4E8A"
   hover: "#DCE8F5"
   accent: "#8E1B3D"
   chart-rate: "#B4530A"
   chart-budget: "#776C63"
-  chart-cash: "#0E7C96"
-  chart-isa: "#15803D"
+  chart-cash: "#1C8C99"
+  chart-isa: "#1E8A57"
   chart-gia: "#7C3AED"
-  chart-property: "#A66A00"
-  chart-other-asset: "#BE185D"
-  chart-pension: "#1D4ED8"
+  chart-property: "#B87414"
+  chart-other-asset: "#C2417A"
+  chart-pension: "#3B5BCC"
   chart-db-pension: "#C2410C"
+  chart-debt: "#B3261E"
   section-fixed: "#1B4E8A"
   section-variable: "#B4530A"
   section-discretionary: "#8E1B3D"
+  transfer: "#6B5B95"
 
 typography:
   display-xl:
@@ -153,7 +156,7 @@ components:
     padding: "{spacing.2xl}"
 
   button-primary:
-    description: "Oxford blue fill. The primary action of a view (Add, Save, Get started)."
+    description: "Claret fill. The one primary action of a view (Add, Save, Import statement, Approve all, Sign out, Get started)."
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.control}"
@@ -161,10 +164,10 @@ components:
     padding: "{spacing.sm} {spacing.lg}"
 
   button-outline:
-    description: "Deeper-paper (canvas-soft) fill with a 1px ink border. Secondary actions and sign out."
+    description: "Deeper-paper (canvas-soft) fill with a 1px field-border edge: softer than ink, so the one filled primary leads, and still 3:1. Secondary actions."
     backgroundColor: "{colors.canvas-soft}"
     textColor: "{colors.ink}"
-    borderColor: "{colors.ink}"
+    borderColor: "{colors.field-border}"
     typography: "{typography.control}"
     rounded: "{rounded.sm}"
     padding: "{spacing.sm} {spacing.lg}"
@@ -179,7 +182,7 @@ components:
     padding: "{spacing.sm} {spacing.lg}"
 
   toolbar-tool:
-    description: "A 34px control in the toolbar row above a sheet. Ink-bordered; an active toggle fills oxford blue."
+    description: "A 34px control in the toolbar row above a sheet. Edged in field-border; an active toggle fills claret."
     backgroundColor: "{colors.canvas-soft}"
     textColor: "{colors.ink}"
     borderColor: "{colors.ink}"
@@ -199,7 +202,7 @@ components:
     padding: "{spacing.sm} {spacing.md}"
 
   tick-box:
-    description: "An 18px box ruled in ink on field paper, ticked by hand: the mark is drawn in oxford blue and runs past the box's corner. Its target is 40px, 44px on touch."
+    description: "An 18px box ruled in ink on field paper, ticked by hand: the mark is drawn in claret and runs past the box's corner. Its target is 40px, 44px on touch."
     backgroundColor: "{colors.field}"
     borderColor: "{colors.ink}"
     markColor: "{colors.primary}"
@@ -218,9 +221,9 @@ components:
     borderBottom: "2px solid {colors.ink}"
 
   sheet-row-section:
-    description: "Section row (Income, Expenses, Assets): display-lg serif in ink, 1px ink rule beneath."
+    description: "Section row (Income, Expenses, Assets): display-lg serif in claret, name and totals alike, 1px ink rule beneath."
     typography: "{typography.display-lg}"
-    textColor: "{colors.ink}"
+    textColor: "{colors.accent}"
     borderBottom: "1px solid {colors.ink}"
 
   sheet-row-subhead:
@@ -246,7 +249,7 @@ components:
     padding: "{spacing.md} {spacing.md}"
 
   brief-strip:
-    description: "The month in brief: a big serif figure, then up to three computed notes led in claret. Ink rule above, strong hairline below."
+    description: "The month in brief: a big serif figure, then up to three computed notes led in claret, each toned by what it says. 2px ink rule above, strong hairline below."
     borderTop: "1px solid {colors.ink}"
     borderBottom: "1px solid {colors.hairline-strong}"
     padding: "{spacing.lg} 0 {spacing.xl}"
@@ -282,21 +285,22 @@ The page is flat paper. Structure comes from rules: hairlines between rows, ink 
 
 - Warm salmon paper ground with near-black warm ink.
 - Two faces: Source Serif 4 for headlines, section rows and big figures; Libre Franklin for tables, controls and body.
-- Oxford blue for primary actions, claret as the house accent, teal-green and muted red for sign only.
+- Claret for the one primary action and as the house accent, teal-green and muted red for sign, and colour on the data: section dots, toned notes, distinct chart series.
 - Ruled sections and ruled tables, no vertical rules, no card shadows.
 - Near-square 2px corners.
 
 ## Colors
 
-A paper-and-ink palette with three working hues: oxford blue for action, claret for the house accent, and a green/red pair that carries sign. Values are in the token contract above; dark-scheme values are under Colour Schemes.
+A paper-and-ink palette with two working hues: claret for action and the house accent, and a green/red pair that carries sign. Oxford blue stays on as the light scheme's focus colour and as the Fixed section code. Values are in the token contract above; dark-scheme values are under Colour Schemes.
 
 ### Primary
 
-- **Oxford Blue** (`primary`): the fill of the primary button and the "Get started" link, the active state of a toolbar toggle, the pen tick in a tick box, and the focus colour (`focus` shares the value) for inputs and the focused sheet cell. Label on top is `on-primary`.
+- **Claret** (`primary`): the fill of the primary button, Import statement and the "Get started" link, the active state of a toolbar toggle, and the pen tick in a tick box. It shares the accent's value, so a page's call to action and the place it asks you to look are one colour. Label on top is `on-primary`.
+- **Oxford Blue** (`focus`): the focus colour for inputs, the focused sheet cell and the keyboard focus ring — kept apart from the claret so a focused primary button still shows its ring.
 
 ### Accent
 
-- **Claret** (`accent`): the house accent. The active nav link and its 4px underline, the bold lead-in of each brief note, footer link hover, focus outlines on the mobile menu, and the Net series on the cash-flow chart. It marks where to look; it never fills a button.
+- **Claret** (`accent`): the house accent. The active nav link and its 4px underline, the bold lead-in of each brief note, footer link hover, focus outlines on the mobile menu, the name and totals of a sheet's section rows, and the Net series on the cash-flow chart. It marks where to look, and as `primary` it fills the one main action.
 
 ### State
 
@@ -309,7 +313,7 @@ A paper-and-ink palette with three working hues: oxford blue for action, claret 
 - **Overlay** (`overlay`): the fill of a surface floating over the page: the category picker's popover and its phone panel. In light it is the page's paper and the shadow lifts it; in dark it is a step lighter than `canvas-soft`, because a shadow barely shows on a dark page.
 - **Field** (`field`) and **Field Border** (`field-border`): every boxed form field — inputs, selects, text areas — in the app, drawers and dialogs, except the toolbar's select, which takes the `canvas-soft` fill of the buttons beside it. The fill is a brighter paper than the page so a field reads as somewhere to write; the edge clears 3:1 against the field and every surface, as WCAG asks of an input boundary. Cells edited in place on a sheet stay transparent.
 - **Band** (`band`): the deepest paper tint. In the app it is not used; on the public landing page it fills the call-to-action band and the step markers. It is a tint of the paper, not a dark strip.
-- **Ink** (`ink`): headlines, body figures, every structural rule (masthead, footer, section openers, table head rule, grand-total rules), outline-button borders. `ink-soft` is a half-step lighter for secondary emphasis; `on-band` matches ink.
+- **Ink** (`ink`): headlines, body figures, every structural rule (masthead, footer, section openers, table head rule, grand-total rules). `ink-soft` is a half-step lighter for secondary emphasis; `on-band` matches ink.
 - **Body** (`body`): standfirsts, table column heads, caps labels over figures, chart axis ticks. `body-on-band` matches it.
 - **Body Muted** (`body-muted`) and **Dim** (`dim`): quieter text. Dim marks a £0 or empty amount and "On budget"; both clear 4.5:1 on canvas and canvas-soft.
 - **Hairline** (`hairline`): row rules, card and overlay borders, the empty track behind a share bar, chart gridlines.
@@ -318,8 +322,9 @@ A paper-and-ink palette with three working hues: oxford blue for action, claret 
 ### Semantic
 
 - **Positive** (`positive`): a teal-green for a favourable figure: under budget, money in, a rise in net worth, the left-over figure when there is one.
-- **Positive Wash** (`positive-soft`): a pale wash of the same green, and only the flash on a ledger row the user has just recategorised, which fades back in under a second (none at all under reduced motion). Every text token clears 4.5:1 on it, so the row stays readable while it shows.
+- **Positive Wash** (`positive-soft`): a pale wash of the same green: behind the brief note that says where the month saved, and the flash on a ledger row the user has just recategorised, which fades back in under a second (none at all under reduced motion). Every text token clears 4.5:1 on it, so the row stays readable while it shows.
 - **Negative** (`negative`): a muted red for an adverse figure, destructive button labels and errors.
+- **Negative Wash** (`negative-soft`): the red twin of the positive wash, behind the brief note that says where the month ran over.
 - No warning, info or success colours beyond these two.
 
 ### Section Codes
@@ -328,10 +333,11 @@ A paper-and-ink palette with three working hues: oxford blue for action, claret 
 - **Income sections** borrow the plan's hue for the same kind of income, so it matches the plan's cash-flow chart: Salary `chart-isa`, Side income `chart-other-asset`, Investments `chart-cash`, Pensions `chart-db-pension`, Other `chart-gia`.
 - **Balance buckets** borrow the plan's hue for what each typically holds: Current `chart-cash`, Medium-term `chart-isa`, Long-term `chart-pension`, Property `chart-property`, Other `chart-other-asset`. Assets and liabilities share a bucket's colour; it marks how soon, not which side.
 - Debt payments and Transfers and saving carry no bar.
+- **Category dots:** an 8px dot before each category name on the budget sheet and in the ledger's category picker, in its section's colour; transfers and debt payments take `transfer`, a slate violet that is neither spending nor income.
 
 ### Named Rules
 
-**The Sign Only Rule.** Green and red mean favourable and adverse, nothing else. They colour figures, deltas, variance words and chart series that are money in or out; never a banner tint or a headline, and never a button fill but one: **Import statement** on Transactions, the money coming in, is filled green with a paper-coloured label as that page's call to action.
+**The Sign Only Rule.** Green and red mean favourable and adverse, nothing else. They colour figures, deltas, variance words and chart series that are money in or out; never a headline or a button fill. The one tint they allow is the brief note's: a 4px edge and a pale wash of red where the month ran over, of green where it saved (a note that held takes a dim edge on `canvas-soft`).
 
 **The Claret Points Rule.** Claret locates: the page you are on, the lead-in of a note. If it is not helping the reader find something, use ink.
 
@@ -434,8 +440,8 @@ Surfaces rise in the same order in both: `canvas` → `canvas-soft` → `band`. 
 
 | Token | Dark value |
 |---|---|
-| `primary` | #9DC1F0 |
-| `on-primary` | #141A22 |
+| `primary` | #E59AAB |
+| `on-primary` | #1C1815 |
 | `ink` | #F7EEE6 |
 | `ink-soft` | #EADFD5 |
 | `body` | #D3C5B8 |
@@ -456,21 +462,24 @@ Surfaces rise in the same order in both: `canvas` → `canvas-soft` → `band`. 
 | `positive` | #5FC79C |
 | `positive-soft` | #1E3329 |
 | `negative` | #F38E80 |
+| `negative-soft` | #3A2321 |
 | `focus` | #F7EEE6 |
 | `hover` | #22364E |
-| `accent` | #D4899A |
+| `accent` | #E59AAB |
 | `chart-rate` | #E9A23B |
 | `chart-budget` | #8C8177 |
-| `chart-cash` | #359DD1 |
-| `chart-isa` | #5AA33F |
+| `chart-cash` | #43B9C6 |
+| `chart-isa` | #4CC38A |
 | `chart-gia` | #9B7BE0 |
-| `chart-property` | #C08329 |
-| `chart-other-asset` | #D06B95 |
-| `chart-pension` | #5B8DEF |
+| `chart-property` | #E2A64B |
+| `chart-other-asset` | #E47BA6 |
+| `chart-pension` | #7F97F2 |
 | `chart-db-pension` | #D96A45 |
+| `chart-debt` | #F0725F |
 | `section-fixed` | #7FA9E6 |
 | `section-variable` | #E39A4F |
 | `section-discretionary` | #E58AA6 |
+| `transfer` | #A99BD6 |
 
 Which scheme applies is decided by a `data-theme` attribute the server writes onto `<html>` from the user's stored preference:
 
@@ -491,8 +500,8 @@ The page is flat. Depth is drawn with rules, not light.
 | Hairline | 1px `hairline` | Between sheet rows, chart gridlines, card and overlay borders. |
 | Field edge | 1px `field-border` | Every boxed form field. |
 | Strong hairline | 1px `hairline-strong` | The foot of the brief strip, dividers between index-strip tiles. |
-| Ink rule | 1px `ink` | Masthead foot, footer top, under a sheet section row, above a subtotal, above the brief strip, opening every ruled section. |
-| Heavy ink rule | 2px `ink` | Under the table column heads, above the index strip and plan verdict, and both sides of the grand-total row. |
+| Ink rule | 1px `ink` | Masthead foot, footer top, under a sheet section row, above a subtotal, opening every ruled section. |
+| Heavy ink rule | 2px `ink` | Under the table column heads; the first rule under a page heading (above the brief strip, the index strip, the plan verdict and the Transactions sections); both sides of the grand-total row. |
 | Tint | `canvas-soft` fill | Grand-total row and group rows. |
 | Float | soft shadow plus scrim | Overlays only: drawers, popovers, menus, toasts. |
 
@@ -524,7 +533,7 @@ The helpers live in `src/lib/motion.ts`.
 
 ### Masthead
 
-Two tiers on a paper ground, sticky to the top. The upper tier is the "Balanced Money" wordmark in 26px bold serif on the left; the lower tier is a plain text link row in 15px semibold sans, 24px apart. The account action ("Sign out" when signed in; a "Sign in" link and an oxford "Get started" link when signed out) sits on the right, spanning both tiers and centred between them, so it balances against the masthead as a whole rather than the wordmark alone. The whole masthead closes on a 1px ink rule; the active page is set in claret with a 4px claret underline that sits on that rule. Hover draws a strong-hairline underline. Below 768px the masthead is 56px tall with the wordmark and a 44px menu button; the menu opens full-screen with 17px links ruled by hairlines and the active link marked with a 4px claret bar.
+Two tiers on a paper ground, sticky to the top. The upper tier is the "Balanced Money" wordmark in 26px bold serif on the left; the lower tier is a plain text link row in 15px semibold sans, 24px apart. The account action ("Sign out" when signed in; a "Sign in" link and a claret "Get started" link when signed out) sits on the right, spanning both tiers and centred between them, so it balances against the masthead as a whole rather than the wordmark alone. The whole masthead closes on a 1px ink rule; the active page is set in claret with a 4px claret underline that sits on that rule. Hover draws a strong-hairline underline. Below 768px the masthead is 56px tall with the wordmark and a 44px menu button; the menu opens full-screen with 17px links ruled by hairlines and the active link marked with a 4px claret bar.
 
 ### Footer
 
@@ -537,8 +546,8 @@ A claret kicker in 12px caps naming the page and its period ("Budget · October 
 ### Buttons
 
 - **Shape:** 2px corners, 8px by 16px padding, `control` type (14px semibold, sentence case). Labels never wrap.
-- **Primary:** oxford blue fill, white label. Hover drops to 85% opacity.
-- **Outline:** `canvas-soft` fill, ink label, 1px ink border. Hover fills `hover`.
+- **Primary:** claret fill, `on-primary` label. One per view. Hover drops to 85% opacity.
+- **Outline:** `canvas-soft` fill, ink label, 1px `field-border` edge. Hover fills `hover`.
 - **Destructive:** `canvas-soft` fill, red label, red border; hover fills `hover`. A hairline edge read as disabled beside Cancel. Always behind a confirm step or, for account-level actions, a type-to-confirm panel. An inline confirm reads "Remove? **Yes, remove** · Cancel", the yes in red.
 - **Disabled:** 50% opacity, not-allowed cursor.
 - **Text buttons** (Edit, Remove, a table's inline links) have no box to fill, so under the pointer their words turn ink. A red one stays red.
@@ -546,14 +555,14 @@ A claret kicker in 12px caps naming the page and its period ("Budget · October 
 
 ### Toolbar
 
-One row above a sheet: the primary Add first, secondary actions after, the month stepper pushed right, Delete apart. Tools are 34px, ink-bordered on `canvas-soft` (the toolbar's select too), `control` type, 2px corners; an active toggle fills oxford blue, and a tool under the pointer fills `hover`. On a phone each group becomes a full-width row of evenly stretched tools, and row-scoped groups appear only while a row is selected. The status pip (12px caps label and a coloured dot: green saved, muted saving, red error) sits at the row's right end with no box: it is status, not a control, and a box made it read as a disabled button.
+One row above a sheet: the primary Add first, secondary actions after, the month stepper pushed right, Delete apart. Tools are 34px, edged in `field-border` on `canvas-soft` (the toolbar's select too), `control` type, 2px corners; an active toggle fills claret, and a tool under the pointer fills `hover`. On a phone each group becomes a full-width row of evenly stretched tools, and row-scoped groups appear only while a row is selected. The status pip (12px caps label and a coloured dot: green saved, muted saving, red error) sits at the row's right end with no box: it is status, not a control, and a box made it read as a disabled button.
 
 ### The Sheet
 
 A market-data table on paper.
 
 - **Column heads:** 13px semibold sans in body colour, closed by a 2px ink rule.
-- **Section rows** (Income, Expenses, Assets, Liabilities): 20px serif in ink, 24px space above, a 1px ink rule beneath, carrying the section's totals.
+- **Section rows** (Income, Expenses, Assets, Liabilities): 20px serif in claret, 24px space above, a 1px ink rule beneath, carrying the section's totals.
 - **Subhead rows** (Fixed, Variable, Discretionary, the income sections, and the balance buckets): 16px serif label; figures stay in the sans at 600 so the column reads as one. Each carries a 4px bar in its section colour on the left (see Section Codes).
 - **Item rows:** 14px sans, 8px by 12px padding (12px by 8px on a phone), a hairline beneath, no vertical rules. Nesting is shown by indent only: 32px, 48px, 64px.
 - **Group rows:** a parent whose figures roll up its children is tinted `canvas-soft` with weight-500 figures.
@@ -571,7 +580,7 @@ On Balance, the **Since** column shows each account's movement against the previ
 
 ### The Brief Strip
 
-"The month in brief", under the Budget page header. An ink rule above and a strong hairline below. On the left, a 220px column with the 12px caps label "Left over" (or "Short"), the figure in 40px serif coloured by sign, and "£x planned" in 13px. Beside it, up to three notes in 15px ink, each opening with a bold claret lead-in, like a news brief. The dashboard uses the same strip without the figure, because its index strip already shows it. Notes come from `monthBrief`; the strip renders nothing when there is nothing to say.
+"The month in brief", under the Budget page header. A 2px ink rule above and a strong hairline below. On the left, a 220px column with the 12px caps label "Left over" (or "Short"), the figure in 40px serif coloured by sign, and "£x planned" in 13px. Beside it, up to three notes in 15px ink, each opening with a bold claret lead-in, like a news brief. A note is toned by what it says: where it ran over takes a 4px `negative` edge on `negative-soft`, where you saved a `positive` edge on `positive-soft`, what held a `dim` edge on `canvas-soft`; any other note stays plain. The dashboard uses the same strip without the figure, because its index strip already shows it. Notes come from `monthBrief`; the strip renders nothing when there is nothing to say.
 
 ### The Index Strip
 
@@ -608,7 +617,7 @@ The public site is a financial paper: articles, each one a link to the next leve
 
 Boxed fields take the `field` fill and a 1px `field-border` edge (3:1 against every surface), 2px corners, at least 36px tall with 8px by 12px padding in `body-md`, wherever they appear: page, drawer or dialog. Labels sit above in `control` type, sentence case. Placeholder text is dim. On focus the border turns oxford and a 1px oxford ring is added. Every link, button and field that receives keyboard focus without its own treatment gets a 2px `focus` outline offset 2px; text selection is claret on paper.
 
-A tick box is for a choice that waits for Apply, Import or Save; a setting that takes effect the moment it is flipped is a switch (the `Switch` component). Tick boxes are the `Checkbox` component, never the browser's own: an 18px box with a 1.5px ink edge on `field` paper and 2px corners, sitting before its label on one line. Ticked, the paper stays and a pen tick is drawn across it in oxford blue, running past the box's top-right corner, as a statement is ticked off by hand. A box that stands for a partly selected set (the ledger's select all) shows a dash instead. Hover fills the box `hover`, disabled drops it to 50% opacity, and keyboard focus takes the shared 2px outline. The target is larger than the box: 40px across, 44px under a finger. Radios take oxford blue (`accent-color`).
+A tick box is for a choice that waits for Apply, Import or Save; a setting that takes effect the moment it is flipped is a switch (the `Switch` component). Tick boxes are the `Checkbox` component, never the browser's own: an 18px box with a 1.5px ink edge on `field` paper and 2px corners, sitting before its label on one line. Ticked, the paper stays and a pen tick is drawn across it in claret, running past the box's top-right corner, as a statement is ticked off by hand. A box that stands for a partly selected set (the ledger's select all) shows a dash instead. Hover fills the box `hover`, disabled drops it to 50% opacity, and keyboard focus takes the shared 2px outline. The target is larger than the box: 40px across, 44px under a finger. Radios take claret (`accent-color`).
 
 The plan's assumptions are the one written-on-the-line variant: values on a `canvas-soft` strip with a 2px claret rule beneath and no box, so a dense panel of numbers reads as one set of entries. A date of birth there sits on that strip too.
 
@@ -654,7 +663,7 @@ Conventions:
 - **Do** keep the grand total between two 2px ink rules, one per table.
 - **Do** set amounts right-aligned in tabular figures with the currency symbol and two decimals; dim a £0.
 - **Do** carry a spending section's colour everywhere that section appears: subhead bar, share bars, dashboard chart.
-- **Do** use oxford blue for the one primary action in a view, and ink-bordered outline buttons for the rest.
+- **Do** use claret for the one primary action in a view, and `field-border`-edged outline buttons for the rest.
 - **Do** keep 2px corners on every control and container.
 
 ### Don't:
@@ -662,7 +671,7 @@ Conventions:
 - **Don't** wrap a page section in a card with a shadow; rule it instead.
 - **Don't** draw vertical rules inside a table.
 - **Don't** use green or red for anything but a favourable or adverse figure or a money-in or money-out series.
-- **Don't** fill a button with claret; claret locates, oxford acts.
+- **Don't** fill more than one button per view; claret both locates and acts, so two filled buttons point two ways.
 - **Don't** set table cells, controls or running text in the serif.
 - **Don't** write a headline, standfirst or note that is not computed from the user's data.
 - **Don't** shadow anything that does not float above the page.
