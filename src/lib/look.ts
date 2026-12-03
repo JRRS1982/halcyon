@@ -117,7 +117,9 @@ ${L} [data-panel] {
   /* Lets a page grid shrink a panel to the screen; a wide chart pans inside it. */
   min-width: 0;
 }
-${L} [data-panel] > * { min-width: 0; }
+/* Zero specificity, so a child's own floor (the timeline's 480px) still wins. */
+:where(${L} [data-panel]) > * { min-width: 0; }
+${L} [data-panel]:has(> [data-plot-floor]) { overflow-x: auto; }
 ${L} [data-panel] [data-rule] { border-top: 0; border-bottom: 0; }
 ${L} [data-panel] [data-rule-top] { border-top: 0; }
 /* The sheet's own cells keep their row rules; only its outer edge is a panel. */
@@ -213,5 +215,6 @@ declare module "react" {
     "data-total-row"?: string;
     "data-look-bar"?: string;
     "data-look-pop"?: string;
+    "data-plot-floor"?: string;
   }
 }
