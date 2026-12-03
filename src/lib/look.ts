@@ -114,7 +114,10 @@ ${L} [data-panel] {
   box-shadow: var(--look-shadow);
   padding: var(--look-pad);
   font-variant-numeric: tabular-nums;
+  /* Lets a page grid shrink a panel to the screen; a wide chart pans inside it. */
+  min-width: 0;
 }
+${L} [data-panel] > * { min-width: 0; }
 ${L} [data-panel] [data-rule] { border-top: 0; border-bottom: 0; }
 ${L} [data-panel] [data-rule-top] { border-top: 0; }
 /* The sheet's own cells keep their row rules; only its outer edge is a panel. */
