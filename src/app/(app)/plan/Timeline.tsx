@@ -57,7 +57,9 @@ const LABEL_ROW = 13;
 // The line labels get a band of their own above the lanes. Drawn over the
 // plot, they landed on the axis ticks and on each other's lines whenever the
 // lanes were short or empty.
-const Plot = styled.div.attrs({ "data-plot-floor": "" })<{ $labelRows: number }>`
+const Plot = styled.div.attrs({ "data-plot-floor": "" })<{
+  $labelRows: number;
+}>`
   position: relative;
   min-width: 480px;
   padding-top: ${({ $labelRows }) => $labelRows * LABEL_ROW}px;
