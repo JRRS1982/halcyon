@@ -4,7 +4,10 @@ import styled from "styled-components";
 // as DESIGN.md → Ruled Sections sets a section: a 2px ink rule, then the 20px
 // serif head. Before, the add controls and the ledger's filters ran on one
 // after the other, and nothing said where one job ended and the next began.
-export const SectionHead = styled.h2`
+export const SectionHead = styled.h2.attrs({
+  "data-panel-title": "",
+  "data-rule": "",
+})`
   margin: 0;
   padding-top: ${({ theme }) => theme.spacing.lg};
   border-top: 2px solid ${({ theme }) => theme.colors.ink};

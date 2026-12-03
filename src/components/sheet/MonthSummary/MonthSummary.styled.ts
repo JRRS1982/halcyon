@@ -3,7 +3,7 @@ import styled, { css } from "styled-components";
 // The past-months table under the budget and balance sheets. Opened by an ink
 // rule and its own heading like every other ruled section, and set at the
 // sheet's reading size so it reads as part of the page, not a footnote.
-export const SummaryStrip = styled.section`
+export const SummaryStrip = styled.section.attrs({ "data-panel": "" })`
   overflow-x: auto;
   margin-top: ${({ theme }) => theme.spacing["3xl"]};
   padding-top: ${({ theme }) => theme.spacing.lg};
@@ -14,7 +14,7 @@ export const SummaryStrip = styled.section`
   }
 `;
 
-export const SummaryHeading = styled.h2`
+export const SummaryHeading = styled.h2.attrs({ "data-panel-title": "" })`
   ${({ theme }) => css`
     margin: 0 0 ${theme.spacing.md};
     font-family: ${theme.typography.amountXl.family};

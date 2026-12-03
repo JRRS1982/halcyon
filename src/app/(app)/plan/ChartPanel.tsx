@@ -7,7 +7,9 @@ import styled from "styled-components";
 import { ChartFallback } from "@/components/ui/ChartFallback";
 import type { YearProjection } from "@/lib/plan";
 import type { NumberFormat } from "@/lib/settings/currency";
+import { useLook } from "@/lib/useLook";
 import { PlanCard } from "./PlanCard";
+import type { SerializedPlanEvent } from "./serialized";
 import { ViewSwitch } from "./ViewSwitch";
 
 // Only one of the three views is ever on screen, but all three used to be in
@@ -77,6 +79,7 @@ export function ChartPanel({
   retirementAge,
   statePensionAge,
   expectedDeathAge,
+  events,
 }: {
   low: YearProjection[];
   mid: YearProjection[];
@@ -86,8 +89,15 @@ export function ChartPanel({
   retirementAge: number;
   statePensionAge: number | null;
   expectedDeathAge: number | null;
+  events: readonly SerializedPlanEvent[];
 }) {
   const [view, setView] = useState<View>("networth");
+  // PREVIEW ONLY (src/lib/look.ts): looks A and B move the tooltip into a year
+  // card under (A) or beside (B) the chart.
+  const look = useLook();
+  const [cardSlot, setCardSlot] = useState<HTMLElement | null>(null);
+  const hasCard = look === "a" || look === "b";
+  const lookProps = { look, events, cardSlot: hasCard ? cardSlot : null };
 
   return (
     <PlanCard>
@@ -98,44 +108,50 @@ export function ChartPanel({
         onChange={setView}
       />
       <Caption>{DESCRIPTIONS[view]}</Caption>
-      <ChartScroller data-chart-scroller>
-        <ChartArea>
-          {view === "networth" && (
-            <NetWorthChart
-              low={low}
-              mid={mid}
-              high={high}
-              currency={currency}
-              numberFormat={numberFormat}
-              retirementAge={retirementAge}
-              statePensionAge={statePensionAge}
-              expectedDeathAge={expectedDeathAge}
-            />
-          )}
-          {view === "cashflow" && (
-            <CashFlowChart
-              years={mid}
-              currency={currency}
-              numberFormat={numberFormat}
-              retirementAge={retirementAge}
-              statePensionAge={statePensionAge}
-              expectedDeathAge={expectedDeathAge}
-            />
-          )}
-          {view === "liquid" && (
-            <LiquidAssetsChart
-              low={low}
-              mid={mid}
-              high={high}
-              currency={currency}
-              numberFormat={numberFormat}
-              retirementAge={retirementAge}
-              statePensionAge={statePensionAge}
-              expectedDeathAge={expectedDeathAge}
-            />
-          )}
-        </ChartArea>
-      </ChartScroller>
+      <div data-chart-row={hasCard ? "" : undefined}>
+        <ChartScroller data-chart-scroller>
+          <ChartArea>
+            {view === "networth" && (
+              <NetWorthChart
+                {...lookProps}
+                low={low}
+                mid={mid}
+                high={high}
+                currency={currency}
+                numberFormat={numberFormat}
+                retirementAge={retirementAge}
+                statePensionAge={statePensionAge}
+                expectedDeathAge={expectedDeathAge}
+              />
+            )}
+            {view === "cashflow" && (
+              <CashFlowChart
+                {...lookProps}
+                years={mid}
+                currency={currency}
+                numberFormat={numberFormat}
+                retirementAge={retirementAge}
+                statePensionAge={statePensionAge}
+                expectedDeathAge={expectedDeathAge}
+              />
+            )}
+            {view === "liquid" && (
+              <LiquidAssetsChart
+                {...lookProps}
+                low={low}
+                mid={mid}
+                high={high}
+                currency={currency}
+                numberFormat={numberFormat}
+                retirementAge={retirementAge}
+                statePensionAge={statePensionAge}
+                expectedDeathAge={expectedDeathAge}
+              />
+            )}
+          </ChartArea>
+        </ChartScroller>
+        {hasCard ? <div data-year-card="" ref={setCardSlot} /> : null}
+      </div>
     </PlanCard>
   );
 }

@@ -21,13 +21,13 @@ const TAX_REGIME_LABELS: Record<Regime, string> = {
   SCOTLAND: "Scotland",
 };
 
-const Panel = styled.section`
+const Panel = styled.section.attrs({ "data-panel": "" })`
   border-top: 1px solid ${({ theme }) => theme.colors.ink};
   padding: ${({ theme }) => theme.spacing.lg} 0;
   display: grid;
   gap: ${({ theme }) => theme.spacing.md};
 `;
-const Heading = styled.h2`
+const Heading = styled.h2.attrs({ "data-panel-title": "" })`
   font-family: ${({ theme }) => theme.typography.displayLg.family};
   font-size: ${({ theme }) => theme.typography.displayLg.size};
   font-weight: ${({ theme }) => theme.typography.displayLg.weight};

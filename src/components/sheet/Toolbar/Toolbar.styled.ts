@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
 import { hoverFill } from "@/lib/pointer";
 
-export const ToolbarWrapper = styled.div`
+export const ToolbarWrapper = styled.div.attrs({ "data-panel": "" })`
   ${({ theme }) => css`
     display: flex;
     flex-wrap: wrap;

@@ -8,7 +8,7 @@ import { formatAmount, type NumberFormat } from "@/lib/settings/currency";
 // Shared tooltip primitives for the plan charts, so the cash-flow, net-worth and
 // liquid-assets readouts stay one system (dataviz: line keys not boxes, values
 // lead with tabular figures, text in ink rather than the series colour).
-export const TipBox = styled.div`
+export const TipBox = styled.div.attrs({ "data-look-pop": "" })`
   background: ${({ theme }) => theme.colors.canvas};
   border: 1px solid ${({ theme }) => theme.colors.hairline};
   border-radius: ${({ theme }) => theme.rounded.sm};

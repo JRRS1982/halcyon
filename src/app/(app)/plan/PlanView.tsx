@@ -250,6 +250,7 @@ export function PlanView({
         retirementAge={effectiveAssumptions.retirementAge}
         statePensionAge={effectiveAssumptions.statePensionAge}
         expectedDeathAge={effectiveAssumptions.expectedDeathAge}
+        events={liveEvents}
       />
       <Timeline
         incomes={liveIncomes}

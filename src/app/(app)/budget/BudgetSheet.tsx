@@ -854,6 +854,22 @@ const formatRelative = (then: Date | null, now: Date): string => {
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
+/**
+ * PREVIEW ONLY (src/lib/look.ts): actual against budget as a thin bar under the
+ * "vs budget" figure. Hidden by the look stylesheet unless a look is on.
+ */
+function LookProgress({ ratio, color }: { ratio: number; color: string }) {
+  const pct = Math.max(0, Math.round(ratio * 100));
+  return (
+    <span data-look-progress="" aria-hidden="true">
+      <i>
+        <b style={{ width: `${Math.min(pct, 100)}%`, background: color }} />
+      </i>
+      <span>{pct}%</span>
+    </span>
+  );
+}
+
 export function BudgetSheet({
   period,
   initialItems,
@@ -1650,8 +1666,20 @@ export function BudgetSheet({
   ): Insight => {
     const total = shareTotal(kind);
     const share = total === null ? null : shareOf(amounts.actual, total);
+    const variance = renderVariance(kind, amounts);
     return {
-      variance: renderVariance(kind, amounts),
+      variance:
+        variance && amounts.budget > 0 ? (
+          <>
+            {variance}
+            <LookProgress
+              ratio={amounts.actual / amounts.budget}
+              color={color}
+            />
+          </>
+        ) : (
+          variance
+        ),
       share:
         share === null || amounts.actual <= 0 ? undefined : (
           <Share>

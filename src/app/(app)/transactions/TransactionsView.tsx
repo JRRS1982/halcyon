@@ -147,7 +147,7 @@ export function TransactionsView({
         title={headlineFor(toCheck)}
         lead={standfirstFor(uncategorizedCount, suggestedCount)}
       />
-      <section aria-labelledby={addHeadId}>
+      <section aria-labelledby={addHeadId} data-panel="">
         <SectionHead id={addHeadId}>Add transactions</SectionHead>
         <Actions>
           <ImportPanel

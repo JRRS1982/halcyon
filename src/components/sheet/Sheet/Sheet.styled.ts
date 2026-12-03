@@ -9,7 +9,10 @@ import styled from "styled-components";
 // hold their full width inside it (DESIGN.md → Responsive Strategy →
 // Collapsing Strategy → Sheet). The category cell stays sticky-left; see
 // SheetRow.styled.
-export const SheetContainer = styled.div`
+export const SheetContainer = styled.div.attrs({
+  "data-panel": "",
+  "data-panel-flush": "",
+})`
   background: ${({ theme }) => theme.colors.canvas};
   overflow: hidden;
 

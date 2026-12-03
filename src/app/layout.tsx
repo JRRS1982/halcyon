@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Libre_Franklin, Source_Serif_4 } from "next/font/google";
+import { lookCss, lookScript } from "@/lib/look";
 import { StyledComponentsRegistry } from "@/lib/styled";
 import { themeCss } from "@/lib/themeCss";
 import "./globals.css";
@@ -50,6 +51,11 @@ export default function RootLayout({
             first paint. */}
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: generated from a typed palette in this repo, never from user input. */}
         <style dangerouslySetInnerHTML={{ __html: themeCss }} />
+        {/* PREVIEW ONLY: the ?look=a|b|c restyle switch. See src/lib/look.ts. */}
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from this repo, never user input. */}
+        <script dangerouslySetInnerHTML={{ __html: lookScript }} />
+        {/* biome-ignore lint/security/noDangerouslySetInnerHtml: a constant from this repo, never user input. */}
+        <style dangerouslySetInnerHTML={{ __html: lookCss }} />
       </head>
       <body>
         {/* First focusable thing on the page, so a keyboard or screen-reader

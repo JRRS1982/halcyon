@@ -6,7 +6,9 @@ import type { Theme } from "@/lib/theme";
 
 // The strip under the headline: the month's bottom line as a big figure, then
 // the brief's notes as short columns, each led in claret like a news brief.
-const Strip = styled.section<{ $withFigure: boolean }>`
+const Strip = styled.section.attrs({ "data-panel": "" })<{
+  $withFigure: boolean;
+}>`
   ${({ theme, $withFigure }) => css`
     display: grid;
     grid-template-columns: ${$withFigure ? "220px " : ""}repeat(3, minmax(0, 1fr));
@@ -37,7 +39,9 @@ const Figure = styled.div`
   `}
 `;
 
-const FigureValue = styled.div<{ $short: boolean }>`
+const FigureValue = styled.div.attrs({ "data-key-figure": "lead" })<{
+  $short: boolean;
+}>`
   ${({ theme, $short }) => css`
     font-family: ${theme.typography.displayXl.family};
     font-size: 40px;

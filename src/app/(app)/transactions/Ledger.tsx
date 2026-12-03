@@ -108,7 +108,7 @@ type LedgerAccount = {
   kind: "ASSET" | "LIABILITY";
 };
 
-const Section = styled.section`
+const Section = styled.section.attrs({ "data-panel": "" })`
   margin-top: ${({ theme }) => theme.spacing["3xl"]};
   display: grid;
   gap: ${({ theme }) => theme.spacing.lg};

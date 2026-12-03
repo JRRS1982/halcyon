@@ -47,6 +47,11 @@ import {
   NET_WORTH_COLOUR,
   OUTFLOW_COLOURS,
 } from "./colours";
+import {
+  inYearCard,
+  type LookChartProps,
+  lookChartExtras,
+} from "./lookChartExtras";
 import { useIsPhonePlot, usePlotLeftInset } from "./usePlotLeftInset";
 
 const TipNet = styled(TipRow)<{ $negative: boolean }>`
@@ -155,7 +160,10 @@ export function CashFlowChart({
   retirementAge,
   statePensionAge,
   expectedDeathAge,
-}: {
+  look,
+  events,
+  cardSlot,
+}: LookChartProps & {
   years: YearProjection[];
   currency: string;
   numberFormat: NumberFormat;
@@ -247,15 +255,20 @@ export function CashFlowChart({
           tickFormatter={amountTick}
         />
         <Tooltip
-          content={({ active, payload, label }) => (
-            <CashFlowTooltip
-              active={active}
-              payload={payload}
-              label={label}
-              currency={currency}
-              numberFormat={numberFormat}
-            />
-          )}
+          defaultIndex={look && look !== "c" ? 0 : undefined}
+          content={({ active, payload, label }) =>
+            inYearCard(
+              look,
+              cardSlot,
+              <CashFlowTooltip
+                active={active}
+                payload={payload}
+                label={label}
+                currency={currency}
+                numberFormat={numberFormat}
+              />,
+            )
+          }
         />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         <ReferenceLine y={0} stroke={theme.colors.hairlineStrong} />
@@ -318,6 +331,14 @@ export function CashFlowChart({
           liquidDepletionAge: liquidDepletionAge(years),
           minAge,
           maxAge,
+          theme,
+        })}
+        {lookChartExtras({
+          look,
+          events,
+          minAge,
+          maxAge,
+          depletionAge: liquidDepletionAge(years),
           theme,
         })}
       </ComposedChart>

@@ -6,7 +6,7 @@ import { formatAmount, type NumberFormat } from "@/lib/settings/currency";
 
 // Four figures across, set like a markets page's index strip: ruled above and
 // below, divided by hairlines, no boxes. Folds to two-by-two on a phone.
-const Row = styled.section`
+const Row = styled.section.attrs({ "data-rule": "" })`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   border-top: 2px solid ${({ theme }) => theme.colors.ink};
@@ -54,7 +54,10 @@ const Label = styled.div`
 `;
 
 // The display serif at headline size: these four are the page's index figures.
-const Value = styled.div<{ $isOver?: boolean; $chars: number }>`
+const Value = styled.div.attrs({ "data-key-figure": "" })<{
+  $isOver?: boolean;
+  $chars: number;
+}>`
   ${({ theme, $chars }) => css`
     margin-top: ${theme.spacing.sm};
     font-family: ${theme.typography.displayXl.family};

@@ -13,7 +13,7 @@ import { ViewSwitch } from "./ViewSwitch";
 // was up to date with. The header now says where the rows come from, and the
 // sync state sits at the end of that line.
 
-const Header = styled.div`
+const Header = styled.div.attrs({ "data-panel-title": "" })`
   display: flex;
   flex-wrap: wrap;
   align-items: end;

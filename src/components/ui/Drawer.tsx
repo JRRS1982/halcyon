@@ -27,7 +27,7 @@ const Scrim = styled.div<{ $open: boolean }>`
 // showModal()/the `open` attribute: that would move it to the top layer + add UA
 // backdrop/Esc handling. Open/close is driven by the `open` prop and our own
 // Esc/scrim handlers.
-const Sheet = styled.dialog<{ $open: boolean }>`
+const Sheet = styled.dialog.attrs({ "data-look-pop": "" })<{ $open: boolean }>`
   position: fixed;
   top: 50%;
   left: 50%;

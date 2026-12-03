@@ -8,7 +8,7 @@ import { formatAmount, type NumberFormat } from "@/lib/settings/currency";
 // The verdict is the page's headline answer ("can I retire, does it last?"):
 // a status kicker and the answer set as the page's headline on the left, and
 // the numbers that matter pulled out on the right, between two rules.
-const Card = styled.section<{ $ok: boolean }>`
+const Card = styled.section.attrs({ "data-panel": "" })<{ $ok: boolean }>`
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: stretch;
@@ -136,7 +136,9 @@ const StatKey = styled.dt`
   color: ${({ theme }) => theme.colors.dim};
 `;
 
-const StatVal = styled.dd<{ $danger?: boolean }>`
+const StatVal = styled.dd.attrs({ "data-key-figure": "" })<{
+  $danger?: boolean;
+}>`
   margin: 0;
   font-size: 22px;
   font-weight: 500;

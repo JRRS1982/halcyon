@@ -34,6 +34,13 @@ import {
   WRAPPER_COLOURS,
   WRAPPER_LABELS,
 } from "./colours";
+import {
+  bandFill,
+  inYearCard,
+  LookBandGradient,
+  type LookChartProps,
+  lookChartExtras,
+} from "./lookChartExtras";
 import { useIsPhonePlot, usePlotLeftInset } from "./usePlotLeftInset";
 
 export function NetWorthChart({
@@ -45,7 +52,10 @@ export function NetWorthChart({
   retirementAge,
   statePensionAge,
   expectedDeathAge,
-}: {
+  look,
+  events,
+  cardSlot,
+}: LookChartProps & {
   low: YearProjection[];
   mid: YearProjection[];
   high: YearProjection[];
@@ -88,6 +98,7 @@ export function NetWorthChart({
         margin={{ top: 16, right: PLOT_RIGHT_INSET, bottom: 0, left: 8 }}
       >
         <ChartTextures />
+        <LookBandGradient color={NET_WORTH_COLOUR} />
         <CartesianGrid stroke={theme.colors.hairline} vertical={false} />
         <XAxis
           dataKey="age"
@@ -106,16 +117,21 @@ export function NetWorthChart({
           tickFormatter={amountTick}
         />
         <Tooltip
-          content={({ active, payload, label }) => (
-            <StackedTooltip
-              active={active}
-              payload={payload}
-              label={label}
-              currency={currency}
-              numberFormat={numberFormat}
-              totalKey="netWorth"
-            />
-          )}
+          defaultIndex={look && look !== "c" ? 0 : undefined}
+          content={({ active, payload, label }) =>
+            inYearCard(
+              look,
+              cardSlot,
+              <StackedTooltip
+                active={active}
+                payload={payload}
+                label={label}
+                currency={currency}
+                numberFormat={numberFormat}
+                totalKey="netWorth"
+              />,
+            )
+          }
         />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         <ReferenceLine y={0} stroke={theme.colors.hairlineStrong} />
@@ -123,8 +139,7 @@ export function NetWorthChart({
           type="monotone"
           dataKey="nwRange"
           name="Return range"
-          fill={NET_WORTH_COLOUR}
-          fillOpacity={0.08}
+          {...bandFill(look, NET_WORTH_COLOUR)}
           stroke="none"
           legendType="none"
           tooltipType="none"
@@ -172,6 +187,14 @@ export function NetWorthChart({
           liquidDepletionAge: liquidDepletionAge(mid),
           minAge,
           maxAge,
+          theme,
+        })}
+        {lookChartExtras({
+          look,
+          events,
+          minAge,
+          maxAge,
+          depletionAge: liquidDepletionAge(mid),
           theme,
         })}
       </ComposedChart>

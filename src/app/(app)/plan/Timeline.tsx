@@ -44,7 +44,7 @@ const GUTTER_PHONE = `${PLOT_LEFT_INSET_PHONE}px`;
 const Panel = styled(PlanCard)`
   overflow-x: auto;
 `;
-const Heading = styled.h2`
+const Heading = styled.h2.attrs({ "data-panel-title": "" })`
   font-family: ${({ theme }) => theme.typography.displayLg.family};
   font-size: ${({ theme }) => theme.typography.displayLg.size};
   font-weight: ${({ theme }) => theme.typography.displayLg.weight};

@@ -243,7 +243,7 @@ const ChangeText = styled.span<{ $favourable: boolean }>`
 `;
 
 // Top-level section — Assets / Liabilities.
-const SectionRow = styled.div`
+const SectionRow = styled.div.attrs({ "data-total-row": "" })`
   ${baseRow}
   ${sectionCells}
 `;
@@ -272,7 +272,7 @@ const ItemRow = styled.div`
   ${baseRow}
 `;
 
-const GrandRow = styled.div`
+const GrandRow = styled.div.attrs({ "data-total-row": "" })`
   ${baseRow}
   ${grandCells}
 `;

@@ -7,7 +7,7 @@ import styled, { css } from "styled-components";
 // width; what sits on it keeps to the page's own column, so the wordmark lines
 // up with the headline below and the account actions with the content's right
 // edge, at every width.
-export const Bar = styled.nav`
+export const Bar = styled.nav.attrs({ "data-look-bar": "" })`
   ${({ theme }) => css`
     border-bottom: 1px solid ${theme.colors.ink};
     background: ${theme.colors.canvas};

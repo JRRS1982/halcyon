@@ -155,7 +155,7 @@ export const HeadRow = styled.div`
   ${headCells}
 `;
 
-export const SectionRow = styled.div`
+export const SectionRow = styled.div.attrs({ "data-total-row": "" })`
   ${baseRow}
   ${sectionCells}
 `;
@@ -212,7 +212,7 @@ export const TotalsRow = styled.div`
   }
 `;
 
-export const GrandRow = styled.div`
+export const GrandRow = styled.div.attrs({ "data-total-row": "" })`
   ${baseRow}
   ${grandCells}
 `;

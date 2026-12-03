@@ -175,13 +175,15 @@ const CategoryGrid = styled.div`
 // Each chart is a ruled section of the page, as a paper sets a chart under a
 // headline, rather than a box floating on it. `$rowStart` begins a new row, so
 // debts line up under the assets of the same term instead of trailing on.
-const Panel = styled.section<{ $rowStart?: boolean }>`
+const Panel = styled.section.attrs({ "data-panel": "" })<{
+  $rowStart?: boolean;
+}>`
   grid-column-start: ${({ $rowStart }) => ($rowStart ? 1 : "auto")};
   border-top: 1px solid ${({ theme }) => theme.colors.ink};
   padding-top: ${({ theme }) => theme.spacing.lg};
 `;
 
-const PanelTitle = styled.h2`
+const PanelTitle = styled.h2.attrs({ "data-panel-title": "" })`
   font-family: ${({ theme }) => theme.typography.displayLg.family};
   font-size: ${({ theme }) => theme.typography.displayLg.size};
   font-weight: ${({ theme }) => theme.typography.displayLg.weight};
@@ -201,7 +203,7 @@ const PanelLead = styled.p`
 
 // Unified card for the "this month" section: checklist status + KPI tiles
 // together so the period context (the card header) covers both.
-const CurrentMonthCard = styled.section`
+const CurrentMonthCard = styled.section.attrs({ "data-panel": "" })`
   margin: ${({ theme }) => theme.spacing.xl} 0 ${({ theme }) => theme.spacing["3xl"]};
 `;
 
