@@ -19,8 +19,8 @@ export type ColorToken =
   | "dim"
   | "hairline"
   | "hairlineStrong"
-  // The ground every panel sits on: a shade deeper than the panels, so a
-  // section lifts off it rather than being ruled off it.
+  // The ground every panel sits on: a touch deeper than the panels, so a
+  // section reads as set on it, edged rather than ruled off it.
   | "page"
   | "canvas"
   | "canvasSoft"
@@ -101,7 +101,7 @@ export const lightPalette: Palette = {
   dim: "#62574F",
   hairline: "#F0DFD0",
   hairlineStrong: "#D8BBA2",
-  page: "#F2DECB",
+  page: "#FAEEE3",
   canvas: "#FFF8F2",
   canvasSoft: "#FBF0E6",
   bar: "#FFF8F2",
@@ -184,10 +184,10 @@ export const darkPalette: Palette = {
   dim: "#AE9F91",
   hairline: "#2E2621",
   hairlineStrong: "#4A3F37",
-  page: "#110E0C",
+  page: "#1A1613",
   canvas: "#1F1A16",
   canvasSoft: "#27211C",
-  bar: "#2A241F",
+  bar: "#231E1A",
   panelBorder: "#2F2822",
   rowHover: "#29231E",
   track: "#362E28",
@@ -227,19 +227,19 @@ export const darkPalette: Palette = {
 
 /**
  * The two shadows, per scheme: a panel resting on the page, and a popover
- * (tooltip, drawer) floating over it. In dark a shadow barely shows, so the
- * panel's carries a faint top highlight as well, and the surfaces' own steps
- * (page < canvas < overlay) do most of the lifting.
+ * (tooltip, drawer) floating over it. The panel's is kept very faint, so the
+ * panel's edge does most of the separating; the popover's stays deep, so what
+ * floats still reads as lifted.
  */
 export type ShadowToken = "panel" | "pop";
 
 export const lightShadows: Record<ShadowToken, string> = {
-  panel: "0 1px 2px rgba(90, 55, 30, 0.06), 0 10px 26px rgba(90, 55, 30, 0.08)",
+  panel: "0 1px 2px rgba(90, 55, 30, 0.05)",
   pop: "0 8px 28px rgba(60, 35, 20, 0.18)",
 };
 
 export const darkShadows: Record<ShadowToken, string> = {
-  panel: "0 1px 0 rgba(255, 255, 255, 0.03), 0 14px 32px rgba(0, 0, 0, 0.5)",
+  panel: "0 1px 3px rgba(0, 0, 0, 0.25)",
   pop: "0 12px 34px rgba(0, 0, 0, 0.6)",
 };
 

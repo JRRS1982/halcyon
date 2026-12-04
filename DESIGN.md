@@ -27,7 +27,7 @@ colors:
   dim: "#62574F"
   hairline: "#F0DFD0"
   hairline-strong: "#D8BBA2"
-  page: "#F2DECB"
+  page: "#FAEEE3"
   canvas: "#FFF8F2"
   canvas-soft: "#FBF0E6"
   bar: "#FFF8F2"
@@ -128,7 +128,7 @@ rounded:
   full: 9999px
 
 shadow:
-  panel: 0 1px 2px rgba(90, 55, 30, 0.06), 0 10px 26px rgba(90, 55, 30, 0.08)
+  panel: 0 1px 2px rgba(90, 55, 30, 0.05)
   pop: 0 8px 28px rgba(60, 35, 20, 0.18)
 
 spacing:
@@ -294,7 +294,7 @@ Balanced Money reads like the markets page of a serious financial paper. Each mo
 
 Every sentence of written feedback is computed. The budget headline, standfirst and brief notes come from pure functions in `src/lib/insights/` (`monthBrief`, `balanceBrief`, `overallBrief`) working on the user's own rows. A note can only say what a row beneath it already shows; nothing is invented, and the same month always reads the same way.
 
-The page is paper a shade deeper than the panels set on it. Each section sits on its own raised panel with soft corners and a soft shadow; inside a panel, structure comes from rules: hairlines between rows, an ink rule under a section row, a heavy ink rule under table heads and a pair of them around the bottom line.
+The page is paper a touch deeper than the panels set on it. Each section sits on its own panel with soft corners, set apart mostly by a hairline edge and a very faint shadow; inside a panel, structure comes from rules: hairlines between rows, an ink rule under a section row, a heavy ink rule under table heads and a pair of them around the bottom line.
 
 **Key Characteristics:**
 
@@ -323,9 +323,9 @@ A paper-and-ink palette with two working hues: claret for action and the house a
 
 ### Neutral
 
-- **Page** (`page`): the ground every panel sits on, a shade deeper than the panels. Page headers sit straight on it.
+- **Page** (`page`): the ground every panel sits on, a touch deeper than the panels. Page headers sit straight on it.
 - **Salmon Paper** (`canvas`): a panel's surface and every table cell.
-- **Bar** (`bar`): the masthead. In light it matches the panels; in dark it is a step above them, so page < panel < bar reads as three levels.
+- **Bar** (`bar`): the masthead. In light it matches the panels; in dark it is a small step above them, so page < panel < bar still reads as three levels, kept close together.
 - **Panel Border** (`panel-border`): a panel's 1px edge and the masthead's foot.
 - **Row Hover** (`row-hover`): the wash a table row takes under the pointer.
 - **Track** (`track`): the empty part of a budget row's progress bar.
@@ -455,7 +455,7 @@ Two schemes, both first-class. Every colour token resolves to a CSS custom prope
 - **Light** is the default and is the paper described above.
 - **Dark** is its own ramp, not an inversion: a warm near-black page with light warm ink. Sign, section and chart hues are lightened until they clear the contrast floor on the dark page.
 
-Surfaces rise in the same order in both: `page` → `canvas` (the panels) → `bar` and `overlay` (the masthead and popovers), and inside a panel `canvas` → `canvas-soft` → `band`. In dark they get lighter as they rise, so the page, a panel and the masthead read as three levels.
+Surfaces rise in the same order in both: `page` → `canvas` (the panels) → `bar` and `overlay` (the masthead and popovers), and inside a panel `canvas` → `canvas-soft` → `band`. In dark they get lighter as they rise, in small steps, so the page, a panel and the masthead read as three close levels.
 
 | Token | Dark value |
 |---|---|
@@ -468,10 +468,10 @@ Surfaces rise in the same order in both: `page` → `canvas` (the panels) → `b
 | `dim` | #AE9F91 |
 | `hairline` | #2E2621 |
 | `hairline-strong` | #4A3F37 |
-| `page` | #110E0C |
+| `page` | #1A1613 |
 | `canvas` | #1F1A16 |
 | `canvas-soft` | #27211C |
-| `bar` | #2A241F |
+| `bar` | #231E1A |
 | `panel-border` | #2F2822 |
 | `row-hover` | #29231E |
 | `track` | #362E28 |
@@ -521,7 +521,7 @@ Three levels: the page, the panels raised on it, and what floats above both. Ins
 
 | Weight | Treatment | Use |
 |---|---|---|
-| Panel | `canvas` fill, 1px `panel-border`, 12px corners, `shadow.panel` | Every page section. In dark the shadow carries a faint top highlight and the steps between surfaces do most of the lifting. |
+| Panel | `canvas` fill, 1px `panel-border`, 12px corners, `shadow.panel` | Every page section. The shadow is very faint in both schemes; the edge and the small step between page and panel do most of the separating. |
 | Hairline | 1px `hairline` | Between sheet rows, chart gridlines, card and overlay borders. |
 | Field edge | 1px `field-border` | Every boxed form field. |
 | Strong hairline | 1px `hairline-strong` | Dividers between index-strip tiles. |
@@ -534,7 +534,7 @@ Three levels: the page, the panels raised on it, and what floats above both. Ins
 
 **The One Panel Per Section Rule.** A section sits on one raised panel, opened by a display-lg head; rules divide what is inside it, never another panel. Dashboard charts, plan sections, the brief strip and the transactions sections all follow it.
 
-**The Two Shadows Rule.** There are two shadows: `panel`, soft and low, for a section resting on the page, and `pop`, for what floats above it (drawers, popovers, toasts, dialogs, tooltips). Never on a row, a control or an inline card.
+**The Two Shadows Rule.** There are two shadows: `panel`, very faint, for a section resting on the page, and `pop`, for what floats above it (drawers, popovers, toasts, dialogs, tooltips). Never on a row, a control or an inline card.
 
 ## Shapes
 

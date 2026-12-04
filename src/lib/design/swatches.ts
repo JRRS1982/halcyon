@@ -27,7 +27,7 @@ const GROUPS = [
     name: "line",
     title: "Lines",
     blurb:
-      "Hairlines separate rows inside a panel; a panel itself is edged by panel-border and lifted by a soft shadow. The track is the empty part of a budget row's progress bar.",
+      "Hairlines separate rows inside a panel; a panel itself is edged by panel-border, with a very faint shadow. The track is the empty part of a budget row's progress bar.",
   },
   {
     name: "sign",
