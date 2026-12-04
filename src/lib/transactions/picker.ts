@@ -20,6 +20,13 @@ export type PickerAccount = {
 /** The category a merchant was filed under most recently, and when. */
 export type PickerHint = { categoryId: string; lastFiled: string };
 
+export type PickerHints = {
+  // Keyed by descriptionKey: the merchants on this page that have a history.
+  suggestions: Record<string, PickerHint>;
+  // Newest first: the categories of the user's latest confirmed rows.
+  recentIds: string[];
+};
+
 export type PickerOption =
   | { kind: "clear"; key: string }
   | {
@@ -67,6 +74,19 @@ export const GROUP_ORDER: Record<PickerInput["direction"], GroupName[]> = {
 
 /** How many recent picks the picker lists. */
 export const RECENT_PICKS = 3;
+
+/**
+ * Whether the search names a category that does not exist yet. Only an exact
+ * name (any case) rules Create out: "Gas" beside "Gas & electric" is still new.
+ */
+export function canCreateCategory(
+  categories: LedgerCategory[],
+  query: string,
+): boolean {
+  const name = query.trim().toLowerCase();
+  if (!name) return false;
+  return !categories.some((c) => c.label.toLowerCase() === name);
+}
 
 export function suggestionReason(lastFiled: string, today: Date): string {
   return `Filed here last time (${shortDate(lastFiled, today)})`;

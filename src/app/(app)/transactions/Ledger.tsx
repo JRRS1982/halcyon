@@ -46,6 +46,7 @@ import {
   pageCount,
   pageWindow,
 } from "@/lib/transactions/pagination";
+import type { PickerHints } from "@/lib/transactions/picker";
 import {
   approvalState,
   approveAllOffer,
@@ -74,7 +75,6 @@ import type {
   LedgerPage,
   LedgerPair,
   LedgerTransaction,
-  PickerHints,
   SortColumn,
   SortDir,
 } from "@/lib/transactions/server";
