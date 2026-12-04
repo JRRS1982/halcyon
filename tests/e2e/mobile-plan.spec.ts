@@ -113,7 +113,7 @@ test.describe("Plan on a phone", () => {
     await expect(dialog).not.toBeVisible();
   });
 
-  test("an infeasible plan's three verdict figures never push the page sideways", async ({
+  test("an infeasible plan's three verdict figures never run off the edge of the page", async ({
     page,
     db,
   }) => {
@@ -128,10 +128,36 @@ test.describe("Plan on a phone", () => {
     await expect(page.getByText(/needs attention/i)).toBeVisible();
     await expect(page.getByText(/money runs out/i)).toBeVisible();
 
-    const overflows = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth,
-    );
-    expect(overflows, "plan page overflows the viewport").toBe(false);
+    // Not document scrollWidth: html and body are overflow-x: hidden
+    // (globals.css), so a page that is too wide never scrolls and scrollWidth
+    // stays at 390 — what overflows is cut off at the edge instead. So look
+    // for anything drawn past the right edge that is not inside a box made to
+    // pan, such as the chart's scroller.
+    const clipped = await page.evaluate(() => {
+      const edge = document.documentElement.clientWidth;
+      const pans = (el: Element) => {
+        for (
+          let p = el.parentElement;
+          p && p !== document.body;
+          p = p.parentElement
+        ) {
+          const { overflowX } = getComputedStyle(p);
+          if (overflowX === "auto" || overflowX === "scroll") return true;
+        }
+        return false;
+      };
+      return [...document.querySelectorAll("body *")]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          return box.width > 0 && box.right > edge + 1 && !pans(el);
+        })
+        .map(
+          (el) =>
+            `${el.tagName.toLowerCase()} "${el.textContent?.trim().slice(0, 30)}"`,
+        )
+        .slice(0, 5);
+    });
+    expect(clipped, "drawn past the right edge of the phone").toEqual([]);
 
     // The chart keeps a working width and pans inside its card instead.
     const scroller = page.locator("[data-chart-scroller]");
