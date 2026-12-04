@@ -248,6 +248,23 @@ describe("colour contrast", () => {
         AA_NON_TEXT,
       );
     });
+
+    // A plan life event hangs a small outlined pill on the chart: the pill's
+    // edge takes the event's hue, and its label is small text in body.
+    test("an event flag's label clears 4.5:1 on the chart panel", () => {
+      expect(contrast(palette.body, palette.canvas)).toBeGreaterThanOrEqual(
+        AA_NORMAL_TEXT,
+      );
+    });
+
+    test.each(["positive", "chartProperty"] as const)(
+      "a %s event flag's edge is visible on the chart panel",
+      (token) => {
+        expect(contrast(palette[token], palette.canvas)).toBeGreaterThanOrEqual(
+          AA_NON_TEXT,
+        );
+      },
+    );
   });
 
   // A dark scheme that reuses a light scheme's greys is the classic mistake —

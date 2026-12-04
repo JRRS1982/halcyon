@@ -43,14 +43,18 @@ type ViewBox = { x?: number; y?: number; width?: number; height?: number };
 
 const PILL_H = 20;
 
-/** A small pill hung off a reference line: filled for "you are here", outlined for an event. */
+/**
+ * A small pill hung off a reference line: filled for "you are here", outlined
+ * for an event. The colour marks the pill; the label is set in a text colour,
+ * since a chart hue only has to clear 3:1 and the label is small text.
+ */
 function Flag({
   viewBox,
   label,
   row,
   isFilled,
   color,
-  onColor,
+  textColor,
   surface,
 }: {
   viewBox?: ViewBox;
@@ -58,7 +62,7 @@ function Flag({
   row: number;
   isFilled: boolean;
   color: string;
-  onColor: string;
+  textColor: string;
   surface: string;
 }) {
   const x = viewBox?.x ?? 0;
@@ -80,7 +84,7 @@ function Flag({
         y={y + 14}
         fontSize={11.5}
         fontWeight={600}
-        fill={isFilled ? onColor : color}
+        fill={textColor}
       >
         {label}
       </text>
@@ -137,7 +141,7 @@ export function chartExtras({
           row={0}
           isFilled
           color={theme.colors.accent}
-          onColor={theme.colors.onPrimary}
+          textColor={theme.colors.onPrimary}
           surface={theme.colors.canvas}
         />
       )}
@@ -166,7 +170,7 @@ export function chartExtras({
               row={1 + (i % 2)}
               isFilled={false}
               color={color}
-              onColor={theme.colors.canvas}
+              textColor={theme.colors.body}
               surface={theme.colors.canvas}
             />
           )}
