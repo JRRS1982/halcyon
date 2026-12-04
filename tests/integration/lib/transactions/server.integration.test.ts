@@ -2,6 +2,7 @@ import { TEST_USER_ID } from "@test/support/helpers";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
 import {
+  countToApprove,
   countUncategorized,
   getOrProvisionCategories,
   getTransactionsPage,
@@ -450,5 +451,70 @@ describe("ledger filters (integration)", () => {
     });
     expect(page.total).toBe(1);
     expect(page.items.map((t) => t.description)).toEqual(["Mar food"]);
+  });
+});
+
+// The Show strip's To approve pill: rows with nothing yet, or a category still
+// in pencil. The same predicate as the drawer's To approve only, fenced on the
+// user, so the pill's number is what pressing it lists.
+describe("countToApprove (integration)", () => {
+  const OTHER_USER = "00000000-0000-0000-0000-0000000000bb";
+
+  test("counts unfiled and pencilled rows, and nobody else's", async () => {
+    const account = await prisma.account.create({
+      data: {
+        userId: TEST_USER_ID,
+        name: "Cur",
+        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+      },
+    });
+    const food = await prisma.category.create({
+      data: {
+        userId: TEST_USER_ID,
+        type: "EXPENSE",
+        section: "VARIABLE",
+        label: "Food",
+      },
+    });
+    const row = (description: string, extra: object = {}) => ({
+      userId: TEST_USER_ID,
+      accountId: account.id,
+      date: new Date("2026-03-01"),
+      amount: -1,
+      description,
+      ...extra,
+    });
+    await prisma.transaction.createMany({
+      data: [
+        row("unfiled"),
+        row("pencilled", { categoryId: food.id, isCategoryConfirmed: false }),
+        row("filed", { categoryId: food.id }),
+        row("transfer", { transferAccountId: account.id }),
+        row("deleted unfiled", { deletedAt: new Date() }),
+      ],
+    });
+    await prisma.user.create({ data: { id: OTHER_USER } });
+    const theirs = await prisma.account.create({
+      data: {
+        userId: OTHER_USER,
+        name: "Theirs",
+        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+      },
+    });
+    await prisma.transaction.create({
+      data: {
+        userId: OTHER_USER,
+        accountId: theirs.id,
+        date: new Date("2026-03-01"),
+        amount: -1,
+        description: "their unfiled",
+      },
+    });
+
+    expect(await countToApprove(TEST_USER_ID)).toBe(2);
+    const listed = await getTransactionsPage(TEST_USER_ID, {
+      onlyToCheck: true,
+    });
+    expect(listed.total).toBe(2);
   });
 });

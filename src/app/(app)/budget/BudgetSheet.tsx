@@ -41,6 +41,7 @@ import {
   ToolbarTool,
 } from "@/components/sheet/Toolbar";
 import { Button } from "@/components/ui/Button";
+import { CategoryDot } from "@/components/ui/CategoryDot";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPip, type StatusPipState } from "@/components/ui/StatusPip";
 import {
@@ -68,6 +69,7 @@ import {
   sumAmounts,
   surplus,
 } from "@/lib/budget/totals";
+import { SECTION_COLOR, TRANSFER_COLOR } from "@/lib/categories/sectionColor";
 import {
   type CategorySection,
   type ExpenseSection,
@@ -373,21 +375,6 @@ const ShareFill = styled.span<{ $color: string }>`
   background: ${({ $color }) => $color};
 `;
 
-// Each section's colour code: its subhead bar and its share bars. Spending
-// sections share theirs with the dashboard's charts; income sections take the
-// hue the plan's cash-flow chart gives the same kind of income, so Salary is
-// one colour wherever it appears.
-const SECTION_COLOR: Record<CategorySection, string> = {
-  FIXED: theme.colors.sectionFixed,
-  VARIABLE: theme.colors.sectionVariable,
-  DISCRETIONARY: theme.colors.sectionDiscretionary,
-  SALARY: theme.colors.chartIsa,
-  SIDE_INCOME: theme.colors.chartOtherAsset,
-  INVESTMENTS: theme.colors.chartCash,
-  PENSIONS: theme.colors.chartDbPension,
-  OTHER: theme.colors.chartGia,
-};
-
 type VarianceKind = Pick<ItemForTotals, "type" | "direction">;
 const INCOME_KIND: VarianceKind = { type: "INCOME", direction: null };
 const EXPENSE_KIND: VarianceKind = { type: "EXPENSE", direction: null };
@@ -428,6 +415,14 @@ const RowLabel = styled.span`
   display: inline-flex;
   align-items: baseline;
   gap: ${({ theme }) => theme.spacing.sm};
+  width: 100%;
+  min-width: 0;
+`;
+
+// A plain row's label cell: its section's dot, then the editable name.
+const DotLabel = styled.span`
+  display: inline-flex;
+  align-items: center;
   width: 100%;
   min-width: 0;
 `;
@@ -1774,6 +1769,12 @@ export function BudgetSheet({
       />
     );
 
+    const dot = (
+      <CategoryDot
+        $color={item.section ? SECTION_COLOR[item.section] : TRANSFER_COLOR}
+      />
+    );
+
     return (
       <SheetItemRow
         key={item.id}
@@ -1783,11 +1784,15 @@ export function BudgetSheet({
         label={
           target ? (
             <RowLabel>
+              {dot}
               {labelInput}
               <RowTarget>{target}</RowTarget>
             </RowLabel>
           ) : (
-            labelInput
+            <DotLabel>
+              {dot}
+              {labelInput}
+            </DotLabel>
           )
         }
         amounts={{

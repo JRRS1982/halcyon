@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { AccountKind } from "@prisma/client";
+import { cache } from "react";
 import { kindOf } from "@/lib/accounts/accountDraft";
 import { monthRangeFor } from "@/lib/budget/period";
 import { createCategoryWithinCap } from "@/lib/categories/createWithinCap";
@@ -10,19 +11,13 @@ import { prisma } from "@/lib/prisma";
 import type { FilterLookup } from "./activeFilters";
 import { escapeLike, type LedgerFilters, ledgerWhere } from "./filters";
 import { PAIR_WINDOW_DAYS } from "./import";
-import {
-  buildCategoryHints,
-  type CategorisedRow,
-  descriptionKey,
-  MEMORY_WINDOW,
-} from "./memory";
+import { type HistoryRow, MEMORY_WINDOW } from "./memory";
 import {
   type CountedIn,
   type LedgerUrlQuery,
   PAGE_SIZE,
   PAIRS_PER_PAGE,
 } from "./pagination";
-import { type PickerHint, RECENT_PICKS } from "./picker";
 import {
   hiddenPairs,
   liveDismissals,
@@ -311,22 +306,16 @@ const LEDGER_ROW = {
 
 const isoDay = (date: Date): string => date.toISOString().slice(0, 10);
 
-// The possible-transfers view, one page of pairs. Pairing runs over every row
-// the user has, never one page, so a pair is the same whichever page or
-// filter it is seen through. The other filters then choose which pairs show:
-// a pair shows when either of its rows matches them, and both rows always
-// show — filtering by Current still shows the Savings side.
-async function getPossibleTransfersPage(
-  userId: string,
-  query: LedgerQuery,
-): Promise<LedgerPage> {
-  const search = query.search?.trim();
-  const [candidates, dismissals, detailIds] = await Promise.all([
+// Every possible pair of the user's: the ones they have not hidden, or with
+// `hidden`, only the ones they have. A self-join over the whole ledger, and
+// one render asks twice (the Show strip's count, then the ?pairs=1 view), so
+// `cache()` makes it one query per request. Never across requests: a write
+// is seen on the next render.
+const currentPairs = cache(async (userId: string, hidden: boolean) => {
+  const [candidates, dismissals] = await Promise.all([
     possibleTransferCandidates(userId),
     prisma.dismissedTransferPair.findMany({ where: { userId } }),
-    search ? detailMatchIds(userId, search) : Promise.resolve([]),
   ]);
-
   const live = liveDismissals(
     candidates,
     dismissals.map((d) => ({
@@ -337,12 +326,33 @@ async function getPossibleTransfersPage(
       secondDate: isoDay(d.secondDate),
     })),
   );
-  const pairs = query.showHiddenPairs
+  return hidden
     ? hiddenPairs(candidates, live)
     : pairPossibleTransfers(
         candidates,
         new Set(live.map((d) => pairKey(d.firstId, d.secondId))),
       );
+});
+
+/** How many pairs the Possible transfers view lists with no other filter. */
+export async function countPossibleTransfers(userId: string): Promise<number> {
+  return (await currentPairs(userId, false)).length;
+}
+
+// The possible-transfers view, one page of pairs. Pairing runs over every row
+// the user has, never one page, so a pair is the same whichever page or
+// filter it is seen through. The other filters then choose which pairs show:
+// a pair shows when either of its rows matches them, and both rows always
+// show — filtering by Current still shows the Savings side.
+async function getPossibleTransfersPage(
+  userId: string,
+  query: LedgerQuery,
+): Promise<LedgerPage> {
+  const search = query.search?.trim();
+  const [pairs, detailIds] = await Promise.all([
+    currentPairs(userId, Boolean(query.showHiddenPairs)),
+    search ? detailMatchIds(userId, search) : Promise.resolve([]),
+  ]);
   if (pairs.length === 0) return { items: [], total: 0, pairs: [] };
 
   const matching = await prisma.transaction.findMany({
@@ -522,6 +532,14 @@ export async function countSuggested(userId: string): Promise<number> {
       isCategoryConfirmed: false,
       categoryId: { not: null },
     },
+  });
+}
+
+// Rows still to approve: no category and no transfer, or a category in pencil.
+// The drawer's own To approve predicate, so the count is what it lists.
+export async function countToApprove(userId: string): Promise<number> {
+  return prisma.transaction.count({
+    where: ledgerWhere(userId, { onlyToCheck: true }),
   });
 }
 
@@ -761,10 +779,11 @@ export async function getLedgerAccounts(
 
 // The user's most recent categorised rows, as the category memory reads them:
 // live rows in live categories only, so a deleted category is never offered
-// back. Shared by import, the "write a line" box and the ledger's picker.
+// back. Shared by import, the "write a line" box and the ledger's picker,
+// which also takes its recent picks from it (see pickerHints).
 export async function loadCategoryHistory(
   userId: string,
-): Promise<CategorisedRow[]> {
+): Promise<HistoryRow[]> {
   const history = await prisma.transaction.findMany({
     where: {
       userId,
@@ -774,51 +793,14 @@ export async function loadCategoryHistory(
     },
     orderBy: { date: "desc" },
     take: MEMORY_WINDOW,
-    select: { description: true, categoryId: true, date: true },
+    select: {
+      description: true,
+      categoryId: true,
+      date: true,
+      isCategoryConfirmed: true,
+    },
   });
-  return history.flatMap(({ description, categoryId, date }) =>
-    categoryId ? [{ description, categoryId, date }] : [],
+  return history.flatMap(({ categoryId, ...row }) =>
+    categoryId ? [{ ...row, categoryId }] : [],
   );
-}
-
-// How far back Recent looks for distinct picks. A user who filed one category
-// fifty times running has no other recent pick worth showing.
-const RECENT_LOOKBACK = 50;
-
-export type PickerHints = {
-  // Keyed by descriptionKey: the merchants on this page that have a history.
-  suggestions: Record<string, PickerHint>;
-  // Newest first: the categories the user most recently chose or approved.
-  recentIds: string[];
-};
-
-// What the ledger's category picker offers first, for the rows on this page:
-// the category each merchant was filed under last time, and the user's last
-// few picks. A pick is a confirmed row; a pencilled suggestion is not one.
-export async function getPickerHints(
-  userId: string,
-  descriptions: string[],
-): Promise<PickerHints> {
-  const [history, recent] = await Promise.all([
-    loadCategoryHistory(userId),
-    prisma.transaction.findMany({
-      where: {
-        userId,
-        deletedAt: null,
-        isCategoryConfirmed: true,
-        categoryId: { not: null },
-        category: { deletedAt: null },
-      },
-      orderBy: { updatedAt: "desc" },
-      take: RECENT_LOOKBACK,
-      select: { categoryId: true },
-    }),
-  ]);
-  const recentIds = [
-    ...new Set(recent.flatMap((r) => (r.categoryId ? [r.categoryId] : []))),
-  ].slice(0, RECENT_PICKS + 1);
-  return {
-    suggestions: buildCategoryHints(history, descriptions.map(descriptionKey)),
-    recentIds,
-  };
 }

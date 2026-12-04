@@ -18,7 +18,12 @@ export type BriefRow = {
   history: { label: string; actual: number }[];
 };
 
-export type BriefNote = { lead: string; body: string };
+// What a note says about the month, so the panel can colour it: red where it
+// ran over, green where it saved, neutral where it held. A note with no tone
+// is a plain observation and takes no colour.
+export type BriefTone = "over" | "saved" | "held";
+
+export type BriefNote = { lead: string; body: string; tone?: BriefTone };
 
 export type MonthBrief = {
   headline: string;
@@ -124,6 +129,7 @@ function notesFor(
   if (worst) {
     notes.push({
       lead: "Where it ran over.",
+      tone: "over",
       body: `${worst.label} ran ${fmt(overspend(worst))} over budget${historyClause(worst)}.`,
     });
   }
@@ -134,6 +140,7 @@ function notesFor(
   if (best) {
     notes.push({
       lead: "Where you saved.",
+      tone: "saved",
       body: `${best.label} came in ${fmt(-overspend(best))} under budget.`,
     });
   }
@@ -144,6 +151,7 @@ function notesFor(
   if (held.length > 0) {
     notes.push({
       lead: "What held.",
+      tone: "held",
       body: `${listNames(held)} landed exactly on budget.`,
     });
   }

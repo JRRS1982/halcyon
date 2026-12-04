@@ -29,7 +29,14 @@ export const WRAPPER_LABELS: Record<Wrapper, string> = {
   OTHER: "Other",
 };
 
-export const DEBT_COLOUR = theme.colors.negative;
+export const DEBT_COLOUR = theme.colors.chartDebt;
+
+// How solidly a stacked area is painted. The tint was 0.18 under a 0.55
+// stroke, which washed every series towards the paper until Pension and Cash
+// read as one beige; these let each hue be itself while the net-worth line,
+// drawn at full strength, still sits on top of them.
+export const AREA_FILL_OPACITY = 0.42;
+export const AREA_STROKE_OPACITY = 0.9;
 // Was #0F1116 — a near-black line, which on a dark page is invisible.
 export const NET_WORTH_COLOUR = theme.colors.ink;
 

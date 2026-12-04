@@ -218,12 +218,12 @@ test.describe("ledger controls card and total row", () => {
   });
 });
 
-// The one-click Uncategorised toggle beside Filters is the drawer's own
-// ?uncat=1. Rows are seeded straight into the database: the journey under test
-// is the toggle and the chip, not the import. A URL change, not a server
-// action, so it runs on every engine.
-test.describe("uncategorised quick toggle", () => {
-  test("one click narrows to uncategorised rows, and a second undoes it", async ({
+// The Show strip's pills are the drawer's own ?uncat=1, ?check=1 and ?pairs=1.
+// Rows are seeded straight into the database: the journey under test is each
+// pill and its chip, not the import. A URL change, not a server action, so it
+// runs on every engine.
+test.describe("Show strip of quick filters", () => {
+  test("each pill narrows the ledger with its chip, and a second click undoes it", async ({
     page,
     db,
   }) => {
@@ -234,53 +234,154 @@ test.describe("uncategorised quick toggle", () => {
     const category = await db.category.findFirstOrThrow({
       where: { userId: user.id, type: "EXPENSE", deletedAt: null },
     });
-    const account = await db.account.create({
-      data: {
-        userId: user.id,
-        name: "Quick Toggle Account",
-        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
-      },
+    const account = (name: string) =>
+      db.account.create({
+        data: {
+          userId: user.id,
+          name,
+          ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+        },
+      });
+    const current = await account("Strip Current");
+    const savings = await account("Strip Savings");
+    const row = (description: string, extra: object = {}) => ({
+      userId: user.id,
+      accountId: current.id,
+      date: new Date("2026-03-05"),
+      amount: -4.2,
+      description,
+      ...extra,
     });
     await db.transaction.createMany({
       data: [
-        {
-          userId: user.id,
-          accountId: account.id,
-          date: new Date("2026-03-05"),
-          amount: -4.2,
-          description: "Needs a category",
-        },
-        {
-          userId: user.id,
-          accountId: account.id,
-          date: new Date("2026-03-06"),
-          amount: -9.8,
-          description: "Already filed",
+        row("Needs a category"),
+        row("Pencilled in", {
           categoryId: category.id,
+          isCategoryConfirmed: false,
+        }),
+        row("Already filed", { categoryId: category.id }),
+        row("Moved to savings", {
+          amount: -300,
+          categoryId: category.id,
+        }),
+        {
+          ...row("Arrived from current", {
+            amount: 300,
+            categoryId: category.id,
+          }),
+          accountId: savings.id,
         },
       ],
     });
     await page.goto("/transactions");
 
-    const toggle = page.getByRole("button", { name: "Uncategorised, 1" });
-    const uncategorised = page.locator("tr", { hasText: "Needs a category" });
+    const strip = page.getByRole("group", { name: "Show" });
     const filed = page.locator("tr", { hasText: "Already filed" });
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect(filed).toHaveCount(1);
+    const cases = [
+      {
+        name: "Uncategorised, 1",
+        chip: "Uncategorised",
+        shown: ["Needs a category"],
+      },
+      {
+        name: "To approve, 2",
+        chip: "To approve",
+        shown: ["Needs a category", "Pencilled in"],
+      },
+      {
+        name: "Possible transfers, 1",
+        chip: "Possible transfers",
+        shown: ["Moved to savings", "Arrived from current"],
+      },
+    ];
+    for (const { name, chip, shown } of cases) {
+      const pill = strip.getByRole("button", { name });
+      const remove = page.getByRole("button", {
+        name: `Remove filter: ${chip}`,
+      });
+      await expect(pill).toHaveAttribute("aria-pressed", "false");
+      await expect(filed).toHaveCount(1);
 
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+      await pill.click();
+      await expect(pill).toHaveAttribute("aria-pressed", "true");
+      await expect(remove).toBeVisible();
+      await expect(filed).toHaveCount(0);
+      for (const description of shown) {
+        await expect(page.locator("tr", { hasText: description })).toHaveCount(
+          1,
+        );
+      }
+
+      await pill.click();
+      await expect(pill).toHaveAttribute("aria-pressed", "false");
+      await expect(remove).toHaveCount(0);
+      await expect(filed).toHaveCount(1);
+    }
+  });
+
+  // Layout, so every engine runs it. Neither a selection nor a count growing
+  // into the thousands may change the strip's height and so move the table.
+  test("the strip keeps its height: on selecting, and as counts grow", async ({
+    page,
+    db,
+  }) => {
+    await signIn(page);
+    const user = await signedInUser(db);
+    const account = await db.account.create({
+      data: {
+        userId: user.id,
+        name: "Strip Layout",
+        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+      },
+    });
+    const rows = (count: number, from: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        userId: user.id,
+        accountId: account.id,
+        date: new Date("2026-03-05"),
+        amount: -(from + i),
+        description: `Unfiled ${from + i}`,
+      }));
+    await db.transaction.createMany({ data: rows(3, 1) });
+    await page.goto("/transactions");
+
+    const strip = page.getByLabel("Show");
+    const header = page.getByRole("columnheader", { name: /Description/ });
+    // The strip's own part only: its height, and the table's distance below
+    // it. (The controls row above swaps its contents on a selection, which is
+    // that row's business.)
+    const layout = async () => {
+      const box = await strip.boundingBox();
+      const table = await header.boundingBox();
+      if (!box || !table) throw new Error("strip or table not laid out");
+      return { height: box.height, below: table.y - (box.y + box.height) };
+    };
     await expect(
-      page.getByRole("button", { name: "Remove filter: Uncategorised" }),
+      strip.getByRole("button", { name: "Uncategorised, 3" }),
     ).toBeVisible();
-    await expect(uncategorised).toHaveCount(1);
-    await expect(filed).toHaveCount(0);
+    await expect(header).toBeVisible();
+    const before = await layout();
+    expect(before.height).toBeGreaterThan(0);
+    // To a twentieth of a pixel: engines round sub-pixel positions slightly
+    // differently between layouts, and a real shift is whole pixels.
+    const unmoved = {
+      height: expect.closeTo(before.height, 1),
+      below: expect.closeTo(before.below, 1),
+    };
 
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("checkbox", { name: "Select Unfiled 1" }).check();
+    await expect(strip).toHaveAttribute("inert", "");
+    await expect(strip).toBeHidden();
+    expect(await layout()).toEqual(unmoved);
+
+    await page.getByRole("button", { name: "Clear" }).click();
+    await expect(strip).toBeVisible();
+
+    await db.transaction.createMany({ data: rows(1231, 4) });
+    await page.reload();
     await expect(
-      page.getByRole("button", { name: "Remove filter: Uncategorised" }),
-    ).toHaveCount(0);
-    await expect(filed).toHaveCount(1);
+      strip.getByRole("button", { name: "Uncategorised, 1,234" }),
+    ).toBeVisible();
+    expect(await layout()).toEqual(unmoved);
   });
 });

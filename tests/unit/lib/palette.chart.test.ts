@@ -17,6 +17,7 @@ const WRAPPER_TOKENS = [
   "chartOtherAsset",
   "chartPension",
   "chartDbPension",
+  "chartDebt",
 ] as const;
 
 const srgbToLinear = (c: number) =>

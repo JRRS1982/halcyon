@@ -3,6 +3,7 @@ import {
   buildCategoryHints,
   buildCategoryMemory,
   descriptionKey,
+  pickerHints,
 } from "@/lib/transactions/memory";
 
 describe("descriptionKey", () => {
@@ -107,5 +108,53 @@ describe("buildCategoryHints", () => {
 
   test("leaves out merchants with no history and the empty key", () => {
     expect(buildCategoryHints(history, ["new place", ""])).toEqual({});
+  });
+});
+
+describe("pickerHints", () => {
+  const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+  const filed = (
+    categoryId: string,
+    date: string,
+    isCategoryConfirmed = true,
+  ) => ({
+    description: `SHOP ${categoryId}`,
+    categoryId,
+    date: day(date),
+    isCategoryConfirmed,
+  });
+
+  test("recent picks are the latest distinct confirmed categories by transaction date", () => {
+    // Out of order on purpose: recency is the row's date, not its position.
+    const { recentIds } = pickerHints(
+      [
+        filed("a", "2026-10-01"),
+        filed("d", "2026-10-05"),
+        filed("b", "2026-10-02"),
+        filed("a", "2026-10-03"),
+        filed("c", "2026-10-04"),
+        filed("e", "2026-09-01"),
+      ],
+      [],
+    );
+    expect(recentIds).toEqual(["d", "c", "a", "b"]);
+  });
+
+  test("a pencilled suggestion is not a pick", () => {
+    const { recentIds } = pickerHints(
+      [filed("kept", "2026-10-01"), filed("pencilled", "2026-10-09", false)],
+      [],
+    );
+    expect(recentIds).toEqual(["kept"]);
+  });
+
+  test("suggests for the page's merchants from every categorised row, pencilled too", () => {
+    const { suggestions } = pickerHints(
+      [filed("groceries", "2026-10-28", false)],
+      ["SHOP GROCERIES 9", "NEW PLACE"],
+    );
+    expect(suggestions).toEqual({
+      "shop groceries": { categoryId: "groceries", lastFiled: "2026-10-28" },
+    });
   });
 });

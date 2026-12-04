@@ -82,19 +82,19 @@ const HiddenFile = styled.input`
   opacity: 0;
 `;
 
-// The page's call to action: picking a file opens the import modal. Filled in
-// the money-in green, the one button allowed it (DESIGN.md → The Sign Only
-// Rule), because importing a statement is the cheapest way to fill a month and
-// the thing a new user should reach for first; typing a line stays secondary.
+// The page's call to action: picking a file opens the import modal. Filled as
+// the primary button is, because importing a statement is the cheapest way to
+// fill a month and the thing a new user should reach for first; typing a line
+// stays secondary.
 const FileButton = styled.span`
   display: inline-flex;
   align-items: center;
   padding: ${({ theme }) => theme.spacing.sm}
     ${({ theme }) => theme.spacing.lg};
-  border: 1px solid ${({ theme }) => theme.colors.positive};
+  border: 1px solid ${({ theme }) => theme.colors.primary};
   border-radius: ${({ theme }) => theme.rounded.sm};
-  background: ${({ theme }) => theme.colors.positive};
-  color: ${({ theme }) => theme.colors.canvas};
+  background: ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.onPrimary};
   font-family: ${({ theme }) => theme.typography.control.family};
   font-size: ${({ theme }) => theme.typography.control.size};
   font-weight: ${({ theme }) => theme.typography.control.weight};

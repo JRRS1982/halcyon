@@ -45,6 +45,7 @@ import {
   pageCount,
   pageWindow,
 } from "@/lib/transactions/pagination";
+import type { PickerHints } from "@/lib/transactions/picker";
 import {
   approvalState,
   approveAllOffer,
@@ -64,7 +65,7 @@ import {
   withHeldPairs,
 } from "@/lib/transactions/possibleTransfers";
 import {
-  type QuickFilterKey,
+  type QuickFilterCounts,
   quickFilterPatch,
   quickFilterViews,
 } from "@/lib/transactions/quickFilters";
@@ -73,7 +74,6 @@ import type {
   LedgerPage,
   LedgerPair,
   LedgerTransaction,
-  PickerHints,
   SortColumn,
   SortDir,
 } from "@/lib/transactions/server";
@@ -875,9 +875,10 @@ type LedgerProps = {
    * they are. Not offered anywhere else.
    */
   filterNames?: FilterLookup;
-  /** Server-side counts for the quick filters (the user's whole ledger, not
-   *  this query), e.g. uncategorised rows. */
-  quickFilterCounts?: Partial<Record<QuickFilterKey, number>>;
+  /** Server-side counts for the Show strip's pills (the user's whole ledger,
+   *  not this query). Required per pill, so a new one cannot show 0 by
+   *  omission; null leaves a pill out. */
+  quickFilterCounts: QuickFilterCounts;
   /** What the category picker offers first: each merchant's last category
    *  (keyed by descriptionKey) and the user's recent picks. */
   pickerHints?: PickerHints;
@@ -895,7 +896,7 @@ export function Ledger({
   numberFormat = DEFAULT_NUMBER_FORMAT,
   reviewAction,
   filterNames = { accounts: [], categories: [] },
-  quickFilterCounts = {},
+  quickFilterCounts,
   pickerHints = NO_HINTS,
 }: LedgerProps) {
   const router = useRouter();

@@ -9,7 +9,7 @@ const GROUPS = [
     name: "brand",
     title: "Brand & interaction",
     blurb:
-      "One black CTA and one muted blue. The blue owns interaction and wayfinding; it is never decorative.",
+      "One claret for the main action and the place to look, and one blue for the focus ring. Neither is decorative.",
   },
   {
     name: "surface",
@@ -33,7 +33,7 @@ const GROUPS = [
     name: "sign",
     title: "Sign",
     blurb:
-      "Applied to amounts only. Never a button fill, a badge background or a headline.",
+      "Applied to amounts, and as the edge and wash of a brief note that says where the month ran over or saved. Never a button fill or a headline.",
   },
   {
     name: "chart",
@@ -75,6 +75,7 @@ const groupOf: Record<ColorToken, GroupName> = {
   positive: "sign",
   positiveSoft: "sign",
   negative: "sign",
+  negativeSoft: "sign",
 
   chartRate: "chart",
   chartBudget: "chart",
@@ -85,9 +86,11 @@ const groupOf: Record<ColorToken, GroupName> = {
   chartOtherAsset: "chart",
   chartPension: "chart",
   chartDbPension: "chart",
+  chartDebt: "chart",
   sectionFixed: "chart",
   sectionVariable: "chart",
   sectionDiscretionary: "chart",
+  transfer: "chart",
 };
 
 export type SwatchGroup = {

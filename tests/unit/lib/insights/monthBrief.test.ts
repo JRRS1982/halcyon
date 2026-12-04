@@ -99,6 +99,7 @@ describe("monthBrief notes", () => {
     ]);
     expect(notes[0]).toEqual({
       lead: "Where it ran over.",
+      tone: "over",
       body: "Groceries ran £72 over budget, its highest month since May 2026.",
     });
   });
@@ -115,6 +116,19 @@ describe("monthBrief notes", () => {
     );
   });
 
+  // The tone colours the note: a saving tinted as an overspend reads as one.
+  test("names the biggest saving, toned as a saving", () => {
+    const { notes } = brief([
+      row("Holidays", "EXPENSE", 400, 200),
+      row("Fuel", "EXPENSE", 250, 200),
+    ]);
+    expect(notes).toContainEqual({
+      lead: "Where you saved.",
+      tone: "saved",
+      body: "Holidays came in £200 under budget.",
+    });
+  });
+
   test("names what landed exactly on budget", () => {
     const { notes } = brief([
       row("Mortgage", "EXPENSE", 1250, 1250),
@@ -122,6 +136,7 @@ describe("monthBrief notes", () => {
     ]);
     expect(notes).toContainEqual({
       lead: "What held.",
+      tone: "held",
       body: "Mortgage and Council Tax landed exactly on budget.",
     });
   });

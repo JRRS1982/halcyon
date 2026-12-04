@@ -27,6 +27,8 @@ import { ChartTextures, wrapperFill } from "./ChartTextures";
 import { ageReferenceLines } from "./chartRefLines";
 import { StackedTooltip } from "./chartTooltip";
 import {
+  AREA_FILL_OPACITY,
+  AREA_STROKE_OPACITY,
   DEBT_COLOUR,
   NET_WORTH_COLOUR,
   WRAPPER_COLOURS,
@@ -138,7 +140,7 @@ export function NetWorthChart({
             {...wrapperFill(w)}
             stroke={WRAPPER_COLOURS[w]}
             strokeWidth={1}
-            strokeOpacity={0.55}
+            strokeOpacity={AREA_STROKE_OPACITY}
             isAnimationActive={false}
           />
         ))}
@@ -148,10 +150,10 @@ export function NetWorthChart({
           name="Debt"
           stackId="nw"
           fill={DEBT_COLOUR}
-          fillOpacity={0.18}
+          fillOpacity={AREA_FILL_OPACITY}
           stroke={DEBT_COLOUR}
           strokeWidth={1}
-          strokeOpacity={0.55}
+          strokeOpacity={AREA_STROKE_OPACITY}
           isAnimationActive={false}
         />
         <Line
