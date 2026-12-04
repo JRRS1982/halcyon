@@ -9,7 +9,7 @@
  * import automatically.
  */
 
-import type { PickerHint } from "./picker";
+import { type PickerHint, type PickerHints, RECENT_PICKS } from "./picker";
 
 /**
  * How many recent categorised transactions the memory is built from. Two
@@ -84,4 +84,30 @@ export function buildCategoryHints(
     };
   }
   return hints;
+}
+
+/** A categorised row as the history read returns it: with whether the user confirmed it. */
+export type HistoryRow = CategorisedRow & { isCategoryConfirmed: boolean };
+
+/**
+ * What the ledger's category picker offers first, from the same history the
+ * memory reads: the latest category of each merchant in `descriptions`, and
+ * the user's most recent picks. A pick is a confirmed row, newest by its
+ * transaction date; a pencilled suggestion is not one. One more than the
+ * picker lists, since it leaves out the suggested category.
+ */
+export function pickerHints(
+  history: HistoryRow[],
+  descriptions: string[],
+): PickerHints {
+  const confirmed = history
+    .filter((row) => row.isCategoryConfirmed)
+    .sort((a, b) => b.date.getTime() - a.date.getTime());
+  return {
+    suggestions: buildCategoryHints(history, descriptions.map(descriptionKey)),
+    recentIds: [...new Set(confirmed.map((row) => row.categoryId))].slice(
+      0,
+      RECENT_PICKS + 1,
+    ),
+  };
 }

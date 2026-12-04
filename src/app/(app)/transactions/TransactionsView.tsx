@@ -8,12 +8,9 @@ import type { NumberFormat } from "@/lib/settings/currency";
 import type { FilterLookup } from "@/lib/transactions/activeFilters";
 import { importLimitHint } from "@/lib/transactions/limits";
 import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
+import type { PickerHints } from "@/lib/transactions/picker";
 import type { QuickFilterCounts } from "@/lib/transactions/quickFilters";
-import type {
-  LedgerCategory,
-  LedgerPage,
-  PickerHints,
-} from "@/lib/transactions/server";
+import type { LedgerCategory, LedgerPage } from "@/lib/transactions/server";
 import { setCategoryApproval } from "./actions";
 import { ImportPanel } from "./ImportPanel";
 import { Ledger } from "./Ledger";

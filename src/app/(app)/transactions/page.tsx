@@ -3,6 +3,7 @@ import {
   getCurrentUserSettings,
   requireTransactionsEnabled,
 } from "@/lib/settings/server";
+import { pickerHints } from "@/lib/transactions/memory";
 import {
   PAGE_SIZE,
   PAIRS_PER_PAGE,
@@ -16,8 +17,8 @@ import {
   getFilterNames,
   getLedgerAccounts,
   getOrProvisionCategories,
-  getPickerHints,
   getTransactionsPage,
+  loadCategoryHistory,
 } from "@/lib/transactions/server";
 import { TransactionsView } from "./TransactionsView";
 
@@ -53,6 +54,7 @@ export default async function TransactionsPage({
     toApproveCount,
     possibleTransfersCount,
     filterNames,
+    categoryHistory,
   ] = await Promise.all([
     // Importable accounts only — the import target picker and quick-add
     // render from this list. The ledger's own account *filter* does not:
@@ -95,12 +97,9 @@ export default async function TransactionsPage({
     // drawer's toggle is.
     transfersEnabled ? countPossibleTransfers(userId) : null,
     getFilterNames(userId, query),
+    // What the category picker offers first; see pickerHints below.
+    loadCategoryHistory(userId),
   ]);
-  // After the page, since the merchants it suggests for are this page's rows.
-  const pickerHints = await getPickerHints(
-    userId,
-    page.items.map((tx) => tx.description),
-  );
 
   return (
     <TransactionsView
@@ -120,7 +119,10 @@ export default async function TransactionsPage({
       currency={currency}
       numberFormat={numberFormat}
       filterNames={filterNames}
-      pickerHints={pickerHints}
+      pickerHints={pickerHints(
+        categoryHistory,
+        page.items.map((tx) => tx.description),
+      )}
     />
   );
 }

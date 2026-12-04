@@ -11,6 +11,7 @@ import type { CategorySection } from "@/lib/categories/sections";
 import { appear } from "@/lib/motion";
 import { hoverFill } from "@/lib/pointer";
 import {
+  canCreateCategory,
   type PickerHint,
   type PickerOption,
   pickerGroups,
@@ -279,7 +280,7 @@ type Props = {
 const NEW_SECTION = { EXPENSE: "VARIABLE", INCOME: "OTHER" } as const;
 
 // A row the keyboard can land on, in render order: an engine option, or the
-// Create row that stands in when nothing matches.
+// Create row listed last while no category has exactly the typed name.
 type NavOption = PickerOption | { kind: "create"; key: string };
 
 // The side and edge are chosen once, at open: the trigger can sit anywhere —
@@ -440,11 +441,22 @@ export function CategoryCombobox({
     recentIds,
     today,
   });
-  const canCreate = trimmed.length > 0 && groups.length === 0;
-  const navGroups: { heading: string | null; options: NavOption[] }[] =
-    canCreate
-      ? [{ heading: null, options: [{ kind: "create", key: "create" }] }]
-      : groups;
+  const canCreate = canCreateCategory(categories, query);
+  const needle = trimmed.toLowerCase();
+  const isAccountName = transferAccounts.some(
+    (a) => a.name.toLowerCase() === needle,
+  );
+  const navGroups: { heading: string | null; options: NavOption[] }[] = [
+    ...groups,
+    ...(canCreate
+      ? [
+          {
+            heading: null,
+            options: [{ kind: "create", key: "create" } as const],
+          },
+        ]
+      : []),
+  ];
   const navOptions = navGroups.flatMap((g) => g.options);
 
   // Focus without the browser's own scroll: the popover is already on screen,
@@ -531,10 +543,20 @@ export function CategoryCombobox({
         run(active);
         return;
       }
-      // No highlight: a typed query commits its first match, in list order.
-      const first = navOptions.find((o) => o.kind !== "clear");
-      if (trimmed && first) {
-        run(first);
+      // No highlight: only an exact name files the row. A new name beside a
+      // partial match ("Gas" by "Gas & electric") asks what to create rather
+      // than quietly filing under the near miss.
+      const exact = navOptions.find(
+        (o) =>
+          (o.kind === "category" || o.kind === "account") &&
+          o.label.toLowerCase() === needle,
+      );
+      if (exact) {
+        run(exact);
+        return;
+      }
+      if (canCreate) {
+        setIsCreating(true);
         return;
       }
       close();
@@ -647,7 +669,7 @@ export function CategoryCombobox({
           >
             Income category
           </ChoiceButton>
-          {transfersEnabled && (
+          {transfersEnabled && !isAccountName && (
             <ChoiceButton
               type="button"
               $touch={isPanel}
