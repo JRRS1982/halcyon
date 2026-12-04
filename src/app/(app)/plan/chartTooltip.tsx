@@ -9,7 +9,7 @@ import { formatAmount, type NumberFormat } from "@/lib/settings/currency";
 // liquid-assets readouts stay one system (dataviz: line keys not boxes, values
 // lead with tabular figures, text in ink rather than the series colour).
 export const TipBox = styled.div`
-  background: ${({ theme }) => theme.colors.canvas};
+  background: ${({ theme }) => theme.colors.overlay};
   border: 1px solid ${({ theme }) => theme.colors.hairline};
   border-radius: ${({ theme }) => theme.rounded.sm};
   padding: ${({ theme }) => theme.spacing.sm};
@@ -17,7 +17,7 @@ export const TipBox = styled.div`
   line-height: 1.6;
   color: ${({ theme }) => theme.colors.body};
   min-width: 200px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: ${({ theme }) => theme.shadow.pop};
 `;
 export const TipAge = styled.div`
   font-weight: 600;

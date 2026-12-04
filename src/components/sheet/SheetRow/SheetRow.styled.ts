@@ -87,12 +87,13 @@ const baseRow = css`
 // Cell treatments shared with the balance sheet, which lays its rows on its
 // own three-column grid but sets them exactly as this one does.
 export const sectionCells = css`
-  /* Section heading (Income / Expenses): the serif, set like a page's
+  /* Section heading (Income / Expenses): the display face, set like a page's
      section head, ruled off in ink beneath. Its name and totals take the
      accent, so the eye finds each section's bottom line first. */
   > div {
     color: ${({ theme }) => theme.colors.accent};
     font-family: ${({ theme }) => theme.typography.displayLg.family};
+    letter-spacing: ${({ theme }) => theme.typography.displayLg.letterSpacing};
     font-size: ${({ theme }) => theme.typography.displayLg.size};
     font-weight: ${({ theme }) => theme.typography.displayLg.weight};
     border-bottom: 1px solid ${({ theme }) => theme.colors.ink};
@@ -102,11 +103,12 @@ export const sectionCells = css`
 `;
 
 export const subheadCells = css`
-  /* Sub-header (Fixed / Variable / …): serif, a step below the section. */
+  /* Sub-header (Fixed / Variable / …): display, a step below the section. */
   > div {
     font-family: ${({ theme }) => theme.typography.displayLg.family};
+    letter-spacing: ${({ theme }) => theme.typography.displayLg.letterSpacing};
     font-size: 16px;
-    font-weight: 700;
+    font-weight: ${({ theme }) => theme.typography.displayLg.weight};
     padding-top: ${({ theme }) => theme.spacing.md};
   }
   /* Its figures stay in the table's sans so the amount column reads as one. */
@@ -118,12 +120,13 @@ export const subheadCells = css`
 `;
 
 export const grandCells = css`
-  /* Grand total ("Left over", "Net worth"): the bottom line, set in the serif
+  /* Grand total ("Left over", "Net worth"): the bottom line, set in the display face
      at section size between two ink rules. */
   > div {
     background: ${({ theme }) => theme.colors.canvasSoft};
     color: ${({ theme }) => theme.colors.ink};
     font-family: ${({ theme }) => theme.typography.amountXl.family};
+    letter-spacing: ${({ theme }) => theme.typography.amountXl.letterSpacing};
     font-size: ${({ theme }) => theme.typography.amountXl.size};
     font-weight: ${({ theme }) => theme.typography.amountXl.weight};
     border-top: 2px solid ${({ theme }) => theme.colors.ink};

@@ -13,7 +13,7 @@ export const Inner = styled.div`
 
 export const Foot = styled.footer`
   ${({ theme }) => css`
-    background: ${theme.colors.canvas};
+    background: ${theme.colors.page};
     border-top: 1px solid ${theme.colors.hairline};
     padding: ${theme.spacing.section} 0;
   `}

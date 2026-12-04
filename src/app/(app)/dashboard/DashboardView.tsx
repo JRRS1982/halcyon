@@ -15,6 +15,7 @@ import {
 } from "@/lib/dashboard/series";
 import { dashboardSummary } from "@/lib/dashboard/summary";
 import { overallBrief } from "@/lib/insights/overallBrief";
+import { panel } from "@/lib/panel";
 import { hoverFill } from "@/lib/pointer";
 import { formatAmount, type NumberFormat } from "@/lib/settings/currency";
 import { theme } from "@/lib/theme";
@@ -172,17 +173,16 @@ const CategoryGrid = styled.div`
   }
 `;
 
-// Each chart is a ruled section of the page, as a paper sets a chart under a
-// headline, rather than a box floating on it. `$rowStart` begins a new row, so
+// Each chart is a panel raised off the page. `$rowStart` begins a new row, so
 // debts line up under the assets of the same term instead of trailing on.
 const Panel = styled.section<{ $rowStart?: boolean }>`
+  ${panel}
   grid-column-start: ${({ $rowStart }) => ($rowStart ? 1 : "auto")};
-  border-top: 1px solid ${({ theme }) => theme.colors.ink};
-  padding-top: ${({ theme }) => theme.spacing.lg};
 `;
 
 const PanelTitle = styled.h2`
   font-family: ${({ theme }) => theme.typography.displayLg.family};
+  letter-spacing: ${({ theme }) => theme.typography.displayLg.letterSpacing};
   font-size: ${({ theme }) => theme.typography.displayLg.size};
   font-weight: ${({ theme }) => theme.typography.displayLg.weight};
   line-height: ${({ theme }) => theme.typography.displayLg.lineHeight};
@@ -202,6 +202,7 @@ const PanelLead = styled.p`
 // Unified card for the "this month" section: checklist status + KPI tiles
 // together so the period context (the card header) covers both.
 const CurrentMonthCard = styled.section`
+  ${panel}
   margin: ${({ theme }) => theme.spacing.xl} 0 ${({ theme }) => theme.spacing["3xl"]};
 `;
 

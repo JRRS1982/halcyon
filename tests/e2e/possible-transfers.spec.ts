@@ -324,9 +324,11 @@ test.describe("possible transfers on a phone", () => {
     expect(scrollWidth).toBeLessThanOrEqual(clientWidth);
     // Scrolled to first: the check is that each row fits across the phone,
     // not that the page above it is short enough to show both at once.
+    // Centred rather than scrolled to the nearest edge, where a row can sit a
+    // fraction of a pixel past it and read as not quite in view.
     for (const text of ["To Rainy Day", "From Everyday"]) {
       const row = page.getByText(text, { exact: true });
-      await row.scrollIntoViewIfNeeded();
+      await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await expect(row).toBeInViewport({ ratio: 1 });
     }
   });

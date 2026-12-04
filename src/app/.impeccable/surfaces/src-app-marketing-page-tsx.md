@@ -17,7 +17,7 @@ Constraints: no invented claims, prices, testimonials or users; sample figures a
 
 THESIS: The landing page is the front page of a financial paper whose subject is your money: a lead story that says what Balanced is, a market-data box that shows what it tells you, and inside articles that explain each feature with a picture of it. Refuses the SaaS template (centred hero, icon-card grid, timeline, stacked feature rows).
 
-OWN-WORLD: Salmon paper, warm ink, claret and oxford. Source Serif 4 headlines at front-page scale, Libre Franklin body in short columns, hairline and double ink rules between stories, a tinted market-data box with ▲▼ figures, captions in italic serif. No boxes around stories, no kicker labels over headings.
+OWN-WORLD: Salmon paper, warm ink, claret and oxford. Libre Franklin headlines set heavy at front-page scale, Libre Franklin body in short columns, hairline and double ink rules between stories, a tinted market-data box with ▲▼ figures, captions in italic. No boxes around stories, no kicker labels over headings.
 
 STORY: The visitor reads the lead headline and one-line standfirst, glances at the sample month's figures, sees the product in the lead picture, reads the trust line, and either presses Get started or scrolls to an article that answers their question (where did it go, am I getting richer, how do statements get in, will it last).
 

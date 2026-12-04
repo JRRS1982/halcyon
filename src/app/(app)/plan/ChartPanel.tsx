@@ -8,6 +8,7 @@ import { ChartFallback } from "@/components/ui/ChartFallback";
 import type { YearProjection } from "@/lib/plan";
 import type { NumberFormat } from "@/lib/settings/currency";
 import { PlanCard } from "./PlanCard";
+import type { SerializedPlanEvent } from "./serialized";
 import { ViewSwitch } from "./ViewSwitch";
 
 // Only one of the three views is ever on screen, but all three used to be in
@@ -68,6 +69,34 @@ const ChartArea = styled.div`
   min-width: 480px;
 `;
 
+// The chart's tooltip, set flat under the plot as one wrapping line of figures.
+const YearCard = styled.div`
+  &:empty {
+    display: none;
+  }
+
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 22px;
+    min-width: 0;
+    padding: 10px 14px;
+    font-size: 13px;
+    background: ${({ theme }) => theme.colors.canvasSoft};
+    border: 1px solid ${({ theme }) => theme.colors.panelBorder};
+    border-radius: 10px;
+    box-shadow: none;
+  }
+
+  & > div > * {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    gap: 8px;
+  }
+`;
+
 export function ChartPanel({
   low,
   mid,
@@ -77,6 +106,7 @@ export function ChartPanel({
   retirementAge,
   statePensionAge,
   expectedDeathAge,
+  events,
 }: {
   low: YearProjection[];
   mid: YearProjection[];
@@ -86,8 +116,13 @@ export function ChartPanel({
   retirementAge: number;
   statePensionAge: number | null;
   expectedDeathAge: number | null;
+  events: readonly SerializedPlanEvent[];
 }) {
   const [view, setView] = useState<View>("networth");
+  // The readout for the year under the pointer renders here, under the chart,
+  // rather than as a tooltip over the lines it describes.
+  const [cardSlot, setCardSlot] = useState<HTMLElement | null>(null);
+  const extrasProps = { events, cardSlot };
 
   return (
     <PlanCard>
@@ -98,44 +133,50 @@ export function ChartPanel({
         onChange={setView}
       />
       <Caption>{DESCRIPTIONS[view]}</Caption>
-      <ChartScroller data-chart-scroller>
-        <ChartArea>
-          {view === "networth" && (
-            <NetWorthChart
-              low={low}
-              mid={mid}
-              high={high}
-              currency={currency}
-              numberFormat={numberFormat}
-              retirementAge={retirementAge}
-              statePensionAge={statePensionAge}
-              expectedDeathAge={expectedDeathAge}
-            />
-          )}
-          {view === "cashflow" && (
-            <CashFlowChart
-              years={mid}
-              currency={currency}
-              numberFormat={numberFormat}
-              retirementAge={retirementAge}
-              statePensionAge={statePensionAge}
-              expectedDeathAge={expectedDeathAge}
-            />
-          )}
-          {view === "liquid" && (
-            <LiquidAssetsChart
-              low={low}
-              mid={mid}
-              high={high}
-              currency={currency}
-              numberFormat={numberFormat}
-              retirementAge={retirementAge}
-              statePensionAge={statePensionAge}
-              expectedDeathAge={expectedDeathAge}
-            />
-          )}
-        </ChartArea>
-      </ChartScroller>
+      <div>
+        <ChartScroller data-chart-scroller>
+          <ChartArea>
+            {view === "networth" && (
+              <NetWorthChart
+                {...extrasProps}
+                low={low}
+                mid={mid}
+                high={high}
+                currency={currency}
+                numberFormat={numberFormat}
+                retirementAge={retirementAge}
+                statePensionAge={statePensionAge}
+                expectedDeathAge={expectedDeathAge}
+              />
+            )}
+            {view === "cashflow" && (
+              <CashFlowChart
+                {...extrasProps}
+                years={mid}
+                currency={currency}
+                numberFormat={numberFormat}
+                retirementAge={retirementAge}
+                statePensionAge={statePensionAge}
+                expectedDeathAge={expectedDeathAge}
+              />
+            )}
+            {view === "liquid" && (
+              <LiquidAssetsChart
+                {...extrasProps}
+                low={low}
+                mid={mid}
+                high={high}
+                currency={currency}
+                numberFormat={numberFormat}
+                retirementAge={retirementAge}
+                statePensionAge={statePensionAge}
+                expectedDeathAge={expectedDeathAge}
+              />
+            )}
+          </ChartArea>
+        </ChartScroller>
+        <YearCard ref={setCardSlot} />
+      </div>
     </PlanCard>
   );
 }

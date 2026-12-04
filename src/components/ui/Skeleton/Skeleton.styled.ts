@@ -1,6 +1,7 @@
 "use client";
 
 import styled, { css, keyframes } from "styled-components";
+import { flushPanel, panel } from "@/lib/panel";
 
 // DESIGN.md bans decorative animation, and a pulse is the one exception worth
 // making: a wholly static grey page reads as broken content rather than
@@ -66,26 +67,40 @@ export const HeaderLeft = styled.div`
   min-width: 0;
 `;
 
-// A row of toolbar-height chips standing in for the sheet toolbar.
-export const ToolbarRow = styled.div`
-  ${({ theme }) => css`
-    display: flex;
-    flex-wrap: wrap;
-    gap: ${theme.spacing.sm};
-    padding: ${theme.spacing.sm} 0;
-    border-top: 1px solid ${theme.colors.hairline};
-    border-bottom: 1px solid ${theme.colors.hairline};
-  `}
+// The sheet outline: an ink-ruled head, then plain rows, as the market-data
+// tables are set.
+export const SheetBox = styled.div`
+  ${flushPanel}
 `;
 
-// A ruled section, as the pages set their panels.
+// A row of toolbar-height chips standing in for the sheet toolbar, joined to
+// the sheet below it as one panel, as the pages join them.
+export const ToolbarRow = styled.div`
+  ${panel}
+  display: flex;
+  flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing.sm};
+
+  &:has(+ ${SheetBox}) {
+    border-bottom: 0;
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    padding-bottom: ${({ theme }) => theme.spacing.sm};
+  }
+
+  & + ${SheetBox} {
+    border-top: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    animation-delay: 0s;
+  }
+`;
+
+// A raised panel, as the pages set their sections.
 export const Panel = styled.div`
-  ${({ theme }) => css`
-    border-top: 1px solid ${theme.colors.ink};
-    padding: ${theme.spacing.lg} 0;
-    display: grid;
-    gap: ${theme.spacing.md};
-  `}
+  ${panel}
+  display: grid;
+  gap: ${({ theme }) => theme.spacing.md};
 `;
 
 export const PanelStack = styled.div`
@@ -97,12 +112,6 @@ export const PanelGrid = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.spacing["2xl"]};
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-`;
-
-// The sheet outline: an ink-ruled head, then plain rows, as the market-data
-// tables are set.
-export const SheetBox = styled.div`
-  overflow: hidden;
 `;
 
 export const SheetLine = styled.div<{ $tone: "head" | "band" | "row" }>`

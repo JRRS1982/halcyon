@@ -4,13 +4,11 @@ import styled, { css } from "styled-components";
 import type { SummaryStat } from "@/lib/dashboard/summary";
 import { formatAmount, type NumberFormat } from "@/lib/settings/currency";
 
-// Four figures across, set like a markets page's index strip: ruled above and
-// below, divided by hairlines, no boxes. Folds to two-by-two on a phone.
+// Four figures across, set like a markets page's index strip, divided by
+// hairlines inside the month's panel. Folds to two-by-two on a phone.
 const Row = styled.section`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  border-top: 2px solid ${({ theme }) => theme.colors.ink};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.ink};
   margin-bottom: ${({ theme }) => theme.spacing.lg};
 
   /* The 180px floor only fits one column on a phone, and four stacked tiles
@@ -53,13 +51,13 @@ const Label = styled.div`
   color: ${({ theme }) => theme.colors.body};
 `;
 
-// The display serif at headline size: these four are the page's index figures.
+// The display face at headline size: these four are the page's index figures.
 const Value = styled.div<{ $isOver?: boolean; $chars: number }>`
   ${({ theme, $chars }) => css`
     margin-top: ${theme.spacing.sm};
     font-family: ${theme.typography.displayXl.family};
     /* Steps down only when this figure is too long for its tile: a figure of
-       this serif averages under half an em a character, so the tile's width
+       this face averages under half an em a character, so the tile's width
        over half an em per character is the largest size that still fits. */
     font-size: min(
       ${theme.typography.displayXl.size},
