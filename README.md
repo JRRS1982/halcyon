@@ -54,6 +54,13 @@ Built as a learning project, and documented like one. Start with the
 [Playbook](docs/playbook.md) for how it was approached, or the
 [docs](docs/) directory for architecture and design.
 
+## Architecture
+
+![Balanced Money architecture: the browser calls the Next.js app on Vercel, which reads and writes Supabase Postgres through Prisma and calls Supabase Auth, Upstash Redis, Resend and Pwned Passwords. GitHub Actions runs CI, migrates the database, and smoke-tests and health-checks the deployment; Vercel Cron triggers the daily reminder job.](docs/architecture/architecture.png)
+
+The source is [`docs/architecture/architecture.html`](docs/architecture/architecture.html);
+open it in a browser to see it at full size.
+
 ## Deployment
 
 - **Development**: <http://localhost:3210/> (`pnpm dev` or `make up`).
