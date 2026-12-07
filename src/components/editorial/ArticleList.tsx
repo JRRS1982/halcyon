@@ -2,6 +2,8 @@ import { MarketingShot } from "@/components/marketing/MarketingShot";
 import type { Article } from "@/lib/editorial/features";
 import {
   More,
+  PanelStories,
+  PanelStory,
   Stories,
   Story,
   StoryText,
@@ -13,20 +15,27 @@ import {
 // chart) keeps its axes; taller plates lose rows from the bottom.
 const STORY_ASPECT = "2 / 1";
 
-/** Articles as a paper lists them: picture, headline, teaser, each a link. */
+/**
+ * Articles as a paper lists them: picture, headline, teaser, each a link.
+ * `isOnPanels` sets each story on its own panel instead of ruling them off.
+ */
 export function ArticleList({
   articles,
   hrefFor,
   titleLevel = "h3",
+  isOnPanels = false,
 }: {
   articles: Article[];
   hrefFor: (article: Article) => string;
   titleLevel?: "h2" | "h3";
+  isOnPanels?: boolean;
 }) {
+  const List = isOnPanels ? PanelStories : Stories;
+  const Item = isOnPanels ? PanelStory : Story;
   return (
-    <Stories>
+    <List>
       {articles.map((article) => (
-        <Story key={article.slug} href={hrefFor(article)}>
+        <Item key={article.slug} href={hrefFor(article)}>
           <MarketingShot
             src={article.picture.src}
             alt=""
@@ -39,8 +48,8 @@ export function ArticleList({
           <StoryTitle as={titleLevel}>{article.headline}</StoryTitle>
           <StoryText>{article.teaser}</StoryText>
           <More>{article.name}</More>
-        </Story>
+        </Item>
       ))}
-    </Stories>
+    </List>
   );
 }

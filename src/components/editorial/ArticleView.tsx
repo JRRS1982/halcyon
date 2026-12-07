@@ -3,6 +3,7 @@
 import styled, { css } from "styled-components";
 import { MarketingShot } from "@/components/marketing/MarketingShot";
 import type { Article } from "@/lib/editorial/features";
+import { panel } from "@/lib/panel";
 import {
   Caption,
   CtaRow,
@@ -17,19 +18,17 @@ import {
 } from "./Editorial.styled";
 
 // One article: headline and standfirst across the page, then the body in a
-// readable column with its pictures, the small print as ruled briefs, and the
+// readable column of panels with its pictures, the small print as brief panels, and the
 // way in. The template a blog post would use too.
 
+// 720px of reading column, plus the panel's padding and edges (2 × 23px).
 const Body = styled.div`
-  max-width: 720px;
+  max-width: 766px;
 `;
 
 const Section = styled.section`
-  ${({ theme }) => css`
-    margin-top: ${theme.spacing["3xl"]};
-    padding-top: ${theme.spacing.md};
-    border-top: 1px solid ${theme.colors.ink};
-  `}
+  ${panel}
+  margin-top: ${({ theme }) => theme.spacing["3xl"]};
 `;
 
 const SectionTitle = styled.h2`
@@ -55,7 +54,7 @@ const Paragraph = styled.p`
 const Briefs = styled.div`
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: ${({ theme }) => theme.spacing["2xl"]};
+  gap: ${({ theme }) => theme.spacing.lg};
 
   @media (max-width: 860px) {
     grid-template-columns: 1fr;
@@ -63,9 +62,8 @@ const Briefs = styled.div`
 `;
 
 const Brief = styled.div`
+  ${panel}
   ${({ theme }) => css`
-    padding: ${theme.spacing.md} 0 ${theme.spacing.lg};
-    border-top: 1px solid ${theme.colors.ink};
 
     h3 {
       font-family: ${theme.typography.displayLg.family};

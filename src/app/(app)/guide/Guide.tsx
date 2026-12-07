@@ -3,15 +3,18 @@
 import Link from "next/link";
 import styled, { css } from "styled-components";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { panel } from "@/lib/panel";
 import { hoverFill } from "@/lib/pointer";
 
 // Narrow enough that the container *is* the measure. At 820px the paragraphs
 // stopped at their own 68ch limit while the step rules and panel borders ran on
 // to the full width, so every step ended in a ragged strip of empty page. Sized
 // so a comfortable line length fills the column edge to edge instead — and the
-// two-column panel grid (260px minimum) still fits.
+// two-column panel grid (260px minimum) still fits. Each section sits on a
+// panel, so the shell is wider by the panel's padding and edges (2 × 23px) to
+// keep that measure.
 const Shell = styled.main`
-  max-width: 680px;
+  max-width: 726px;
   margin: 0 auto;
   padding: ${({ theme }) => theme.spacing["3xl"]}
     ${({ theme }) => theme.spacing["2xl"]} ${({ theme }) => theme.spacing["5xl"]};
@@ -23,7 +26,12 @@ const Shell = styled.main`
 `;
 
 const Section = styled.section`
+  ${panel}
   margin-top: ${({ theme }) => theme.spacing["3xl"]};
+
+  > :last-child {
+    margin-bottom: 0;
+  }
 `;
 
 const SectionTitle = styled.h2`

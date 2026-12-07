@@ -1,12 +1,12 @@
 import styled, { css } from "styled-components";
-import { panel } from "@/lib/panel";
+import { panelStyle } from "@/lib/panel";
 import { hoverFill } from "@/lib/pointer";
 import { SheetContainer } from "../Sheet/Sheet.styled";
 
 // The toolbar sits on its sheet: one panel in two parts, the seam between them
-// left open.
+// left open. Like the sheet, it runs edge to edge on a phone.
 export const ToolbarWrapper = styled.div`
-  ${panel}
+  ${panelStyle({ isFullBleedOnPhone: true })}
   ${({ theme }) => css`
     display: flex;
     flex-wrap: wrap;

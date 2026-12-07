@@ -1,7 +1,7 @@
 "use client";
 
 import styled, { css, keyframes } from "styled-components";
-import { flushPanel, panel } from "@/lib/panel";
+import { panel, panelStyle } from "@/lib/panel";
 
 // DESIGN.md bans decorative animation, and a pulse is the one exception worth
 // making: a wholly static grey page reads as broken content rather than
@@ -70,13 +70,13 @@ export const HeaderLeft = styled.div`
 // The sheet outline: an ink-ruled head, then plain rows, as the market-data
 // tables are set.
 export const SheetBox = styled.div`
-  ${flushPanel}
+  ${panelStyle({ isFlush: true, isFullBleedOnPhone: true })}
 `;
 
 // A row of toolbar-height chips standing in for the sheet toolbar, joined to
 // the sheet below it as one panel, as the pages join them.
 export const ToolbarRow = styled.div`
-  ${panel}
+  ${panelStyle({ isFullBleedOnPhone: true })}
   display: flex;
   flex-wrap: wrap;
   gap: ${({ theme }) => theme.spacing.sm};

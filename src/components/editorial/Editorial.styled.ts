@@ -1,5 +1,6 @@
 import Link from "next/link";
 import styled, { css } from "styled-components";
+import { panel } from "@/lib/panel";
 import { hoverFill } from "@/lib/pointer";
 
 // The public site's editorial pieces, set as a financial paper sets them:
@@ -192,6 +193,40 @@ export const Story = styled(Link)`
         padding: ${theme.spacing.xl} 0;
         border-left: none;
       }
+    }
+  `}
+`;
+
+// The same stories, each on its own panel, for the features index: the app's
+// look rather than the front page's rules.
+export const PanelStories = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: ${({ theme }) => theme.spacing["2xl"]};
+  margin-top: ${({ theme }) => theme.spacing["2xl"]};
+
+  @media (max-width: 860px) {
+    grid-template-columns: 1fr;
+    gap: ${({ theme }) => theme.spacing.lg};
+  }
+`;
+
+export const PanelStory = styled(Link)`
+  ${panel}
+  ${({ theme }) => css`
+    display: block;
+    color: ${theme.colors.ink};
+    text-decoration: none;
+
+    > :is(h2, h3):not(:first-child) {
+      margin-top: ${theme.spacing.lg};
+    }
+
+    &:hover :is(h2, h3),
+    &:focus-visible :is(h2, h3) {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
     }
   `}
 `;

@@ -267,7 +267,7 @@ components:
     padding: "{spacing.lg}"
 
   panel:
-    description: "A page section raised off the page: canvas fill, 1px panel-border edge, 12px corners, the panel shadow, 22px padding (14px on a phone), a display-lg head. Dashboard charts, plan sections, settings sections, the brief strip, the transactions sections, past months. Eases in on load."
+    description: "A page section raised off the page: canvas fill, 1px panel-border edge, 12px corners, the panel shadow, 22px padding (14px on a phone), a display-lg head. Dashboard charts, plan sections, settings sections, the brief strip, the transactions sections, past months, the auth form and the public long-form pages' sections. On a phone a panel holding wide content (the ledger and its controls, the budget and balance sheets and their toolbars) runs edge to edge instead. Eases in on load."
     backgroundColor: "{colors.canvas}"
     borderColor: "{colors.panel-border}"
     rounded: "{rounded.lg}"
@@ -438,7 +438,7 @@ A signed-in page reads top to bottom: page header (headline, standfirst, actions
 
 | Name | Width | Changes |
 |---|---|---|
-| Phone | up to 767px | Panels pad 14px instead of 22px. Masthead becomes wordmark plus menu button; the link row moves into a full-screen menu. Page header stacks. Brief strip goes one column, index strip two-up. Sheets drop to three columns, so the vs budget column and its progress bars are hidden. Toolbar groups stretch to full-width rows. |
+| Phone | up to 767px | Panels pad 14px instead of 22px; the ledger, the sheets and their toolbars run edge to edge (the Full Bleed Rule). Masthead becomes wordmark plus menu button; the link row moves into a full-screen menu. Page header stacks. Brief strip goes one column, index strip two-up. Sheets drop to three columns, so the vs budget column and its progress bars are hidden. Toolbar groups stretch to full-width rows. |
 | Tablet | 768–991px | Brief strip two columns. Sheets narrow and pan with the first column pinned. |
 | Desktop | 992px and up | Full six-column budget grid; brief strip is the figure plus three note columns. |
 
@@ -521,7 +521,7 @@ Three levels: the page, the panels raised on it, and what floats above both. Ins
 
 | Weight | Treatment | Use |
 |---|---|---|
-| Panel | `canvas` fill, 1px `panel-border`, 12px corners, `shadow.panel` | Every page section. The shadow is very faint in both schemes; the edge and the small step between page and panel do most of the separating. |
+| Panel | `canvas` fill, 1px `panel-border`, 12px corners, `shadow.panel` | Every page section, signed in or public, and the auth form. The shadow is very faint in both schemes; the edge and the small step between page and panel do most of the separating. On a phone a wide-content panel goes full bleed (see Panels). |
 | Hairline | 1px `hairline` | Between sheet rows, chart gridlines, card and overlay borders. |
 | Field edge | 1px `field-border` | Every boxed form field. |
 | Strong hairline | 1px `hairline-strong` | Dividers between index-strip tiles. |
@@ -532,7 +532,7 @@ Three levels: the page, the panels raised on it, and what floats above both. Ins
 
 ### Named Rules
 
-**The One Panel Per Section Rule.** A section sits on one raised panel, opened by a display-lg head; rules divide what is inside it, never another panel. Dashboard charts, plan sections, the brief strip and the transactions sections all follow it.
+**The One Panel Per Section Rule.** A section sits on one raised panel, opened by a display-lg head; rules divide what is inside it, never another panel. Dashboard charts, plan sections, the brief strip, the transactions sections, the auth form and the sections of the guide, the legal pages and the feature articles all follow it.
 
 **The Two Shadows Rule.** There are two shadows: `panel`, very faint, for a section resting on the page, and `pop`, for what floats above it (drawers, popovers, toasts, dialogs, tooltips). Never on a row, a control or an inline card.
 
@@ -621,6 +621,10 @@ The plan opens with a verdict banner on its own panel: a status label with a col
 
 Dashboard charts, plan sections, settings sections, the brief strip, the transactions sections and the past-months table each sit on a raised panel (see Elevation & Depth): `canvas` fill, a 1px `panel-border` edge, 12px corners, the `panel` shadow and 22px padding, 14px on a phone. Each opens with a 20px display head. The budget and balance toolbars join their sheet as one panel in two parts. A panel lets a page grid shrink it to the screen, so a wide chart or the timeline pans sideways inside it rather than widening the page.
 
+The public long-form pages sit on the same panels: each section of the guide, the legal pages (Privacy, Terms, Cookies) and the engineering tour, each section of a feature article and its small-print briefs, and each story on the Features index. Their columns widen by the panel's padding and edges, so the reading measure stays where it was. The sign-in, sign-up, forgot and reset password forms sit on one panel too, with 32px padding at every width.
+
+**The Full Bleed Rule.** On a phone, a panel that holds wide content runs edge to edge: it loses its side edges, corners and shadow, keeps its hairline top and bottom, and pads its content back to the page's 16px gutter. That is the transactions ledger and its controls, and the budget and balance sheets with their toolbars. Every other panel (headers, briefs, summaries, settings sections, Add transactions, the dashboard and the plan) stays raised. It is one option on the panel style, `panelStyle({ isFullBleedOnPhone: true })` in `src/lib/panel.ts`, never per-page CSS.
+
 Dashboard charts read as one column, so they share their geometry (`dashboard/chartGeometry.ts`):
 
 - **One amount-axis gutter** (56px) on every chart, so the plots stacked down a phone start on the same line.
@@ -636,7 +640,7 @@ The public site is a financial paper: articles, each one a link to the next leve
 
 - **Front page:** the lead article only says what Balanced is: the h1, a standfirst that leads with the spender's payoff (bring in a statement, see where your money went) and offers the budget, savings and plan as what comes next, Get started and Sign in at 44px, a trust line worded as a lasting value (you choose what goes in, export or delete any time), and the lead picture with an italic caption. Below, an "Inside" section in the order a month runs: transactions and budget in two columns, the dashboard's chart story across the page, then balance and plan, with Plan last as where the app grows. Then a "More" row of three: what you need to start (links to sign-up), the guide, and settings. The engineering tour lives in the footer. No sample figures, no in-page jump links.
 - **Stories** are whole-card links: picture, 26px display headline 16px below it, two-sentence teaser, and the one-word name of where it goes in claret. Every story picture sits in the same 2:1 frame, cropped from the top, so pictures side by side share a height and their headlines line up; an article page shows the plate whole. Stacked on a phone, the dashboard lead puts its picture first like the rest. Columns are divided by hairlines; each story is ruled off above.
-- **Article pages** (`/features/<slug>`) use one template: headline and standfirst across the page, then a 720px column of ruled sections with pictures and italic captions, "The small print" as ruled briefs in three columns, and the way in. The content is plain data (`src/lib/editorial/features.ts`), so a future blog can reuse the template.
+- **Article pages** (`/features/<slug>`) use one template: headline and standfirst across the page, then a column of panels (720px of text) with pictures and italic captions, "The small print" as brief panels in three columns, and the way in. The content is plain data (`src/lib/editorial/features.ts`), so a future blog can reuse the template.
 - **Navigation labels are one word:** Features and Guide in the signed-out bar; the footer's Features, Guide, Engineering, Design, Terms, Privacy, Cookies.
 - **Pictures are plates,** never whole-app screenshots: a crop of one region of a screen, captured at 2x so its text is legible where it is shown, with a phone plate beside each one: the same section as a phone renders it, swapped in below 761px and shown whole, so a phone downloads only the plate it can read. Every plate also has a dark twin shot from the same screen in the dark scheme; the page shows whichever matches it (the OS scheme, or a signed-in user's stored choice) and the other, hidden and lazy, is never fetched.
 
@@ -652,7 +656,7 @@ Every date is the `DateField` component: one boxed field in three typed parts, l
 
 ### Cards and Overlays
 
-The `Card` primitive is paper with a 1px hairline border, 2px corners and 16px padding, used for auth forms and contained panels. Drawers, popovers and menus are paper with a hairline border and a soft shadow over a light scrim; on a phone a drawer becomes a bottom sheet with a round drag handle.
+The `Card` primitive is paper with a 1px hairline border, 2px corners and 16px padding, used for contained panels. The auth forms sit on a page panel instead. Drawers, popovers and menus are paper with a hairline border and a soft shadow over a light scrim; on a phone a drawer becomes a bottom sheet with a round drag handle.
 
 Every dialog has the same anatomy: an optional claret kicker, a 20px display title, a close × top right, the fields, then a footer with Cancel first and the action last. Editors that save as you go say so in the footer instead ("Changes save as you go", or "Changes update your plan instantly" in the plan). A row created by an Add button and closed untouched is discarded.
 

@@ -16,7 +16,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { shortDate } from "@/lib/date/humanDate";
 import { useDebouncedCallback } from "@/lib/hooks/useDebouncedCallback";
 import { appear, LEAVE_MS, leaving } from "@/lib/motion";
-import { panel } from "@/lib/panel";
+import { panelStyle } from "@/lib/panel";
 import { hoverFill, reachTall } from "@/lib/pointer";
 import {
   DEFAULT_NUMBER_FORMAT,
@@ -109,8 +109,9 @@ type LedgerAccount = {
   kind: "ASSET" | "LIABILITY";
 };
 
+// The ledger is the widest thing on a phone, so there it runs edge to edge.
 const Section = styled.section`
-  ${panel}
+  ${panelStyle({ isFullBleedOnPhone: true })}
   margin-top: ${({ theme }) => theme.spacing["3xl"]};
   display: grid;
   gap: ${({ theme }) => theme.spacing.lg};
