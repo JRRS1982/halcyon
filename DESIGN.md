@@ -570,6 +570,8 @@ One ruled line, centred in the page column: a 1px ink rule above, "Balanced Mone
 
 A claret kicker in 12px caps naming the page and its period ("Budget · October 2026"), then a 32px display headline, a 17px body-colour standfirst up to 720px wide, and the page's actions aligned to the foot on the right (stacked below on a phone). The kicker is how a page is named: the headline under it is a sentence about the user's money, not the page title. Budget, Balance, Dashboard and Transactions compute their headline and standfirst from the user's own figures; Plan's headline is its verdict.
 
+Actions are one line in reading order, so the tab order matches what is seen; a note about them (Transactions' CSV limits under Import…, Add… and Undo import…) sits under the line, aligned with it. A page's ways in belong here, not on a card of their own under the header.
+
 ### Buttons
 
 - **Shape:** 2px corners, 8px by 16px padding, `control` type (14px semibold, sentence case). Labels never wrap.
@@ -623,7 +625,7 @@ Dashboard charts, plan sections, settings sections, the brief strip, the transac
 
 The public long-form pages sit on the same panels: each section of the guide, the legal pages (Privacy, Terms, Cookies) and the engineering tour, each section of a feature article and its small-print briefs, and each story on the Features index. Their columns widen by the panel's padding and edges, so the reading measure stays where it was. The sign-in, sign-up, forgot and reset password forms sit on one panel too, with 32px padding at every width.
 
-**The Full Bleed Rule.** On a phone, a panel that holds wide content runs edge to edge: it loses its side edges, corners and shadow, keeps its hairline top and bottom, and pads its content back to the page's 16px gutter. That is the transactions ledger and its controls, and the budget and balance sheets with their toolbars. Every other panel (headers, briefs, summaries, settings sections, Add transactions, the dashboard and the plan) stays raised. It is one option on the panel style, `panelStyle({ isFullBleedOnPhone: true })` in `src/lib/panel.ts`, never per-page CSS.
+**The Full Bleed Rule.** On a phone, a panel that holds wide content runs edge to edge: it loses its side edges, corners and shadow, keeps its hairline top and bottom, and pads its content back to the page's 16px gutter. That is the transactions ledger and its controls, and the budget and balance sheets with their toolbars. Every other panel (headers, briefs, summaries, settings sections, the dashboard and the plan) stays raised. It is one option on the panel style, `panelStyle({ isFullBleedOnPhone: true })` in `src/lib/panel.ts`, never per-page CSS.
 
 Dashboard charts read as one column, so they share their geometry (`dashboard/chartGeometry.ts`):
 

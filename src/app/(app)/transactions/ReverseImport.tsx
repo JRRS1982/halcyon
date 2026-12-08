@@ -12,8 +12,8 @@ import {
   reverseImport,
 } from "./actions";
 
-// "Undo import…" — a quiet text button at the end of the Add transactions
-// row, after the import and add buttons. Opens a confirm dialog with a picker of reversible imports;
+// "Undo import…" — a quiet text button at the end of the page's actions,
+// after the import and add buttons. Opens a confirm dialog with a picker of reversible imports;
 // confirming soft-deletes that batch's transactions.
 
 const Overlay = styled.div`

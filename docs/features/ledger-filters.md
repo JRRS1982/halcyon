@@ -318,8 +318,8 @@ imports switched off.
 
 Everything that acts on the ledger sits in one bounded card, so the table below
 reads as a separate object rather than the bottom of a loose pile of controls.
-It opens the page's **Review transactions** section, under the add controls'
-own section. The card is contextual:
+It opens the page's **Review transactions** section, under the page header and
+its add actions. The card is contextual:
 
 | | Card contents |
 |---|---|

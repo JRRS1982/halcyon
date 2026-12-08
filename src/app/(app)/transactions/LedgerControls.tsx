@@ -21,8 +21,7 @@ import type {
   QuickFilterView,
 } from "@/lib/transactions/quickFilters";
 
-// No top padding: the section head above already opens the space, and the
-// gap under it should match the one under "Add transactions".
+// No top padding: the section head above already opens the space.
 const Card = styled.section`
   display: grid;
   gap: ${({ theme }) => theme.spacing.md};
