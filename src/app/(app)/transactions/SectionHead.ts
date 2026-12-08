@@ -2,8 +2,7 @@ import styled from "styled-components";
 
 // Reviewing transactions sits on its own panel (DESIGN.md → Panels), opened by
 // the 20px display head; the ways to add them are the page's actions, beside
-// the title. Before, the add controls and the ledger's filters ran on one
-// after the other, and nothing said where one job ended and the next began.
+// the title.
 export const SectionHead = styled.h2`
   margin: 0;
   padding-top: ${({ theme }) => theme.spacing.lg};
