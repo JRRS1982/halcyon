@@ -4,6 +4,11 @@ import { createClient } from "@supabase/supabase-js";
 import { buildAccountData } from "../src/lib/accounts/creation";
 import { isSeedableAuthProject } from "../src/lib/auth/demo";
 import { monthRangeFor, previousMonth } from "../src/lib/budget/period";
+import { applySyncPlan } from "../src/lib/plan/applySyncPlan";
+import { DEFAULT_RETIREMENT_AGE, newPlanData } from "../src/lib/plan/newPlan";
+import { latestReality } from "../src/lib/plan/reality";
+import { resolvePlanSync } from "../src/lib/plan/sync";
+import { prisma as appPrisma } from "../src/lib/prisma";
 import { netActual } from "../src/lib/transactions/actual";
 
 // Seed local development with a fully loginable demo user plus eighteen months
@@ -970,6 +975,9 @@ async function seedBalanceItems(
         userId,
         name: "Mortgage",
         ...buildAccountData({ type: "MORTGAGE" }),
+        // Without a rate the plan's debt never moves; at 4.5% the £1,250 a
+        // month clears it at about 60.
+        terms: { create: { interestPct: 4.5 } },
       },
     }),
     prisma.account.create({
@@ -1033,6 +1041,52 @@ async function seedBalanceItems(
   }
 }
 
+// ─── Plan ───────────────────────────────────────────────────────────────────
+
+// The demo plan the marketing plates show. Everything that sets its verdict is
+// pinned here rather than read off the clock as createPlan does, so a re-shoot
+// in any year tells the same story: a household that retires at 67 with money
+// to spare. The age it is projected from is the server's year minus the birth
+// year, which the capture pins with PIN_TODAY (see scripts/capture-shots.mjs).
+const DEMO_DATE_OF_BIRTH = new Date(Date.UTC(1982, 5, 15));
+
+async function seedPlan(userId: string) {
+  // Reads through the app's own client, outside the transaction below, as
+  // createPlan does.
+  const reality = await latestReality(userId, DEMO_DATE_OF_BIRTH);
+
+  await prisma.$transaction(async (tx) => {
+    // createPlan's defaults, with the car pinned at 49 rather than placed
+    // five years from whatever today is.
+    const plan = await tx.plan.create({
+      data: newPlanData({
+        userId,
+        dateOfBirth: DEMO_DATE_OF_BIRTH,
+        retirementAge: DEFAULT_RETIREMENT_AGE,
+        carAge: 49,
+      }),
+    });
+    await applySyncPlan(
+      tx,
+      plan.id,
+      userId,
+      resolvePlanSync([], reality, []),
+      new Map(),
+    );
+
+    // The budget's Mortgage line is the mortgage's repayment: linked, it pays
+    // the debt down and stops when it is cleared, at a fixed £1,250 a month.
+    // Left as a plain expense it would run, inflating, until age 90.
+    const mortgage = await tx.planLiability.findFirstOrThrow({
+      where: { planId: plan.id, label: "Mortgage" },
+    });
+    await tx.planExpense.updateMany({
+      where: { planId: plan.id, label: "Mortgage" },
+      data: { liabilityId: mortgage.id, inflationLinked: false },
+    });
+  });
+}
+
 // ─── Orchestration ──────────────────────────────────────────────────────────
 
 const main = async () => {
@@ -1083,6 +1137,7 @@ const main = async () => {
   const periods = await seedPeriods(userId, { from, to });
   await seedBudgetItems(userId, { periods, categories, transactions });
   await seedBalanceItems(userId, { periods, accounts });
+  await seedPlan(userId);
 
   const txnCount = await prisma.transaction.count({ where: { userId } });
   console.log(
@@ -1098,5 +1153,5 @@ main()
     process.exit(1);
   })
   .finally(async () => {
-    await prisma.$disconnect();
+    await Promise.all([prisma.$disconnect(), appPrisma.$disconnect()]);
   });

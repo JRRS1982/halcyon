@@ -91,8 +91,8 @@ const plates = {
   plan: {
     src: "/marketing/plates/plan.png",
     aspect: "2464 / 1382",
-    alt: "The plan's net-worth forecast from age 44 to 95: assets stacked by kind, net worth rising to about £1m at retirement then holding, a widening band for how returns might vary, and the age the pots run out marked",
-    phone: { src: "/marketing/plates/plan-phone.png", aspect: "1170 / 1569" },
+    alt: "The plan's net-worth forecast from age 44 to 95: assets stacked by kind, net worth rising to about £1.3m at retirement and about £2m by 90, and a widening band for how returns might vary",
+    phone: { src: "/marketing/plates/plan-phone.png", aspect: "1170 / 962" },
     dark: {
       src: "/marketing/plates/plan-dark.png",
       phone: "/marketing/plates/plan-phone-dark.png",
@@ -343,7 +343,7 @@ export const FEATURES: Article[] = [
     smallPrint: [
       {
         key: "A range, not a single number",
-        text: "The verdict reads “Your money runs short at age 82 (between 78 and 91 depending on returns)” rather than pretending anyone knows the year.",
+        text: "The demo plan reads “Your money lasts the plan”, with £1,984,445 at age 90 in today's money and a range of £777,190 to £4,797,517 beside it, rather than pretending anyone knows how markets will do.",
       },
       {
         key: "Real UK tax bands",
