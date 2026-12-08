@@ -6,6 +6,7 @@ import { activeFilters } from "@/lib/transactions/activeFilters";
 import { draftFrom, paramsFrom } from "@/lib/transactions/filterDraft";
 import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
 import {
+  isPressedAlready,
   QUICK_FILTERS,
   type QuickFilterCounts,
   quickFilterPatch,
@@ -175,5 +176,27 @@ describe("withQuickFilterOn", () => {
       );
       expect(withQuickFilterOn(key, query)).toEqual(queryFor(params));
     }
+  });
+});
+
+// A lit pill's count is the page's own total, so this must be true only when
+// pressing the pill would show exactly the page: else the count is wrong.
+describe("isPressedAlready", () => {
+  test("a lit pill is pressed already; an unlit one is not", () => {
+    const query = queryFor({ uncat: "1", acct: ACCOUNT });
+    expect(isPressedAlready("uncategorized", query)).toBe(true);
+    expect(isPressedAlready("toCheck", query)).toBe(false);
+  });
+
+  test("Possible transfers in the hidden-pairs view is not: pressing opens the pairs to review", () => {
+    expect(
+      isPressedAlready("possibleTransfers", queryFor({ pairs: "1" })),
+    ).toBe(true);
+    expect(
+      isPressedAlready(
+        "possibleTransfers",
+        queryFor({ pairs: "1", hidden: "1" }),
+      ),
+    ).toBe(false);
   });
 });

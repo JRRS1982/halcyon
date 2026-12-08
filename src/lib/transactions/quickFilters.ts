@@ -97,6 +97,18 @@ export function withQuickFilterOn(
   return filter ? filter.turnOn(query) : query;
 }
 
+/** Whether pressing the pill leaves the query as it is, so its count is the
+ *  page's own total. True for a lit pill, except Possible transfers in the
+ *  hidden-pairs view, which pressing turns back to the pairs to review. */
+export function isPressedAlready(
+  key: QuickFilterKey,
+  query: LedgerUrlQuery,
+): boolean {
+  return (
+    JSON.stringify(withQuickFilterOn(key, query)) === JSON.stringify(query)
+  );
+}
+
 /** The URL patch that flips a quick filter: its `clear` when lit, its `set`
  *  otherwise. Either way back to page one, as the drawer does. */
 export function quickFilterPatch(

@@ -461,10 +461,25 @@ describe("ledger filters (integration)", () => {
 // The Show strip: each pill counts what pressing it would show, with every
 // other filter kept. If the count drifts from the ledger, a user taps "3" and
 // sees two rows, or a pill reads 0 over rows that are there.
+// As the page calls it: the page's own total passed in for a lit pill.
+const stripCounts = (
+  userId: string,
+  params: Record<string, string>,
+  transfersEnabled: boolean,
+) => {
+  const query = parseLedgerSearchParams(params);
+  return countQuickFilters(
+    userId,
+    query,
+    transfersEnabled,
+    getTransactionsPage(userId, query).then(({ total }) => total),
+  );
+};
+
 describe("countQuickFilters (integration)", () => {
   const OTHER_USER = "00000000-0000-0000-0000-0000000000bb";
   const counts = (params: Record<string, string> = {}) =>
-    countQuickFilters(TEST_USER_ID, parseLedgerSearchParams(params), false);
+    stripCounts(TEST_USER_ID, params, false);
 
   const seed = async () => {
     const account = (name: string, userId = TEST_USER_ID) =>

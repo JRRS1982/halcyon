@@ -9,7 +9,13 @@ import { categoryKey, cleanLabel } from "@/lib/categories/normalize";
 import { sectionLabel } from "@/lib/categories/sections";
 import { prisma } from "@/lib/prisma";
 import type { FilterLookup } from "./activeFilters";
-import { escapeLike, type LedgerFilters, ledgerWhere } from "./filters";
+import {
+  escapeLike,
+  type LedgerFilters,
+  ledgerWhere,
+  narrowsRows,
+  rowFiltersKey,
+} from "./filters";
 import { PAIR_WINDOW_DAYS } from "./import";
 import { type HistoryRow, MEMORY_WINDOW } from "./memory";
 import {
@@ -27,6 +33,7 @@ import {
   pairPossibleTransfers,
 } from "./possibleTransfers";
 import {
+  isPressedAlready,
   type QuickFilterCounts,
   type QuickFilterKey,
   withQuickFilterOn,
@@ -315,18 +322,24 @@ async function ledgerTotal(userId: string, query: LedgerQuery) {
 
 /**
  * The Show strip's counts: per pill, the total the ledger would show with
- * that pill pressed and every other filter kept, so a lit pill's count is the
- * page's own total. Totalled by ledgerTotal, the page's own code, so a count
- * cannot describe other rows than pressing the pill shows. Possible transfers
- * is null with transfers off, as its pill is gone.
+ * that pill pressed and every other filter kept. Totalled by ledgerTotal, the
+ * page's own code, so a count cannot describe other rows than pressing the
+ * pill shows. Where pressing changes nothing (a lit pill) it is the page's own
+ * `total`, passed in rather than counted twice. The one lit pill that differs
+ * is Possible transfers in the hidden-pairs view: pressing it opens the pairs
+ * to review, so it counts the unhidden pairs, not the hidden ones on screen.
+ * Possible transfers is null with transfers off, as its pill is gone.
  */
 export async function countQuickFilters(
   userId: string,
   query: LedgerUrlQuery,
   transfersEnabled: boolean,
+  pageTotal: Promise<number>,
 ): Promise<QuickFilterCounts> {
   const pressed = (key: QuickFilterKey) =>
-    ledgerTotal(userId, withQuickFilterOn(key, query));
+    isPressedAlready(key, query)
+      ? pageTotal
+      : ledgerTotal(userId, withQuickFilterOn(key, query));
   const [uncategorized, toCheck, possibleTransfers] = await Promise.all([
     pressed("uncategorized"),
     pressed("toCheck"),
@@ -379,13 +392,36 @@ const currentPairs = cache(async (userId: string, hidden: boolean) => {
       );
 });
 
+// One map per request (React `cache()`), so the pairs the view lists under a
+// given set of filters are worked out once per render however many callers
+// ask: the page, its total and the Show strip's counts.
+const visiblePairsMemo = cache(
+  () => new Map<string, Promise<PossiblePair[]>>(),
+);
+
 // The pairs the view lists under `query`'s other filters, in order.
-async function visiblePairs(
+function visiblePairs(
   userId: string,
   query: LedgerQuery,
 ): Promise<PossiblePair[]> {
-  const pairs = await currentPairs(userId, Boolean(query.showHiddenPairs));
-  if (pairs.length === 0) return [];
+  const hidden = Boolean(query.showHiddenPairs);
+  const key = JSON.stringify([userId, hidden, rowFiltersKey(query)]);
+  const memo = visiblePairsMemo();
+  const known = memo.get(key);
+  if (known) return known;
+  const found = findVisiblePairs(userId, query, hidden);
+  memo.set(key, found);
+  return found;
+}
+
+async function findVisiblePairs(
+  userId: string,
+  query: LedgerQuery,
+  hidden: boolean,
+): Promise<PossiblePair[]> {
+  const pairs = await currentPairs(userId, hidden);
+  // With no row filter every pair shows: no need to ask which rows match.
+  if (pairs.length === 0 || !narrowsRows(query)) return pairs;
 
   const matching = await prisma.transaction.findMany({
     where: await rowsWhere(

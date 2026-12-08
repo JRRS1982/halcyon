@@ -224,12 +224,25 @@ describe("possibleTransferCandidates (integration)", () => {
   });
 });
 
+// As the page calls it: the page's own total passed in for a lit pill.
+const stripCounts = (
+  userId: string,
+  params: Record<string, string>,
+  transfersEnabled: boolean,
+) => {
+  const query = parseLedgerSearchParams(params);
+  return countQuickFilters(
+    userId,
+    query,
+    transfersEnabled,
+    getTransactionsPage(userId, query).then(({ total }) => total),
+  );
+};
+
 const pillCount = async (
   params: Record<string, string> = {},
   userId = TEST_USER_ID,
-) =>
-  (await countQuickFilters(userId, parseLedgerSearchParams(params), true))
-    .possibleTransfers;
+) => (await stripCounts(userId, params, true)).possibleTransfers;
 
 // The Show strip's Possible transfers pill counts the pairs the view would
 // list under the other filters: every pair of the user's with no filter on,
@@ -273,6 +286,46 @@ describe("countQuickFilters: Possible transfers (integration)", () => {
 
     expect(await pillCount()).toBe(1);
     expect(await pillCount({}, OTHER_USER)).toBe(1);
+    expect(await pillCount({ acct: current.id })).toBe(1);
+  });
+
+  // Pressing the pill opens the pairs to review, so in the hidden-pairs view
+  // the lit pill counts those, not the hidden pairs on screen.
+  test("in the hidden-pairs view, counts the pairs to review", async () => {
+    const current = await account("Current");
+    const savings = await account("Savings");
+    await tx(current.id, "2026-11-01", -10);
+    await tx(savings.id, "2026-11-01", 10);
+    await tx(current.id, "2026-11-02", -20);
+    await tx(savings.id, "2026-11-02", 20);
+    const out = await tx(current.id, "2026-11-03", -75);
+    const into = await tx(savings.id, "2026-11-03", 75);
+    await prisma.dismissedTransferPair.create({
+      data: {
+        userId: TEST_USER_ID,
+        ...snapshotOf(
+          {
+            id: out.id,
+            date: "2026-11-03",
+            amount: -75,
+            accountId: current.id,
+            transferAccountId: null,
+          },
+          {
+            id: into.id,
+            date: "2026-11-03",
+            amount: 75,
+            accountId: savings.id,
+            transferAccountId: null,
+          },
+        ),
+        firstDate: new Date("2026-11-03"),
+        secondDate: new Date("2026-11-03"),
+      },
+    });
+
+    expect((await pairsPage({ showHiddenPairs: true })).total).toBe(1);
+    expect(await pillCount({ pairs: "1", hidden: "1" })).toBe(2);
   });
 
   // Other filters choose which pairs show, and a pair shows when either row
@@ -313,11 +366,7 @@ describe("countQuickFilters: Possible transfers (integration)", () => {
     await tx(current.id, "2026-11-02", -60, { categoryId: food.id });
     await tx(savings.id, "2026-11-02", 60);
 
-    const result = await countQuickFilters(
-      TEST_USER_ID,
-      parseLedgerSearchParams({ pairs: "1" }),
-      true,
-    );
+    const result = await stripCounts(TEST_USER_ID, { pairs: "1" }, true);
 
     expect(result).toEqual({
       uncategorized: 1,
@@ -332,11 +381,7 @@ describe("countQuickFilters: Possible transfers (integration)", () => {
     await tx(current.id, "2026-11-01", -10);
     await tx(savings.id, "2026-11-01", 10);
 
-    const result = await countQuickFilters(
-      TEST_USER_ID,
-      parseLedgerSearchParams({}),
-      false,
-    );
+    const result = await stripCounts(TEST_USER_ID, {}, false);
     expect(result.possibleTransfers).toBeNull();
   });
 });

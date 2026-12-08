@@ -392,10 +392,18 @@ still lists it. Pressing it opens the pairs to review, so even in the
 hidden-pairs view its count leaves the hidden ones out. With transfers off
 its pill is gone, as the drawer's toggle is, and nothing is counted for it.
 
-Cost: three counts run in the page's `Promise.all`, beside the page query, so
-the strip renders with the page. The lookups a filter needs before Prisma can
-express it (a search's Details matches, a Counted in budget row set) and the
-pairing behind Possible transfers, a self-join over the whole ledger, are each
+Cost: the counts run in the page's `Promise.all`, beside the page query, so
+the strip renders with the page. A lit pill costs nothing: pressing it changes
+nothing (`isPressedAlready`), so its count is the page's own `total`, handed
+in as a promise. The exception is Possible transfers in the hidden-pairs
+view, whose count is the pairs to review. The pairs a set of filters lets
+through (`visiblePairs`) are kept per request, keyed on the user, hidden-or-not
+and the row filters, so the page, its total and the strip work them out once;
+with no row filter on (`narrowsRows`) every pair shows and nothing is asked of
+the rows at all. An unfiltered load therefore pays for the pairing (two
+queries) and two counts on top of the page. The lookups a filter needs before
+Prisma can express it (a search's Details matches, a Counted in budget row
+set) and the pairing itself, a self-join over the whole ledger, are each
 wrapped in React `cache()`: done once per request however many counts need
 them, never shared between requests.
 
