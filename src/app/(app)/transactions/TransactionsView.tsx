@@ -1,10 +1,9 @@
 "use client";
 
-import { useId, useTransition } from "react";
+import { useTransition } from "react";
 import styled from "styled-components";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { panel } from "@/lib/panel";
 import type { NumberFormat } from "@/lib/settings/currency";
 import type { FilterLookup } from "@/lib/transactions/activeFilters";
 import { importLimitHint } from "@/lib/transactions/limits";
@@ -17,7 +16,6 @@ import { ImportPanel } from "./ImportPanel";
 import { Ledger } from "./Ledger";
 import { QuickAdd } from "./QuickAdd";
 import { ReverseImport } from "./ReverseImport";
-import { SectionHead } from "./SectionHead";
 
 type Account = { id: string; name: string };
 type TransferAccount = {
@@ -38,31 +36,37 @@ const Shell = styled.main`
   }
 `;
 
-// The ways in under their own head, so a long headline never squeezes them and
-// they never read as part of the ledger below: one row of a statement first,
-// the usual way, then adding one by hand, then the quiet undo at the end, with
-// what an import accepts said under the whole row.
-const AddSection = styled.section`
-  ${panel}
+// The ways in, as the page's own actions beside the title: a statement first,
+// the usual way, then adding one by hand, then the quiet undo, with what an
+// import accepts said under the line. Right-aligned under the title's edge on
+// a desktop; on a phone the header stacks, so the line drops under the lead,
+// left-aligned. The DOM order is the visual order everywhere, so tab order
+// matches what is seen.
+const AddActions = styled.div`
+  display: grid;
+  justify-items: end;
+  gap: ${({ theme }) => theme.spacing.sm};
+  @media (max-width: 767px) {
+    justify-items: start;
+  }
 `;
 
-const Actions = styled.div`
+// Where the line cannot hold all three, Undo import wraps to its own line
+// rather than squeezing the buttons.
+const ActionLine = styled.div`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: ${({ theme }) => theme.spacing.sm};
-  padding-top: ${({ theme }) => theme.spacing.md};
+  @media (max-width: 767px) {
+    justify-content: flex-start;
+  }
 `;
 
-// Pushes Undo import to the end of the row; where the row cannot hold it, it
-// wraps to a line of its own rather than squeezing the buttons.
-const Apart = styled.span`
-  flex: 1;
-`;
-
-// What an import accepts, said once under the row.
+// What an import accepts, said once under the line.
 const ImportHint = styled.p`
-  margin: ${({ theme }) => theme.spacing.sm} 0 0;
+  margin: 0;
   font-size: 13px;
   color: ${({ theme }) => theme.colors.dim};
 `;
@@ -128,7 +132,6 @@ export function TransactionsView({
   pickerHints?: PickerHints;
 }) {
   const [isApproving, startApproving] = useTransition();
-  const addHeadId = useId();
   const toCheck = uncategorizedCount + suggestedCount;
   // Approving is reviewing, not adding, so it sits with the ledger's search
   // rather than with the import buttons.
@@ -154,21 +157,21 @@ export function TransactionsView({
         eyebrow="Transactions · money in & out"
         title={headlineFor(toCheck)}
         lead={standfirstFor(uncategorizedCount, suggestedCount)}
+        actions={
+          <AddActions role="group" aria-label="Add transactions">
+            <ActionLine>
+              <ImportPanel
+                accounts={accounts}
+                currency={currency}
+                numberFormat={numberFormat}
+              />
+              <QuickAdd accounts={accounts} categories={categories} />
+              <ReverseImport />
+            </ActionLine>
+            <ImportHint>{importLimitHint}</ImportHint>
+          </AddActions>
+        }
       />
-      <AddSection aria-labelledby={addHeadId}>
-        <SectionHead id={addHeadId}>Add transactions</SectionHead>
-        <Actions>
-          <ImportPanel
-            accounts={accounts}
-            currency={currency}
-            numberFormat={numberFormat}
-          />
-          <QuickAdd accounts={accounts} categories={categories} />
-          <Apart />
-          <ReverseImport />
-        </Actions>
-        <ImportHint>{importLimitHint}</ImportHint>
-      </AddSection>
       <Ledger
         page={page}
         query={query}
