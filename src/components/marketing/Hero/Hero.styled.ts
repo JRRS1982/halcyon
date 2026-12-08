@@ -20,10 +20,10 @@ export const Section = styled.section`
 `;
 
 export const Shot = styled(Frame)`
-  aspect-ratio: 2464 / 1736;
+  aspect-ratio: 2464 / 1858;
 
   @media (max-width: 760px) {
-    aspect-ratio: 1170 / 1608;
+    aspect-ratio: 1170 / 1797;
     max-width: 420px;
   }
 `;

@@ -26,9 +26,13 @@ if (!["localhost", "127.0.0.1"].includes(new URL(BASE).hostname)) {
   throw new Error(`Refusing to sign in to a non-local app: ${BASE}`);
 }
 
+// CAPTURE_YM (e.g. 2026-10) pins the month, for a demo seeded with an earlier
+// clock so the plates keep the figures the alt text quotes.
 const now = new Date();
 const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
-const ym = `${last.getUTCFullYear()}-${String(last.getUTCMonth() + 1).padStart(2, "0")}`;
+const ym =
+  process.env.CAPTURE_YM ??
+  `${last.getUTCFullYear()}-${String(last.getUTCMonth() + 1).padStart(2, "0")}`;
 
 // Every plate is shot twice, light then dark. The front page shows the one
 // that matches the page around it.
@@ -67,6 +71,22 @@ async function shoot(page, file, from, to, { top = 40, bottom = 2 } = {}) {
       y: a.y - top,
       width: right - left,
       height: b.y + b.height - a.y + top + bottom,
+    },
+  });
+  console.log("plate", file);
+}
+
+/** Shoots whole panels, from the top of `first` to the bottom of `last`, with a 20px margin. */
+async function shootPanels(page, file, first, last) {
+  const a = await first.boundingBox();
+  const b = await last.boundingBox();
+  await page.screenshot({
+    path: plate(file),
+    clip: {
+      x: a.x - 20,
+      y: a.y - 20,
+      width: a.width + 40,
+      height: b.y + b.height - a.y + 40,
     },
   });
   console.log("plate", file);
@@ -137,14 +157,12 @@ for (scheme of ["light", "dark"]) {
   );
 
   await open(page, "/plan");
-  // The forecast itself: the view tabs, the caption and the projection chart.
-  await shoot(
-    page,
-    "plan.png",
-    page.getByRole("group", { name: "Chart view" }),
-    page.locator("[data-chart-scroller]"),
-    { top: 20, bottom: 16 },
-  );
+  // The forecast itself: the panel holding the view tabs, the caption and the
+  // projection chart.
+  const forecast = page.locator("main section", {
+    has: page.getByRole("group", { name: "Chart view" }),
+  });
+  await shootPanels(page, "plan.png", forecast, forecast);
 
   await open(page, "/dashboard");
   // Just the cash-flow chart; the front page sets its own heading over it.
@@ -167,21 +185,16 @@ for (scheme of ["light", "dark"]) {
       if (option) select.value = option.value;
     }
   }, scheme);
-  // The narrow settings column, from Format to the transactions switches.
-  const format = page.getByRole("heading", { name: "Format" });
-  const toggles = page.getByRole("heading", { name: "Transactions" }).first();
-  const col = await format.boundingBox();
-  const end = await toggles.boundingBox();
-  await page.screenshot({
-    path: plate("settings.png"),
-    clip: {
-      x: col.x - 20,
-      y: col.y - 24,
-      width: col.width + 40,
-      height: end.y - col.y + 360,
-    },
-  });
-  console.log("plate settings.png");
+  // The narrow settings column: the Format panel through the transactions
+  // switches' panel.
+  const panelOf = (name) =>
+    page.getByRole("heading", { name }).first().locator("xpath=..");
+  await shootPanels(
+    page,
+    "settings.png",
+    panelOf("Format"),
+    panelOf("Transactions"),
+  );
 
   // The phone lead: the budget as a phone renders it, headline to month in brief.
   const phone = await browser.newContext({

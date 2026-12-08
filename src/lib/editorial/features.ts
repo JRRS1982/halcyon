@@ -41,8 +41,8 @@ export type Article = {
 const plates = {
   transactions: {
     src: "/marketing/plates/transactions.png",
-    aspect: "2464 / 1838",
-    alt: "The transactions page: '8 transactions to approve', the write-a-line box, and ledger rows whose suggested categories sit in pencil beside an Approve button",
+    aspect: "2464 / 2190",
+    alt: "The transactions page: '8 transactions to approve', the Import and Add buttons, and ledger rows whose suggested categories sit in pencil beside an Approve button",
     phone: {
       src: "/marketing/plates/transactions-phone.png",
       aspect: "1170 / 957",
@@ -54,11 +54,11 @@ const plates = {
   },
   budgetLead: {
     src: "/marketing/plates/budget-lead.png",
-    aspect: "2464 / 1736",
+    aspect: "2464 / 1858",
     alt: "The budget page for a sample October: the headline 'Spending came in £570 under plan, led by Holidays', the left-over figure and notes on what ran over and what held",
     phone: {
       src: "/marketing/plates/budget-lead-phone.png",
-      aspect: "1170 / 1608",
+      aspect: "1170 / 1797",
     },
     dark: {
       src: "/marketing/plates/budget-lead-dark.png",
@@ -67,11 +67,11 @@ const plates = {
   },
   budgetShare: {
     src: "/marketing/plates/budget-share.png",
-    aspect: "2464 / 1376",
+    aspect: "2464 / 1646",
     alt: "The budget's expenses: Fixed, Variable and Discretionary rows with how far each landed from budget and its share of the month's spending as a bar",
     phone: {
       src: "/marketing/plates/budget-share-phone.png",
-      aspect: "1170 / 1179",
+      aspect: "1170 / 1194",
     },
     dark: {
       src: "/marketing/plates/budget-share-dark.png",
@@ -80,9 +80,9 @@ const plates = {
   },
   balance: {
     src: "/marketing/plates/balance.png",
-    aspect: "2464 / 1798",
+    aspect: "2464 / 1844",
     alt: "The balance sheet: 'Net worth rose £4,551 to £348,326', the biggest gain and drop, and every asset with its move since September",
-    phone: { src: "/marketing/plates/balance-phone.png", aspect: "1170 / 961" },
+    phone: { src: "/marketing/plates/balance-phone.png", aspect: "1170 / 937" },
     dark: {
       src: "/marketing/plates/balance-dark.png",
       phone: "/marketing/plates/balance-phone-dark.png",
@@ -90,9 +90,9 @@ const plates = {
   },
   plan: {
     src: "/marketing/plates/plan.png",
-    aspect: "2464 / 1190",
+    aspect: "2464 / 1382",
     alt: "The plan's net-worth forecast from age 44 to 95: assets stacked by kind, net worth rising to about £1m at retirement then holding, a widening band for how returns might vary, and the age the pots run out marked",
-    phone: { src: "/marketing/plates/plan-phone.png", aspect: "1170 / 902" },
+    phone: { src: "/marketing/plates/plan-phone.png", aspect: "1170 / 1569" },
     dark: {
       src: "/marketing/plates/plan-dark.png",
       phone: "/marketing/plates/plan-phone-dark.png",
@@ -100,7 +100,7 @@ const plates = {
   },
   settings: {
     src: "/marketing/plates/settings.png",
-    aspect: "1424 / 1612",
+    aspect: "1424 / 1646",
     alt: "Settings: currency and number format, the colour scheme, and the switches for transactions and transfers",
     dark: {
       src: "/marketing/plates/settings-dark.png",
@@ -112,7 +112,7 @@ const plates = {
     alt: "The dashboard's cash-flow chart for a sample year: income and expense bars for each month, a net line, and the share of income kept, with August dipping to £754 short",
     phone: {
       src: "/marketing/plates/cashflow-phone.png",
-      aspect: "1170 / 1446",
+      aspect: "1170 / 1548",
     },
     dark: {
       src: "/marketing/plates/cashflow-dark.png",
