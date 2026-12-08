@@ -19,7 +19,8 @@
       "!**/.auth",
       "!**/.pnpm-store",
       "!**/.vscode",
-      "!**/*.svg"
+      "!**/*.svg",
+      "!**/docs/architecture/*.html"
     ]
   },
   "formatter": {
