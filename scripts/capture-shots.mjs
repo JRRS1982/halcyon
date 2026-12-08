@@ -3,9 +3,14 @@ import { chromium } from "@playwright/test";
 // Captures the front page's and feature pages' picture plates: one section of
 // each app screen, at 2x, from the seeded demo account on a LOCAL dev server.
 //
-//   make db-seed           # the demo account: twelve months ending this one
-//   make up                # or: pnpm dev (serves :3210)
-//   node scripts/capture-shots.mjs
+//   PIN_TODAY=2026-11-15 make up        # the app, on a pinned day
+//   make db-seed                        # runs inside it, so on that day too
+//   PIN_TODAY=2026-11-15 node scripts/capture-shots.mjs
+//
+// PIN_TODAY (scripts/pin-clock.cjs) makes a re-shoot in any year give the
+// plates the copy quotes: the demo's months, and the plan's age and verdict,
+// which read the server's year against the seeded 1982 birth date. For a host
+// `pnpm dev`, add NODE_OPTIONS=--require=./scripts/pin-clock.cjs.
 //
 // Each plate is a whole section, edge to edge with a 20px margin and nothing
 // sliced at the top or bottom: a plate cut through a row reads as a broken
@@ -27,8 +32,8 @@ if (!["localhost", "127.0.0.1"].includes(new URL(BASE).hostname)) {
 }
 
 // CAPTURE_YM (e.g. 2026-10) pins the month, for a demo seeded with an earlier
-// clock so the plates keep the figures the alt text quotes.
-const now = new Date();
+// clock so the plates keep the figures the alt text quotes. PIN_TODAY implies it.
+const now = new Date(process.env.PIN_TODAY ?? Date.now());
 const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
 const ym =
   process.env.CAPTURE_YM ??
