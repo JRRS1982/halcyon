@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
-import { hoverFill } from "@/lib/pointer";
+import { hoverFill, hoverInk } from "@/lib/pointer";
 
-export type ButtonVariant = "primary" | "outline" | "destructive";
+export type ButtonVariant = "primary" | "outline" | "destructive" | "text";
 
 const variantStyles = {
   primary: css`
@@ -30,6 +30,20 @@ const variantStyles = {
     border: 1px solid ${({ theme }) => theme.colors.negative};
 
     ${hoverFill}
+  `,
+  // Words only, for a lesser action set beside boxed ones. The edge and the
+  // vertical padding stay, so it sits the same height as the buttons beside
+  // it; with no box to pad, its words start where it starts.
+  text: css`
+    padding-left: 0;
+    padding-right: 0;
+    background: transparent;
+    color: ${({ theme }) => theme.colors.body};
+    border: 1px solid transparent;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+
+    ${hoverInk}
   `,
 };
 

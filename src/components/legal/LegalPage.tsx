@@ -4,15 +4,18 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import styled, { css } from "styled-components";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { panel } from "@/lib/panel";
 
 // Shared shell for the long-form pages (/privacy, /cookies, /terms, and
 // /how-its-built, which borrows the primitives below without the "Effective
 // <date>" eyebrow that LegalPage hard-codes).
-// Mirrors the guide's measure-as-container approach: 680px is a comfortable
-// line length for bodyMd, so paragraphs fill the column instead of stopping
-// short of rules and tables.
+// Mirrors the guide's measure-as-container approach: a 632px column is a
+// comfortable line length for bodyMd, so paragraphs fill it instead of
+// stopping short of rules and tables. Each section sits on a panel, so the
+// shell is wider by the panel's padding and edges (2 × 23px) to keep that
+// measure.
 export const LegalShell = styled.main`
-  max-width: 680px;
+  max-width: 726px;
   margin: 0 auto;
   padding: ${({ theme }) => theme.spacing["3xl"]}
     ${({ theme }) => theme.spacing["2xl"]} ${({ theme }) => theme.spacing["5xl"]};
@@ -24,6 +27,7 @@ export const LegalShell = styled.main`
 `;
 
 export const LegalSection = styled.section`
+  ${panel}
   margin-top: ${({ theme }) => theme.spacing["2xl"]};
 `;
 

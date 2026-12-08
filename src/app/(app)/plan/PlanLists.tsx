@@ -24,6 +24,7 @@ const Header = styled.div`
 const Heading = styled.h2`
   margin: 0;
   font-family: ${({ theme }) => theme.typography.displayLg.family};
+  letter-spacing: ${({ theme }) => theme.typography.displayLg.letterSpacing};
   font-size: ${({ theme }) => theme.typography.displayLg.size};
   font-weight: ${({ theme }) => theme.typography.displayLg.weight};
   line-height: ${({ theme }) => theme.typography.displayLg.lineHeight};

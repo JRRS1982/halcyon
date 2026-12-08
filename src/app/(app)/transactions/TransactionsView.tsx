@@ -4,6 +4,7 @@ import { useId, useTransition } from "react";
 import styled from "styled-components";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { panel } from "@/lib/panel";
 import type { NumberFormat } from "@/lib/settings/currency";
 import type { FilterLookup } from "@/lib/transactions/activeFilters";
 import { importLimitHint } from "@/lib/transactions/limits";
@@ -38,9 +39,13 @@ const Shell = styled.main`
 `;
 
 // The ways in under their own head, so a long headline never squeezes them and
-// they never read as part of the ledger below: a statement first, the usual
-// way, with its undo and its limits beside it; adding one by hand apart, at
-// the end of the row.
+// they never read as part of the ledger below: one row of a statement first,
+// the usual way, then adding one by hand, then the quiet undo at the end, with
+// what an import accepts said under the whole row.
+const AddSection = styled.section`
+  ${panel}
+`;
+
 const Actions = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -49,13 +54,15 @@ const Actions = styled.div`
   padding-top: ${({ theme }) => theme.spacing.md};
 `;
 
-// Pushes Add transaction to the end of the row, apart from the import group.
+// Pushes Undo import to the end of the row; where the row cannot hold it, it
+// wraps to a line of its own rather than squeezing the buttons.
 const Apart = styled.span`
   flex: 1;
 `;
 
-// What an import accepts, said once beside the import controls.
-const ImportHint = styled.span`
+// What an import accepts, said once under the row.
+const ImportHint = styled.p`
+  margin: ${({ theme }) => theme.spacing.sm} 0 0;
   font-size: 13px;
   color: ${({ theme }) => theme.colors.dim};
 `;
@@ -148,7 +155,7 @@ export function TransactionsView({
         title={headlineFor(toCheck)}
         lead={standfirstFor(uncategorizedCount, suggestedCount)}
       />
-      <section aria-labelledby={addHeadId}>
+      <AddSection aria-labelledby={addHeadId}>
         <SectionHead id={addHeadId}>Add transactions</SectionHead>
         <Actions>
           <ImportPanel
@@ -156,12 +163,12 @@ export function TransactionsView({
             currency={currency}
             numberFormat={numberFormat}
           />
-          <ReverseImport />
-          <ImportHint>{importLimitHint}</ImportHint>
-          <Apart />
           <QuickAdd accounts={accounts} categories={categories} />
+          <Apart />
+          <ReverseImport />
         </Actions>
-      </section>
+        <ImportHint>{importLimitHint}</ImportHint>
+      </AddSection>
       <Ledger
         page={page}
         query={query}

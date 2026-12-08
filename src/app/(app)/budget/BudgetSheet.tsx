@@ -375,6 +375,33 @@ const ShareFill = styled.span<{ $color: string }>`
   background: ${({ $color }) => $color};
 `;
 
+// "vs budget" with the row's progress under it: actual against budget as a
+// thin bar in the section's colour, full at the budget and no further.
+const VarianceStack = styled.span`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  width: 100%;
+`;
+
+const ProgressTrack = styled.span`
+  display: block;
+  align-self: stretch;
+  min-width: 72px;
+  height: 4px;
+  margin-top: 5px;
+  border-radius: ${({ theme }) => theme.rounded.full};
+  background: ${({ theme }) => theme.colors.track};
+  overflow: hidden;
+`;
+
+const ProgressFill = styled.span<{ $color: string }>`
+  display: block;
+  height: 100%;
+  border-radius: ${({ theme }) => theme.rounded.full};
+  background: ${({ $color }) => $color};
+`;
+
 type VarianceKind = Pick<ItemForTotals, "type" | "direction">;
 const INCOME_KIND: VarianceKind = { type: "INCOME", direction: null };
 const EXPENSE_KIND: VarianceKind = { type: "EXPENSE", direction: null };
@@ -1650,8 +1677,24 @@ export function BudgetSheet({
   ): Insight => {
     const total = shareTotal(kind);
     const share = total === null ? null : shareOf(amounts.actual, total);
+    const variance = renderVariance(kind, amounts);
     return {
-      variance: renderVariance(kind, amounts),
+      variance:
+        variance && amounts.budget > 0 ? (
+          <VarianceStack>
+            {variance}
+            <ProgressTrack aria-hidden="true">
+              <ProgressFill
+                $color={color}
+                style={{
+                  width: `${Math.min(Math.max(amounts.actual / amounts.budget, 0), 1) * 100}%`,
+                }}
+              />
+            </ProgressTrack>
+          </VarianceStack>
+        ) : (
+          variance
+        ),
       share:
         share === null || amounts.actual <= 0 ? undefined : (
           <Share>

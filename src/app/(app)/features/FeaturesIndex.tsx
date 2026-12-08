@@ -21,6 +21,7 @@ export function FeaturesIndex() {
         articles={FEATURES}
         hrefFor={(article) => `/features/${article.slug}`}
         titleLevel="h2"
+        isOnPanels
       />
     </Page>
   );

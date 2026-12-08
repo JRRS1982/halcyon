@@ -894,8 +894,13 @@ export function ImportPanel({
   return (
     <>
       <FileRow>
-        <HiddenFile type="file" accept=".csv,text/csv" onChange={onFile} />
-        <FileButton>Import statement…</FileButton>
+        <HiddenFile
+          type="file"
+          accept=".csv,text/csv"
+          aria-label="Import statement"
+          onChange={onFile}
+        />
+        <FileButton aria-hidden>Import…</FileButton>
       </FileRow>
 
       {open && (

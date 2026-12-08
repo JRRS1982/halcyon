@@ -1,4 +1,10 @@
-import { darkPalette, lightPalette, paletteToCss } from "./palette";
+import {
+  darkPalette,
+  darkShadows,
+  lightPalette,
+  lightShadows,
+  paletteToCss,
+} from "./palette";
 
 /**
  * How a user's stored preference is expressed.
@@ -48,24 +54,26 @@ export const themeAttribute = (
 export const themeCss = `
 :root {
   color-scheme: light;
-${paletteToCss(lightPalette)}
+${paletteToCss(lightPalette, lightShadows)}
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not(:has([data-theme="light"])) {
     color-scheme: dark;
-${paletteToCss(darkPalette)}
+${paletteToCss(darkPalette, darkShadows)}
   }
 }
 
 :root:has([data-theme="dark"]) {
   color-scheme: dark;
-${paletteToCss(darkPalette)}
+${paletteToCss(darkPalette, darkShadows)}
 }
 
 /* The root paints the page, so overscroll and the area behind short pages
-   follow the scheme rather than staying default-white. */
-html {
-  background: var(--c-canvas);
+   follow the scheme rather than staying default-white. The page is a shade
+   deeper than the panels set on it. */
+html,
+body {
+  background: var(--c-page);
 }
 `.trim();

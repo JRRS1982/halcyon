@@ -51,8 +51,11 @@ const FieldLabel = styled.span`
   color: ${({ theme }) => theme.colors.dim};
 `;
 
+// A shrinkable track: otherwise a select's longest option sets its minimum
+// width and pushes it past the panel on a narrow phone.
 const Field = styled.label`
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing.sm};
   margin-top: ${({ theme }) => theme.spacing["2xl"]};
 `;

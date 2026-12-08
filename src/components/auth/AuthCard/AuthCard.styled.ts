@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import styled, { css } from "styled-components";
+import { panel } from "@/lib/panel";
 
 export const Page = styled.main`
   max-width: 380px;
@@ -43,13 +44,16 @@ export const Lead = styled.p`
   `}
 `;
 
+// The form sits on a panel, as every app section does.
 export const Card = styled.div`
+  ${panel}
   ${({ theme }) => css`
     margin-top: ${theme.spacing["2xl"]};
     padding: ${theme.spacing["2xl"]};
-    background: ${theme.colors.canvas};
-    border: 1px solid ${theme.colors.hairline};
-    border-radius: ${theme.rounded.sm};
+
+    @media (max-width: 767px) {
+      padding: ${theme.spacing["2xl"]};
+    }
   `}
 `;
 

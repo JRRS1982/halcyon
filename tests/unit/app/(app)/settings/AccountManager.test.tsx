@@ -54,7 +54,7 @@ describe("AccountManager", () => {
     expect(screen.getByText("Mortgage")).toBeInTheDocument();
 
     const toggle = screen.getByRole("checkbox", {
-      name: /allow importing of statements/i,
+      name: "Allow importing statements into Halifax mortgage",
     });
     expect(toggle).not.toBeChecked();
 

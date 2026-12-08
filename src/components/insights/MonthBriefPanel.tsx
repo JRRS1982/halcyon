@@ -2,19 +2,18 @@
 
 import styled, { css } from "styled-components";
 import type { BriefNote, BriefTone } from "@/lib/insights/monthBrief";
+import { panel } from "@/lib/panel";
 import type { Theme } from "@/lib/theme";
 
 // The strip under the headline: the month's bottom line as a big figure, then
 // the brief's notes as short columns, each led in claret like a news brief.
 const Strip = styled.section<{ $withFigure: boolean }>`
+  ${panel}
   ${({ theme, $withFigure }) => css`
     display: grid;
     grid-template-columns: ${$withFigure ? "220px " : ""}repeat(3, minmax(0, 1fr));
     gap: ${theme.spacing["2xl"]};
-    padding: ${theme.spacing.lg} 0 ${theme.spacing.xl};
     margin-bottom: ${theme.spacing.xl};
-    border-top: 2px solid ${theme.colors.ink};
-    border-bottom: 1px solid ${theme.colors.hairlineStrong};
 
     @media (max-width: 991px) {
       grid-template-columns: 1fr 1fr;
@@ -41,7 +40,8 @@ const FigureValue = styled.div<{ $short: boolean }>`
   ${({ theme, $short }) => css`
     font-family: ${theme.typography.displayXl.family};
     font-size: 40px;
-    font-weight: 700;
+    font-weight: ${theme.typography.displayXl.weight};
+    letter-spacing: ${theme.typography.displayXl.letterSpacing};
     line-height: 1.1;
     margin-top: ${theme.spacing.xs};
     color: ${$short ? theme.colors.negative : theme.colors.positive};

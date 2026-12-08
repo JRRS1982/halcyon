@@ -257,8 +257,13 @@ export function QuickAdd({
 
   return (
     <>
-      <Button type="button" variant="outline" onClick={openEmpty}>
-        Add transaction
+      <Button
+        type="button"
+        variant="outline"
+        aria-label="Add transaction"
+        onClick={openEmpty}
+      >
+        Add…
       </Button>
 
       <Drawer

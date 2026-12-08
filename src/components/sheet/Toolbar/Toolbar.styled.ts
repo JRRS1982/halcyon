@@ -1,13 +1,31 @@
 import styled, { css } from "styled-components";
+import { panelStyle } from "@/lib/panel";
 import { hoverFill } from "@/lib/pointer";
+import { SheetContainer } from "../Sheet/Sheet.styled";
 
+// The toolbar sits on its sheet: one panel in two parts, the seam between them
+// left open. Like the sheet, it runs edge to edge on a phone.
 export const ToolbarWrapper = styled.div`
+  ${panelStyle({ isFullBleedOnPhone: true })}
   ${({ theme }) => css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: ${theme.spacing.sm};
-    padding: ${theme.spacing.xs} 0 ${theme.spacing.md};
+
+    &:has(+ ${SheetContainer}) {
+      border-bottom: 0;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      padding-bottom: ${theme.spacing.sm};
+    }
+
+    & + ${SheetContainer} {
+      border-top: 0;
+      border-top-left-radius: 0;
+      border-top-right-radius: 0;
+      animation-delay: 0s;
+    }
   `}
 `;
 

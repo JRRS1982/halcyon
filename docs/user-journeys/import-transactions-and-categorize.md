@@ -9,7 +9,7 @@ Requires the Transactions setting to be on. When it is off, the nav link is hidd
 
 ```mermaid
 flowchart TD
-    A[Navigate to /transactions] --> B[Click Import statement…]
+    A[Navigate to /transactions] --> B[Click Import…]
     B --> C[Choose a .csv file]
     C --> D[Import a statement dialog:\nconfirm Date / Description / Amount columns and date format]
     D --> E[Choose Import into: an account or + New account…]
@@ -34,7 +34,7 @@ flowchart TD
 
 ### Import a statement
 
-1. On `/transactions`, click **Import statement…** and choose a `.csv` file. Limits: 5,000 rows and 2 MB per import.
+1. On `/transactions`, click **Import…** and choose a `.csv` file. Limits: 5,000 rows and 2 MB per import.
 2. The **Import a statement** dialog opens with the date, description and amount columns detected. Change them, the date format, or the extra columns to keep if the guess is wrong.
 3. Under **Import into**, pick an importable account, or **+ New account…** and name it.
 4. Check the preview. Rows with errors show in the Status column and are skipped.
@@ -59,7 +59,7 @@ Categorized transactions feed the **Actual** column in `/budget` for their categ
 
 ### Add one by hand
 
-**Add transaction** (direction, amount, description, date, account, category) records a single entry with no statement, for example cash spending.
+**Add…** (direction, amount, description, date, account, category) records a single entry with no statement, for example cash spending.
 
 ### Undo an import
 

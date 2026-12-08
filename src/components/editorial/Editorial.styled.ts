@@ -1,9 +1,10 @@
 import Link from "next/link";
 import styled, { css } from "styled-components";
+import { panel } from "@/lib/panel";
 import { hoverFill } from "@/lib/pointer";
 
 // The public site's editorial pieces, set as a financial paper sets them:
-// serif headlines, short ruled columns, pictures with italic captions. Shared
+// heavy headlines, short ruled columns, pictures with italic captions. Shared
 // by the front page, the features index and each article page.
 
 export const Page = styled.main`
@@ -21,10 +22,10 @@ export const Page = styled.main`
 export const Headline = styled.h1`
   ${({ theme }) => css`
     font-family: ${theme.typography.displayXl.family};
-    font-weight: 700;
+    font-weight: ${theme.typography.displayXl.weight};
     font-size: clamp(38px, 4.8vw, 64px);
     line-height: 1.04;
-    letter-spacing: -0.015em;
+    letter-spacing: ${theme.typography.displayXl.letterSpacing};
     text-wrap: balance;
     color: ${theme.colors.ink};
   `}
@@ -48,7 +49,8 @@ export const Standfirst = styled.p`
 export const SectionHead = styled.h2`
   ${({ theme }) => css`
     font-family: ${theme.typography.displayXl.family};
-    font-weight: 700;
+    letter-spacing: ${theme.typography.displayXl.letterSpacing};
+    font-weight: ${theme.typography.displayXl.weight};
     font-size: clamp(26px, 3vw, 36px);
     line-height: 1.1;
     color: ${theme.colors.ink};
@@ -195,10 +197,45 @@ export const Story = styled(Link)`
   `}
 `;
 
+// The same stories, each on its own panel, for the features index: the app's
+// look rather than the front page's rules.
+export const PanelStories = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: ${({ theme }) => theme.spacing["2xl"]};
+  margin-top: ${({ theme }) => theme.spacing["2xl"]};
+
+  @media (max-width: 860px) {
+    grid-template-columns: 1fr;
+    gap: ${({ theme }) => theme.spacing.lg};
+  }
+`;
+
+export const PanelStory = styled(Link)`
+  ${panel}
+  ${({ theme }) => css`
+    display: block;
+    color: ${theme.colors.ink};
+    text-decoration: none;
+
+    > :is(h2, h3):not(:first-child) {
+      margin-top: ${theme.spacing.lg};
+    }
+
+    &:hover :is(h2, h3),
+    &:focus-visible :is(h2, h3) {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+    }
+  `}
+`;
+
 export const StoryTitle = styled.h3`
   ${({ theme }) => css`
     font-family: ${theme.typography.displayLg.family};
-    font-weight: 700;
+    letter-spacing: ${theme.typography.displayLg.letterSpacing};
+    font-weight: ${theme.typography.displayLg.weight};
     font-size: 26px;
     line-height: 1.15;
     text-wrap: balance;

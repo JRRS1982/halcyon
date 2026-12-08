@@ -23,6 +23,13 @@ import {
 import type { NumberFormat } from "@/lib/settings/currency";
 import { PLOT_HEIGHT, PLOT_RIGHT_INSET } from "./axisGeometry";
 import { ChartTextures, wrapperFill } from "./ChartTextures";
+import {
+  BandGradient,
+  bandFill,
+  type ChartExtrasProps,
+  chartExtras,
+  inYearCard,
+} from "./chartExtras";
 import { ageReferenceLines } from "./chartRefLines";
 import { StackedTooltip } from "./chartTooltip";
 import {
@@ -44,7 +51,9 @@ export function LiquidAssetsChart({
   retirementAge,
   statePensionAge,
   expectedDeathAge,
-}: {
+  events,
+  cardSlot,
+}: ChartExtrasProps & {
   low: YearProjection[];
   mid: YearProjection[];
   high: YearProjection[];
@@ -84,6 +93,7 @@ export function LiquidAssetsChart({
         margin={{ top: 16, right: PLOT_RIGHT_INSET, bottom: 0, left: 8 }}
       >
         <ChartTextures />
+        <BandGradient color={NET_WORTH_COLOUR} />
         <CartesianGrid stroke={theme.colors.hairline} vertical={false} />
         <XAxis
           dataKey="age"
@@ -102,24 +112,27 @@ export function LiquidAssetsChart({
           tickFormatter={amountTick}
         />
         <Tooltip
-          content={({ active, payload, label }) => (
-            <StackedTooltip
-              active={active}
-              payload={payload}
-              label={label}
-              currency={currency}
-              numberFormat={numberFormat}
-              totalKey="total"
-            />
-          )}
+          defaultIndex={0}
+          content={({ active, payload, label }) =>
+            inYearCard(
+              cardSlot,
+              <StackedTooltip
+                active={active}
+                payload={payload}
+                label={label}
+                currency={currency}
+                numberFormat={numberFormat}
+                totalKey="total"
+              />,
+            )
+          }
         />
         <Legend wrapperStyle={{ fontSize: 12 }} />
         <Area
           type="monotone"
           dataKey="totalRange"
           name="Return range"
-          fill={NET_WORTH_COLOUR}
-          fillOpacity={0.08}
+          {...bandFill}
           stroke="none"
           legendType="none"
           tooltipType="none"
@@ -155,6 +168,13 @@ export function LiquidAssetsChart({
           liquidDepletionAge: liquidDepletionAge(mid),
           minAge,
           maxAge,
+          theme,
+        })}
+        {chartExtras({
+          events,
+          minAge,
+          maxAge,
+          depletionAge: liquidDepletionAge(mid),
           theme,
         })}
       </ComposedChart>

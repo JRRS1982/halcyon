@@ -49,7 +49,17 @@ const TEXT_TOKENS = [
   "negative",
 ] as const;
 
-const SURFACES = ["canvas", "canvasSoft", "overlay", "field"] as const;
+// `page` carries the page headers set straight on it, `bar` the masthead's
+// links, and `rowHover` a whole row's text while the pointer is on it.
+const SURFACES = [
+  "page",
+  "canvas",
+  "canvasSoft",
+  "bar",
+  "rowHover",
+  "overlay",
+  "field",
+] as const;
 
 describe("colour contrast", () => {
   // Sanity check the maths against two ratios anyone can verify: black on
@@ -219,6 +229,42 @@ describe("colour contrast", () => {
     test("the band is distinguishable from the canvas", () => {
       expect(contrast(palette.band, palette.canvas)).toBeGreaterThan(1.2);
     });
+
+    // A budget row's progress bar fills in its section's colour over the
+    // track; the fill is the graphic, so it answers to 3:1 against the track.
+    test.each([
+      "sectionFixed",
+      "sectionVariable",
+      "sectionDiscretionary",
+      "chartIsa",
+      "chartOtherAsset",
+      "chartCash",
+      "chartDbPension",
+      "chartGia",
+      "transfer",
+      "accent",
+    ] as const)("a %s progress fill is visible on its track", (token) => {
+      expect(contrast(palette[token], palette.track)).toBeGreaterThanOrEqual(
+        AA_NON_TEXT,
+      );
+    });
+
+    // A plan life event hangs a small outlined pill on the chart: the pill's
+    // edge takes the event's hue, and its label is small text in body.
+    test("an event flag's label clears 4.5:1 on the chart panel", () => {
+      expect(contrast(palette.body, palette.canvas)).toBeGreaterThanOrEqual(
+        AA_NORMAL_TEXT,
+      );
+    });
+
+    test.each(["positive", "chartProperty"] as const)(
+      "a %s event flag's edge is visible on the chart panel",
+      (token) => {
+        expect(contrast(palette[token], palette.canvas)).toBeGreaterThanOrEqual(
+          AA_NON_TEXT,
+        );
+      },
+    );
   });
 
   // A dark scheme that reuses a light scheme's greys is the classic mistake —

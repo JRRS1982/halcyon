@@ -30,8 +30,21 @@ async function figuresThatDoNotFit(page: Page): Promise<string[]> {
       }
       const text = cell.textContent?.trim() ?? "";
       if (!text) return [];
+      // The figure's own text, from its first character to its last: a row's
+      // progress bar sits under "vs budget" by design, and is not a second
+      // line of the figure.
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const texts: Node[] = [];
+      while (walker.nextNode()) {
+        if (walker.currentNode.textContent?.trim())
+          texts.push(walker.currentNode);
+      }
+      const first = texts[0];
+      const last = texts[texts.length - 1];
+      if (!first || !last) return [];
       const range = document.createRange();
-      range.selectNodeContents(cell);
+      range.setStartBefore(first);
+      range.setEndAfter(last);
       const content = range.getBoundingClientRect();
       const box = cell.getBoundingClientRect();
       // Two lines of text stand at least twice the font size; one line,
