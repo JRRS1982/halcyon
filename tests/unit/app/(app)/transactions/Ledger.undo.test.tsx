@@ -114,6 +114,7 @@ const fileAsFood = (description: string) => {
 };
 
 const status = () => screen.getByRole("status");
+const undoButton = () => screen.getByRole("button", { name: "Undo" });
 
 const press = (target: Element | Window, init: KeyboardEventInit) =>
   act(async () => {
@@ -134,9 +135,58 @@ describe("the corner message after a category change", () => {
     await fileAsFood("Greggs");
 
     expect(status()).toHaveTextContent("Greggs → Food");
+    expect(undoButton()).toBeInTheDocument();
+  });
+
+  // The live region announces the message alone; the buttons beside it
+  // would otherwise be read out with every change.
+  test("the status region holds the message, not the buttons", async () => {
+    renderLedger();
+    await fileAsFood("Greggs");
+
+    expect(status()).toHaveTextContent(/^Greggs → Food$/);
+    expect(within(status()).queryAllByRole("button")).toEqual([]);
+  });
+
+  test("Undo comes before Keep, which names what it keeps", async () => {
+    renderLedger();
+    await fileAsFood("Greggs");
+
+    const keep = screen.getByRole("button", { name: "Keep Greggs as Food" });
     expect(
-      within(status()).getByRole("button", { name: "Undo" }),
-    ).toBeInTheDocument();
+      undoButton().compareDocumentPosition(keep) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  // Closing the message from its own button must not drop focus to the page.
+  test("Keep closes the message and returns focus to the changed row", async () => {
+    renderLedger();
+    await fileAsFood("Greggs");
+    const keep = screen.getByRole("button", { name: "Keep Greggs as Food" });
+    keep.focus();
+
+    fireEvent.click(keep);
+
+    expect(status()).toBeEmptyDOMElement();
+    expect(restoreRows).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      within(rowOf("Greggs")).getAllByRole("button")[0],
+    );
+  });
+
+  test("Undo from its button returns focus to the changed row", async () => {
+    renderLedger();
+    await fileAsFood("Greggs");
+    undoButton().focus();
+
+    await act(async () => {
+      fireEvent.click(undoButton());
+    });
+
+    expect(document.activeElement).toBe(
+      within(rowOf("Greggs")).getAllByRole("button")[0],
+    );
   });
 
   test("Undo puts the row back exactly as it was, pencil and all", async () => {
@@ -144,7 +194,7 @@ describe("the corner message after a category change", () => {
     await fileAsFood("Greggs");
 
     await act(async () => {
-      fireEvent.click(within(status()).getByRole("button", { name: "Undo" }));
+      fireEvent.click(undoButton());
     });
 
     expect(restoreRows).toHaveBeenCalledWith({
@@ -178,7 +228,7 @@ describe("the corner message after a category change", () => {
     await fileAsFood("Greggs");
 
     await act(async () => {
-      fireEvent.click(within(status()).getByRole("button", { name: "Undo" }));
+      fireEvent.click(undoButton());
     });
 
     expect(status()).toHaveTextContent(
@@ -193,7 +243,7 @@ describe("the corner message after a category change", () => {
 
     expect(status()).toHaveTextContent("Tesco → Food");
     await act(async () => {
-      fireEvent.click(within(status()).getByRole("button", { name: "Undo" }));
+      fireEvent.click(undoButton());
     });
 
     expect(restoreRows).toHaveBeenCalledWith({
@@ -266,8 +316,7 @@ describe("the countdown", () => {
     jest.useFakeTimers();
     renderLedger();
     await fileAsFood("Greggs");
-    const toast = within(status()).getByRole("button", { name: "Undo" })
-      .parentElement?.parentElement as HTMLElement;
+    const toast = undoButton().closest("[data-ledger-notice]") as HTMLElement;
 
     act(() => {
       jest.advanceTimersByTime(5_000);
