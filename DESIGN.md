@@ -166,7 +166,7 @@ components:
     padding: "{spacing.2xl}"
 
   button-primary:
-    description: "Claret fill. The one primary action of a view (Add, Save, Import statement, Approve all, Sign out, Get started)."
+    description: "Claret fill. The one primary action of a view (Add, Save, Import, Approve all, Sign out, Get started)."
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
     typography: "{typography.control}"
@@ -310,7 +310,7 @@ A paper-and-ink palette with two working hues: claret for action and the house a
 
 ### Primary
 
-- **Claret** (`primary`): the fill of the primary button, Import statement and the "Get started" link, the active state of a toolbar toggle, and the pen tick in a tick box. It shares the accent's value, so a page's call to action and the place it asks you to look are one colour. Label on top is `on-primary`.
+- **Claret** (`primary`): the fill of the primary button, Import and the "Get started" link, the active state of a toolbar toggle, and the pen tick in a tick box. It shares the accent's value, so a page's call to action and the place it asks you to look are one colour. Label on top is `on-primary`.
 - **Oxford Blue** (`focus`): the focus colour for inputs, the focused sheet cell and the keyboard focus ring — kept apart from the claret so a focused primary button still shows its ring.
 
 ### Accent
@@ -577,7 +577,7 @@ A claret kicker in 12px caps naming the page and its period ("Budget · October 
 - **Outline:** `canvas-soft` fill, ink label, 1px `field-border` edge. Hover fills `hover`.
 - **Destructive:** `canvas-soft` fill, red label, red border; hover fills `hover`. A hairline edge read as disabled beside Cancel. Always behind a confirm step or, for account-level actions, a type-to-confirm panel. An inline confirm reads "Remove? **Yes, remove** · Cancel", the yes in red.
 - **Disabled:** 50% opacity, not-allowed cursor.
-- **Text buttons** (Edit, Remove, a table's inline links) have no box to fill, so under the pointer their words turn ink. A red one stays red.
+- **Text buttons** (Edit, Remove, a table's inline links) have no box to fill, so under the pointer their words turn ink. A red one stays red. Set beside boxed buttons (Undo import… after Import… and Add…), a text button is the `text` variant of `Button`: `body` words, underlined, no side padding, and the boxed buttons' height, so the row stays level.
 - **Small controls** (the info "i", a filter chip's ×, Note and Details) reach 4px past their drawn edge, 8px on touch, so a 16px button is a 24px target.
 
 ### Toolbar

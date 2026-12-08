@@ -12,8 +12,8 @@ import {
   reverseImport,
 } from "./actions";
 
-// "Undo import…" — the outline secondary action paired beside the black
-// import CTA. Opens a confirm dialog with a picker of reversible imports;
+// "Undo import…" — a quiet text button at the end of the Add transactions
+// row, after the import and add buttons. Opens a confirm dialog with a picker of reversible imports;
 // confirming soft-deletes that batch's transactions.
 
 const Overlay = styled.div`
@@ -228,7 +228,7 @@ export function ReverseImport() {
 
   return (
     <>
-      <Button variant="outline" type="button" onClick={openDialog}>
+      <Button variant="text" type="button" onClick={openDialog}>
         Undo import…
       </Button>
 
