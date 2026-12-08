@@ -259,8 +259,9 @@ export function AccountManager({
         <Meta>{referenced} txns</Meta>
         <RowActions>
           <ImportToggle>
-            Allow importing of statements
+            Allow imports
             <Switch
+              aria-label={`Allow importing statements into ${a.name}`}
               checked={a.canImportTransactions ?? false}
               disabled={pending}
               onChange={(e) =>
