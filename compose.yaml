@@ -23,6 +23,11 @@ services:
       - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
       - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
       - SUPABASE_SECRET_KEY=${SUPABASE_SECRET_KEY}
+      # Marketing capture only (scripts/capture-shots.mjs): `PIN_TODAY=2026-11-15
+      # make up` starts the app, and the `make db-seed` that runs inside it, on
+      # that day. Both are empty, and change nothing, without it.
+      - PIN_TODAY=${PIN_TODAY:-}
+      - NODE_OPTIONS=${PIN_TODAY:+--require=/app/scripts/pin-clock.cjs}
     depends_on:
       db:
         condition: service_healthy
