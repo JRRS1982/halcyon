@@ -189,9 +189,17 @@ const Table = styled.table`
     tfoot {
       display: block;
     }
+    /* One band, label left and total right: the row carries the fill and
+       the rules, so the gap between the two cells is not left bare. */
     tfoot tr {
       display: flex;
       justify-content: space-between;
+      background: ${({ theme }) => theme.colors.canvasSoft};
+      border-top: 2px solid ${({ theme }) => theme.colors.ink};
+      border-bottom: 2px solid ${({ theme }) => theme.colors.ink};
+    }
+    tfoot td {
+      border: 0;
     }
     tfoot td:empty {
       display: none;
