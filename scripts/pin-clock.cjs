@@ -16,21 +16,19 @@ if (pinned) {
   const RealDate = Date;
   const offset = target - RealDate.now();
 
-  class PinnedDate extends RealDate {
-    constructor(...args) {
-      if (args.length === 0) super(RealDate.now() + offset);
-      else super(...args);
-    }
-
-    static now() {
-      return RealDate.now() + offset;
-    }
-
-    // Own properties, not inherited: Next's proxy sandbox copies Date across
-    // without its prototype chain, and @supabase/auth-js calls Date.parse.
-    static parse = RealDate.parse;
-    static UTC = RealDate.UTC;
-  }
+  // A function, not a class: Date() without `new` must still work, and return
+  // the time as a string, as the real one does.
+  const PinnedDate = function PinnedDate(...args) {
+    const now = RealDate.now() + offset;
+    if (!new.target) return new RealDate(now).toString();
+    return args.length === 0 ? new RealDate(now) : new RealDate(...args);
+  };
+  PinnedDate.prototype = RealDate.prototype;
+  // Own properties, not only inherited: Next's proxy sandbox copies Date
+  // across without its prototype chain, and @supabase/auth-js calls Date.parse.
+  PinnedDate.now = () => RealDate.now() + offset;
+  PinnedDate.parse = RealDate.parse;
+  PinnedDate.UTC = RealDate.UTC;
 
   globalThis.Date = PinnedDate;
 }

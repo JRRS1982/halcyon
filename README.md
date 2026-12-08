@@ -201,9 +201,11 @@ The front page and feature pages show plates: one section of each app screen, in
 
 ```bash
 PIN_TODAY=2026-11-15 make up                       # the app on :3210, on a pinned day
-make db-seed                                       # the demo account and its plan, on that day too
+make db-seed                                       # second terminal: the demo account and its plan, on that day too
 PIN_TODAY=2026-11-15 node scripts/capture-shots.mjs
 ```
+
+`make up` stays attached to the app's logs, so run `make db-seed` and the capture from a second terminal.
 
 `PIN_TODAY` starts the app's clock on that day (`scripts/pin-clock.cjs`), so a re-shoot in any year gives the figures the copy quotes: the plan's age is the server's year minus the demo's pinned 1982 birth date. Without it, the plan reads a year older each January.
 

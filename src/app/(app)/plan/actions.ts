@@ -7,6 +7,11 @@ import { requireUserId } from "@/lib/auth/requireUserId";
 import { calendarDate } from "@/lib/budget/period";
 import { applySyncPlan } from "@/lib/plan/applySyncPlan";
 import { createPlanRowWithinCap } from "@/lib/plan/createWithinCap";
+import {
+  DEFAULT_RETIREMENT_AGE,
+  defaultCarAge,
+  newPlanData,
+} from "@/lib/plan/newPlan";
 import { latestReality } from "@/lib/plan/reality";
 import {
   type CreatePlanAssetInput,
@@ -40,7 +45,12 @@ export async function getPrimaryPlan() {
 // default the Assumptions panel then edits (which is what drives the charts).
 const createPlanSchema = z.object({
   dateOfBirth: calendarDate,
-  retirementAge: z.number().int().min(40).max(90).default(67),
+  retirementAge: z
+    .number()
+    .int()
+    .min(40)
+    .max(90)
+    .default(DEFAULT_RETIREMENT_AGE),
 });
 
 const linkRepaymentSchema = z.object({ liabilityId: z.string().uuid() });
@@ -68,32 +78,13 @@ export async function createPlan(input: {
     });
     if (existing) return;
 
-    const currentAge =
-      new Date().getUTCFullYear() - new Date(dateOfBirth).getUTCFullYear();
-    const carAge = Math.min(currentAge + 5, 94); // planToAge default 95 − 1
-
     const plan = await tx.plan.create({
-      data: {
+      data: newPlanData({
         userId,
         dateOfBirth: new Date(dateOfBirth),
         retirementAge,
-        returnSpreadPct: 2,
-        statePensionAge: 67,
-        // UK full new State Pension (approx 2024/25); user edits this in Phase 1b.
-        statePensionAnnual: 11500,
-        // ONS-ish default life expectancy; user edits in the Assumptions panel.
-        expectedDeathAge: 90,
-        events: {
-          create: [
-            {
-              label: "New car",
-              age: carAge,
-              direction: "OUTFLOW",
-              amount: 15000,
-            },
-          ],
-        },
-      },
+        carAge: defaultCarAge(new Date(dateOfBirth)),
+      }),
     });
 
     // A fresh plan has no rows of its own, so syncing it against reality is

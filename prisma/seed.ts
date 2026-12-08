@@ -5,6 +5,7 @@ import { buildAccountData } from "../src/lib/accounts/creation";
 import { isSeedableAuthProject } from "../src/lib/auth/demo";
 import { monthRangeFor, previousMonth } from "../src/lib/budget/period";
 import { applySyncPlan } from "../src/lib/plan/applySyncPlan";
+import { DEFAULT_RETIREMENT_AGE, newPlanData } from "../src/lib/plan/newPlan";
 import { latestReality } from "../src/lib/plan/reality";
 import { resolvePlanSync } from "../src/lib/plan/sync";
 import { prisma as appPrisma } from "../src/lib/prisma";
@@ -1055,21 +1056,15 @@ async function seedPlan(userId: string) {
   const reality = await latestReality(userId, DEMO_DATE_OF_BIRTH);
 
   await prisma.$transaction(async (tx) => {
+    // createPlan's defaults, with the car pinned at 49 rather than placed
+    // five years from whatever today is.
     const plan = await tx.plan.create({
-      data: {
+      data: newPlanData({
         userId,
         dateOfBirth: DEMO_DATE_OF_BIRTH,
-        retirementAge: 67,
-        returnSpreadPct: 2,
-        statePensionAge: 67,
-        statePensionAnnual: 11500,
-        expectedDeathAge: 90,
-        events: {
-          create: [
-            { label: "New car", age: 49, direction: "OUTFLOW", amount: 15000 },
-          ],
-        },
-      },
+        retirementAge: DEFAULT_RETIREMENT_AGE,
+        carAge: 49,
+      }),
     });
     await applySyncPlan(
       tx,
