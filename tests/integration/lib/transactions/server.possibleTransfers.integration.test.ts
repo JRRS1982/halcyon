@@ -1,14 +1,17 @@
 import { TEST_USER_ID } from "@test/support/helpers";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
-import { PAIRS_PER_PAGE } from "@/lib/transactions/pagination";
+import {
+  PAIRS_PER_PAGE,
+  parseLedgerSearchParams,
+} from "@/lib/transactions/pagination";
 import {
   isMatch,
   type PairCandidate,
   snapshotOf,
 } from "@/lib/transactions/possibleTransfers";
 import {
-  countPossibleTransfers,
+  countQuickFilters,
   getTransactionsPage,
   possibleTransferCandidates,
 } from "@/lib/transactions/server";
@@ -221,9 +224,17 @@ describe("possibleTransferCandidates (integration)", () => {
   });
 });
 
-// The Show strip's Possible transfers pill counts what the view would list
-// with no other filter: every pair of the user's, less the ones they hid.
-describe("countPossibleTransfers (integration)", () => {
+const pillCount = async (
+  params: Record<string, string> = {},
+  userId = TEST_USER_ID,
+) =>
+  (await countQuickFilters(userId, parseLedgerSearchParams(params), true))
+    .possibleTransfers;
+
+// The Show strip's Possible transfers pill counts the pairs the view would
+// list under the other filters: every pair of the user's with no filter on,
+// less the ones they hid.
+describe("countQuickFilters: Possible transfers (integration)", () => {
   test("counts the user's undismissed pairs, not another user's", async () => {
     const current = await account("Current");
     const savings = await account("Savings");
@@ -260,7 +271,72 @@ describe("countPossibleTransfers (integration)", () => {
     await tx(theirs.id, "2026-11-01", -40, { userId: OTHER_USER });
     await tx(theirSavings.id, "2026-11-01", 40, { userId: OTHER_USER });
 
-    expect(await countPossibleTransfers(TEST_USER_ID)).toBe(1);
-    expect(await countPossibleTransfers(OTHER_USER)).toBe(1);
+    expect(await pillCount()).toBe(1);
+    expect(await pillCount({}, OTHER_USER)).toBe(1);
+  });
+
+  // Other filters choose which pairs show, and a pair shows when either row
+  // matches: so an account filter counts pairs with a side in that account.
+  test("counts the pairs the view would show under the other filters", async () => {
+    const current = await account("Current");
+    const savings = await account("Savings");
+    const isa = await account("ISA");
+    await tx(current.id, "2026-11-01", -10);
+    await tx(savings.id, "2026-11-01", 10);
+    await tx(isa.id, "2026-11-05", -20);
+    await tx(savings.id, "2026-11-05", 20);
+
+    const params = { acct: current.id };
+    expect(await pillCount(params)).toBe(1);
+    expect(await pillCount({ acct: savings.id })).toBe(2);
+    const pressed = await pairsPage(
+      parseLedgerSearchParams({ ...params, pairs: "1" }),
+    );
+    expect(pressed.total).toBe(1);
+  });
+
+  // Lit, every pill speaks the view's unit: pairs. Uncategorised then counts
+  // the pairs left with a row still to file.
+  test("with the pill lit, the other pills count pairs too", async () => {
+    const current = await account("Current");
+    const savings = await account("Savings");
+    const food = await prisma.category.create({
+      data: {
+        userId: TEST_USER_ID,
+        type: "EXPENSE",
+        section: "VARIABLE",
+        label: "Food",
+      },
+    });
+    await tx(current.id, "2026-11-01", -50, { categoryId: food.id });
+    await tx(savings.id, "2026-11-01", 50, { categoryId: food.id });
+    await tx(current.id, "2026-11-02", -60, { categoryId: food.id });
+    await tx(savings.id, "2026-11-02", 60);
+
+    const result = await countQuickFilters(
+      TEST_USER_ID,
+      parseLedgerSearchParams({ pairs: "1" }),
+      true,
+    );
+
+    expect(result).toEqual({
+      uncategorized: 1,
+      toCheck: 1,
+      possibleTransfers: 2,
+    });
+  });
+
+  test("is not counted with transfers off", async () => {
+    const current = await account("Current");
+    const savings = await account("Savings");
+    await tx(current.id, "2026-11-01", -10);
+    await tx(savings.id, "2026-11-01", 10);
+
+    const result = await countQuickFilters(
+      TEST_USER_ID,
+      parseLedgerSearchParams({}),
+      false,
+    );
+    expect(result.possibleTransfers).toBeNull();
   });
 });

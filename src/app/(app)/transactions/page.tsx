@@ -10,9 +10,8 @@ import {
   parseLedgerSearchParams,
 } from "@/lib/transactions/pagination";
 import {
-  countPossibleTransfers,
+  countQuickFilters,
   countSuggested,
-  countToApprove,
   countUncategorized,
   getFilterNames,
   getLedgerAccounts,
@@ -51,8 +50,7 @@ export default async function TransactionsPage({
     page,
     uncategorizedCount,
     suggestedCount,
-    toApproveCount,
-    possibleTransfersCount,
+    quickFilterCounts,
     filterNames,
     categoryHistory,
   ] = await Promise.all([
@@ -92,10 +90,7 @@ export default async function TransactionsPage({
     }),
     countUncategorized(userId),
     countSuggested(userId),
-    countToApprove(userId),
-    // No pairs to count with transfers off: the pill is hidden, as the
-    // drawer's toggle is.
-    transfersEnabled ? countPossibleTransfers(userId) : null,
+    countQuickFilters(userId, query, transfersEnabled),
     getFilterNames(userId, query),
     // What the category picker offers first; see pickerHints below.
     loadCategoryHistory(userId),
@@ -110,11 +105,7 @@ export default async function TransactionsPage({
       query={query}
       uncategorizedCount={uncategorizedCount}
       suggestedCount={suggestedCount}
-      quickFilterCounts={{
-        uncategorized: uncategorizedCount,
-        toCheck: toApproveCount,
-        possibleTransfers: possibleTransfersCount,
-      }}
+      quickFilterCounts={quickFilterCounts}
       transfersEnabled={transfersEnabled}
       currency={currency}
       numberFormat={numberFormat}

@@ -5,8 +5,10 @@
 // is on — it has no chip and is not in the Filters badge — so the pill and the
 // drawer checkbox can never disagree.
 //
-// Adding a shortcut is one entry here plus its count from the server; the
-// counts type makes that count required.
+// Each pill counts the rows pressing it would show: the current query with
+// that one filter turned on (`turnOn`), totalled by the same code that totals
+// the page (countQuickFilters in server.ts). The counts type makes a count
+// required for every entry.
 
 import type { LedgerUrlQuery } from "./pagination";
 
@@ -16,6 +18,7 @@ export const QUICK_FILTERS = [
     label: "Uncategorised",
     set: { uncat: "1" },
     clear: { uncat: null },
+    turnOn: (query: LedgerUrlQuery) => ({ ...query, onlyUncategorized: true }),
     isOn: (query: LedgerUrlQuery) => query.onlyUncategorized,
   },
   {
@@ -23,6 +26,7 @@ export const QUICK_FILTERS = [
     label: "To approve",
     set: { check: "1" },
     clear: { check: null },
+    turnOn: (query: LedgerUrlQuery) => ({ ...query, onlyToCheck: true }),
     isOn: (query: LedgerUrlQuery) => query.onlyToCheck,
   },
   {
@@ -31,6 +35,12 @@ export const QUICK_FILTERS = [
     set: { pairs: "1" },
     // Leaving the pairs view leaves its hidden-pairs view too.
     clear: { pairs: null, hidden: null },
+    // Pressing the pill opens the pairs to review, never the hidden ones.
+    turnOn: (query: LedgerUrlQuery) => ({
+      ...query,
+      possibleTransfers: true,
+      showHiddenPairs: false,
+    }),
     isOn: (query: LedgerUrlQuery) => query.possibleTransfers,
   },
 ] as const satisfies readonly {
@@ -38,13 +48,15 @@ export const QUICK_FILTERS = [
   label: string;
   set: Record<string, string>;
   clear: Record<string, null>;
+  turnOn: (query: LedgerUrlQuery) => LedgerUrlQuery;
   isOn: (query: LedgerUrlQuery) => boolean;
 }[];
 
 export type QuickFilterKey = (typeof QUICK_FILTERS)[number]["key"];
 
-/** The user's whole-ledger count per pill. `null` means the pill is not
- *  offered (Possible transfers with transfers off). */
+/** Per pill, the total the ledger would show with that pill pressed and
+ *  every other filter kept. `null` means the pill is not offered (Possible
+ *  transfers with transfers off). */
 export type QuickFilterCounts = Record<QuickFilterKey, number | null>;
 
 export type QuickFilterView = {
@@ -74,6 +86,15 @@ export function quickFilterViews(
       },
     ];
   });
+}
+
+/** The query with one quick filter pressed and every other filter kept. */
+export function withQuickFilterOn(
+  key: QuickFilterKey,
+  query: LedgerUrlQuery,
+): LedgerUrlQuery {
+  const filter = QUICK_FILTERS.find((f) => f.key === key);
+  return filter ? filter.turnOn(query) : query;
 }
 
 /** The URL patch that flips a quick filter: its `clear` when lit, its `set`

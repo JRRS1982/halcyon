@@ -277,22 +277,51 @@ test.describe("Show strip of quick filters", () => {
 
     const strip = page.getByRole("group", { name: "Show" });
     const filed = page.locator("tr", { hasText: "Already filed" });
+    // Named by label alone: the count in the name changes with the view.
     const pills = {
-      uncategorised: strip.getByRole("button", { name: "Uncategorised, 1" }),
-      toApprove: strip.getByRole("button", { name: "To approve, 2" }),
-      transfers: strip.getByRole("button", { name: "Possible transfers, 1" }),
+      uncategorised: strip.getByRole("button", { name: /^Uncategorised, / }),
+      toApprove: strip.getByRole("button", { name: /^To approve, / }),
+      transfers: strip.getByRole("button", { name: /^Possible transfers, / }),
     };
+    // Each pill counts what pressing it now would show, every other filter
+    // kept. A pill at 0 stays, showing 0.
+    const expectCounts = async (counts: {
+      uncategorised: number;
+      toApprove: number;
+      transfers: number;
+    }) => {
+      await expect(pills.uncategorised).toHaveAccessibleName(
+        `Uncategorised, ${counts.uncategorised}`,
+      );
+      await expect(pills.toApprove).toHaveAccessibleName(
+        `To approve, ${counts.toApprove}`,
+      );
+      await expect(pills.transfers).toHaveAccessibleName(
+        `Possible transfers, ${counts.transfers}`,
+      );
+    };
+    const unfiltered = { uncategorised: 1, toApprove: 2, transfers: 1 };
     const cases = [
-      { pill: pills.uncategorised, shown: ["Needs a category"] },
-      { pill: pills.toApprove, shown: ["Needs a category", "Pencilled in"] },
+      {
+        pill: pills.uncategorised,
+        shown: ["Needs a category"],
+        counts: { uncategorised: 1, toApprove: 1, transfers: 0 },
+      },
+      {
+        pill: pills.toApprove,
+        shown: ["Needs a category", "Pencilled in"],
+        counts: { uncategorised: 1, toApprove: 2, transfers: 0 },
+      },
       {
         pill: pills.transfers,
         shown: ["Moved to savings", "Arrived from current"],
+        counts: { uncategorised: 0, toApprove: 0, transfers: 1 },
       },
     ];
-    for (const { pill, shown } of cases) {
+    for (const { pill, shown, counts } of cases) {
       await expect(pill).toHaveAttribute("aria-pressed", "false");
       await expect(filed).toHaveCount(1);
+      await expectCounts(unfiltered);
 
       await pill.click();
       await expect(pill).toHaveAttribute("aria-pressed", "true");
@@ -305,10 +334,8 @@ test.describe("Show strip of quick filters", () => {
           1,
         );
       }
-      // Every pill still counts the whole ledger, not the rows on screen.
-      for (const other of Object.values(pills)) {
-        await expect(other).toBeVisible();
-      }
+      // The counts follow the view: a lit pill's is the rows shown.
+      await expectCounts(counts);
 
       await pill.click();
       await expect(pill).toHaveAttribute("aria-pressed", "false");
@@ -317,8 +344,8 @@ test.describe("Show strip of quick filters", () => {
 
     // Set from the drawer's side (the same param), the pill is lit just the
     // same; a drawer filter beside it keeps its chip and its badge count, and
-    // the pills still count the whole ledger.
-    await page.goto(`/transactions?check=1&acct=${savings.id}`);
+    // with a search too, every pill counts within all of them.
+    await page.goto(`/transactions?check=1&acct=${current.id}&q=pencil`);
     await expect(pills.toApprove).toHaveAttribute("aria-pressed", "true");
     await expect(
       page.getByRole("button", { name: "Filters (1 active)" }),
@@ -327,17 +354,20 @@ test.describe("Show strip of quick filters", () => {
       page.getByLabel("Active filters").getByRole("listitem"),
     ).toHaveCount(1);
     await expect(
-      page.getByRole("button", { name: "Remove filter: Strip Savings" }),
+      page.getByRole("button", { name: "Remove filter: Strip Current" }),
     ).toBeVisible();
-    for (const other of Object.values(pills)) {
-      await expect(other).toBeVisible();
-    }
+    await expect(page.locator("tr", { hasText: "Pencilled in" })).toHaveCount(
+      1,
+    );
+    await expectCounts({ uncategorised: 0, toApprove: 1, transfers: 0 });
 
     // The drawer's Clear all still clears it.
     await page.getByRole("button", { name: "Filters (1 active)" }).click();
     await page.getByRole("button", { name: "Clear all" }).click();
     await expect(pills.toApprove).toHaveAttribute("aria-pressed", "false");
-    await expect(filed).toHaveCount(1);
+    await expect(page.locator("tr", { hasText: "Pencilled in" })).toHaveCount(
+      1,
+    );
   });
 
   // Layout, so every engine runs it. Neither a selection nor a count growing
