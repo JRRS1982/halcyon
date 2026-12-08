@@ -45,16 +45,17 @@ export function restoredTags(
     .map(({ id, before }) => ({ id, ...before }));
 }
 
-/** The corner message for a change: the row (or the count), then the result. */
+/** The corner message for a change: the row (or the count), then the result,
+ *  and the accessible name of its Keep button, which says what it keeps. */
 export function changeNotice(
   descriptions: string[],
   target: string,
-): { lead: string; text: string } {
+): { lead: string; text: string; keepLabel: string } {
   const lead =
     descriptions.length === 1
       ? (descriptions[0] ?? "")
       : `${descriptions.length} rows`;
-  return { lead, text: `→ ${target}` };
+  return { lead, text: `→ ${target}`, keepLabel: `Keep ${lead} as ${target}` };
 }
 
 /** After Undo: the rows put back, and the ones changed since and so kept. */

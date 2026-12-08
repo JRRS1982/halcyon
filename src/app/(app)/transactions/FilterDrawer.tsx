@@ -149,8 +149,8 @@ export function FilterDrawer({
       }
     >
       {/* First, because it is the filter people reach for most — it moved in
-          here from the toolbar, and appears as a chip so it is never hidden
-          state. */}
+          here from the toolbar, and lights its Show pill so it is never
+          hidden state. */}
       <DrawerSection title="Status" defaultOpen>
         <Field label="Uncategorised only" htmlFor={uncategorizedId}>
           <Checkbox

@@ -223,7 +223,7 @@ test.describe("ledger controls card and total row", () => {
 // pill and its chip, not the import. A URL change, not a server action, so it
 // runs on every engine.
 test.describe("Show strip of quick filters", () => {
-  test("each pill narrows the ledger with its chip, and a second click undoes it", async ({
+  test("each pill narrows the ledger, lit with no chip or badge, and a second click undoes it", async ({
     page,
     db,
   }) => {
@@ -277,46 +277,67 @@ test.describe("Show strip of quick filters", () => {
 
     const strip = page.getByRole("group", { name: "Show" });
     const filed = page.locator("tr", { hasText: "Already filed" });
+    const pills = {
+      uncategorised: strip.getByRole("button", { name: "Uncategorised, 1" }),
+      toApprove: strip.getByRole("button", { name: "To approve, 2" }),
+      transfers: strip.getByRole("button", { name: "Possible transfers, 1" }),
+    };
     const cases = [
+      { pill: pills.uncategorised, shown: ["Needs a category"] },
+      { pill: pills.toApprove, shown: ["Needs a category", "Pencilled in"] },
       {
-        name: "Uncategorised, 1",
-        chip: "Uncategorised",
-        shown: ["Needs a category"],
-      },
-      {
-        name: "To approve, 2",
-        chip: "To approve",
-        shown: ["Needs a category", "Pencilled in"],
-      },
-      {
-        name: "Possible transfers, 1",
-        chip: "Possible transfers",
+        pill: pills.transfers,
         shown: ["Moved to savings", "Arrived from current"],
       },
     ];
-    for (const { name, chip, shown } of cases) {
-      const pill = strip.getByRole("button", { name });
-      const remove = page.getByRole("button", {
-        name: `Remove filter: ${chip}`,
-      });
+    for (const { pill, shown } of cases) {
       await expect(pill).toHaveAttribute("aria-pressed", "false");
       await expect(filed).toHaveCount(1);
 
       await pill.click();
       await expect(pill).toHaveAttribute("aria-pressed", "true");
-      await expect(remove).toBeVisible();
+      // The lit pill alone says it is on: no chip, and not in the badge.
+      await expect(page.getByLabel("Active filters")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Filters" })).toBeVisible();
       await expect(filed).toHaveCount(0);
       for (const description of shown) {
         await expect(page.locator("tr", { hasText: description })).toHaveCount(
           1,
         );
       }
+      // Every pill still counts the whole ledger, not the rows on screen.
+      for (const other of Object.values(pills)) {
+        await expect(other).toBeVisible();
+      }
 
       await pill.click();
       await expect(pill).toHaveAttribute("aria-pressed", "false");
-      await expect(remove).toHaveCount(0);
       await expect(filed).toHaveCount(1);
     }
+
+    // Set from the drawer's side (the same param), the pill is lit just the
+    // same; a drawer filter beside it keeps its chip and its badge count, and
+    // the pills still count the whole ledger.
+    await page.goto(`/transactions?check=1&acct=${savings.id}`);
+    await expect(pills.toApprove).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("button", { name: "Filters (1 active)" }),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel("Active filters").getByRole("listitem"),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole("button", { name: "Remove filter: Strip Savings" }),
+    ).toBeVisible();
+    for (const other of Object.values(pills)) {
+      await expect(other).toBeVisible();
+    }
+
+    // The drawer's Clear all still clears it.
+    await page.getByRole("button", { name: "Filters (1 active)" }).click();
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await expect(pills.toApprove).toHaveAttribute("aria-pressed", "false");
+    await expect(filed).toHaveCount(1);
   });
 
   // Layout, so every engine runs it. Neither a selection nor a count growing
@@ -382,6 +403,19 @@ test.describe("Show strip of quick filters", () => {
     await expect(
       strip.getByRole("button", { name: "Uncategorised, 1,234" }),
     ).toBeVisible();
+    expect(await layout()).toEqual(unmoved);
+
+    // A lit pill is the only sign its filter is on, so with one lit the strip
+    // stays through a selection, still in place.
+    await page.goto("/transactions?uncat=1");
+    await page
+      .getByRole("checkbox", { name: /^Select Unfiled / })
+      .first()
+      .check();
+    await expect(strip).toBeVisible();
+    await expect(
+      strip.getByRole("button", { name: "Uncategorised, 1,234" }),
+    ).toHaveAttribute("aria-pressed", "true");
     expect(await layout()).toEqual(unmoved);
   });
 });

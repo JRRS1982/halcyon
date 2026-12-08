@@ -2,27 +2,19 @@
 // with the URL patch that removes it. The drawer's badge count and the chip
 // row both read from here, so the number can never disagree with the chips.
 //
-// Deliberately excludes the search box, which has a visible control of its own
-// in the controls card: a chip for it would be a second representation of the
-// same state, drifting from the first. "Uncategorized" *is* included, because
-// it moved into the drawer — invisible state that hides rows is exactly what
-// the chips exist to prevent.
+// Deliberately excludes the search box and the three Show-strip settings
+// (Uncategorised, To approve, Possible transfers), which each have a visible
+// control of their own in the controls card: the search input, and a lit pill.
+// A chip for them would be a second representation of the same state,
+// drifting from the first. Every other drawer filter is here, because
+// invisible state that hides rows is exactly what the chips exist to prevent.
 
 import { MONTH_LABELS_SHORT } from "@/lib/budget/period";
 import { humanDate } from "@/lib/date/humanDate";
 import type { LedgerUrlQuery } from "./pagination";
 
 export type ActiveFilter = {
-  key:
-    | "uncategorized"
-    | "toCheck"
-    | "possibleTransfers"
-    | "hiddenPairs"
-    | "date"
-    | "account"
-    | "category"
-    | "amount"
-    | "counted";
+  key: "hiddenPairs" | "date" | "account" | "category" | "amount" | "counted";
   label: string;
   /** The searchParams patch that clears this filter. */
   clear: Record<string, null>;
@@ -60,30 +52,6 @@ export function activeFilters(
   lookup: FilterLookup,
 ): ActiveFilter[] {
   const filters: ActiveFilter[] = [];
-
-  if (query.onlyUncategorized) {
-    filters.push({
-      key: "uncategorized",
-      label: "Uncategorised",
-      clear: { uncat: null },
-    });
-  }
-
-  if (query.onlyToCheck) {
-    filters.push({
-      key: "toCheck",
-      label: "To approve",
-      clear: { check: null },
-    });
-  }
-
-  if (query.possibleTransfers) {
-    filters.push({
-      key: "possibleTransfers",
-      label: "Possible transfers",
-      clear: { pairs: null, hidden: null },
-    });
-  }
 
   if (query.showHiddenPairs) {
     filters.push({

@@ -247,3 +247,27 @@ test.describe("Category picker while the page scrolls", () => {
     await expect(popover).toBeHidden();
   });
 });
+
+// A lit Show pill is the only sign its filter is on, so on the narrowest
+// phone it must be on screen, not scrolled out of sight inside the strip —
+// the last pill included.
+test.describe("Show strip on a narrow phone", () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+
+  for (const [param, name] of [
+    ["uncat=1", /^Uncategorised, /],
+    ["check=1", /^To approve, /],
+    ["pairs=1", /^Possible transfers, /],
+    ["pairs=1&hidden=1", /^Possible transfers, /],
+  ] as const) {
+    test(`?${param} leaves its lit pill in view`, async ({ page }) => {
+      await signIn(page);
+      await page.goto(`/transactions?${param}`);
+      const pill = page
+        .getByRole("group", { name: "Show" })
+        .getByRole("button", { name });
+      await expect(pill).toHaveAttribute("aria-pressed", "true");
+      await expect(pill).toBeInViewport({ ratio: 1 });
+    });
+  }
+});

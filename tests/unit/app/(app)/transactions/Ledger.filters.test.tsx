@@ -90,13 +90,21 @@ describe("ledger filter chips and badge", () => {
     expect(within(chips).getByText("Savings")).toBeInTheDocument();
   });
 
-  test("the search box is not counted as a filter, but uncategorized is", () => {
-    // The search has its own control in the card; uncategorized moved into
-    // the drawer, so the badge is the only thing that reports it.
-    renderLedger("q=tesco");
+  test("neither the search box nor a lit Show pill is counted as a filter", () => {
+    // Each has its own visible control in the card — the search input, and
+    // the lit pill — so the badge and the chips would only say it twice.
+    renderLedger("q=tesco&uncat=1&check=1");
     expect(screen.getByRole("button", { name: "Filters" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Active filters")).not.toBeInTheDocument();
+    const strip = screen.getByRole("group", { name: "Show" });
+    expect(
+      within(strip).getByRole("button", { name: /^Uncategorised, / }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(strip).getByRole("button", { name: /^To approve, / }),
+    ).toHaveAttribute("aria-pressed", "true");
 
-    renderLedger("q=tesco&uncat=1");
+    renderLedger(`uncat=1&acct=${SAVINGS}`);
     expect(
       screen.getByRole("button", { name: "Filters (1 active)" }),
     ).toBeInTheDocument();

@@ -804,8 +804,14 @@ type Undo =
   | { kind: "rows"; changes: RowChange[] };
 
 // What an action reports back: a sentence (after a bold lead, when it names
-// the rows), and what Undo reverses.
-type Notice = { lead?: string; text: string; undo: Undo | null };
+// the rows), and what Undo reverses. A category change also offers Keep,
+// named for what it keeps.
+type Notice = {
+  lead?: string;
+  text: string;
+  keepLabel?: string;
+  undo: Undo | null;
+};
 
 // How long a changed row stays green.
 const FRESH_MS = 900;
@@ -964,7 +970,7 @@ export function Ledger({
   if (kept.view !== view) setKept({ view, ids: [] });
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
 
-  const { onlyUncategorized, sortColumn, sortDir } = query;
+  const { sortColumn, sortDir } = query;
   // The possible-transfers view: rows come in pairs, and the page is pairs.
   const pairs = page.pairs;
   const isPairView = pairs !== null;
@@ -1022,6 +1028,13 @@ export function Ledger({
     accounts: [...transferAccounts, ...filterNames.accounts],
     categories: [...categories, ...filterNames.categories],
   });
+
+  const quickFilters = quickFilterViews(query, quickFilterCounts);
+  // Whether anything beyond the search narrows the ledger: a chip, or a lit
+  // Show pill other than Possible transfers, which is a view of its own.
+  const isNarrowed =
+    chips.length > 0 ||
+    quickFilters.some((f) => f.isPressed && f.key !== "possibleTransfers");
 
   // Nets the rows on screen, not every matching row — and says which it is,
   // so a partial sum can never read as a grand total.
@@ -1644,6 +1657,13 @@ export function Ledger({
   };
   undoRef.current = onUndo;
 
+  // Keep: accepts the change and closes the notice now rather than at the end
+  // of its countdown.
+  const onKeep = () => {
+    setNotice(null);
+    setNoticeHeld(false);
+  };
+
   const pairActions =
     selectedPairs.length === 0 ? null : query.showHiddenPairs ? (
       <Button type="button" onClick={onUnhidePairs}>
@@ -1896,9 +1916,9 @@ export function Ledger({
           updateParams({ ...chip.clear, page: null }, "replace")
         }
         onOpenFilters={() => setFiltersOpen(true)}
-        quickFilters={quickFilterViews(chips, quickFilterCounts)}
+        quickFilters={quickFilters}
         onToggleQuickFilter={(key) =>
-          updateParams(quickFilterPatch(key, chips), "replace")
+          updateParams(quickFilterPatch(key, query), "replace")
         }
         selectedCount={selected.size}
         onClearSelection={() => setSelected(new Set())}
@@ -1956,9 +1976,9 @@ export function Ledger({
               transactions are gone". */}
           {query.showHiddenPairs ? (
             "No hidden pairs."
-          ) : isPairView && !search && chips.length === 1 ? (
+          ) : isPairView && !search && !isNarrowed ? (
             "No possible transfers: no two rows in different accounts cancel each other out."
-          ) : onlyUncategorized || search || chips.length > 0 ? (
+          ) : search || isNarrowed ? (
             "No transactions match."
           ) : (
             <>
@@ -2132,6 +2152,16 @@ export function Ledger({
                 {notice.lead ? " " : null}
                 {notice.text}
               </ToastText>
+              {notice.undo && notice.keepLabel ? (
+                <Button
+                  variant="text"
+                  type="button"
+                  onClick={onKeep}
+                  aria-label={notice.keepLabel}
+                >
+                  Keep
+                </Button>
+              ) : null}
               {notice.undo ? (
                 <Button
                   variant="outline"

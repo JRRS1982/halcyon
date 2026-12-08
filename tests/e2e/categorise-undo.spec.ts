@@ -98,6 +98,29 @@ test.describe("Undo after categorising", () => {
     ).toBeVisible();
   });
 
+  // Keep is the quiet way out: it accepts the change and closes the message
+  // at once, rather than waiting out the countdown.
+  test("Keep closes the message and leaves the change in place", async ({
+    page,
+    db,
+  }) => {
+    await seedRows(page, db);
+    await page.goto("/transactions?uncat=1");
+    await fileAsGroceries(page, SHOP);
+    await expect(notice(page)).toContainText(`${SHOP} → Groceries`);
+
+    await notice(page)
+      .getByRole("button", { name: `Keep ${SHOP} as Groceries` })
+      .click();
+    await expect(notice(page)).toBeEmpty();
+    await expect(notice(page)).toBeAttached();
+
+    await page.goto("/transactions");
+    await expect(
+      ledgerRow(page, SHOP).getByRole("button", { name: /Groceries/ }),
+    ).toBeVisible();
+  });
+
   test("Ctrl/Cmd+Z undoes while the message is showing", async ({
     page,
     db,
