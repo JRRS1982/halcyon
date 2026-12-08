@@ -114,6 +114,7 @@ describe("changeNotice", () => {
     expect(changeNotice(["TESCO STORES 3021"], "Groceries")).toEqual({
       lead: "TESCO STORES 3021",
       text: "→ Groceries",
+      keepLabel: "Keep TESCO STORES 3021 as Groceries",
     });
   });
 
@@ -121,6 +122,7 @@ describe("changeNotice", () => {
     expect(changeNotice(["A", "B", "C"], "Transfer to Savings")).toEqual({
       lead: "3 rows",
       text: "→ Transfer to Savings",
+      keepLabel: "Keep 3 rows as Transfer to Savings",
     });
   });
 });

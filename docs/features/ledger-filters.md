@@ -1,11 +1,11 @@
 # Ledger filters: a drawer, a badge, and the chips that undo it
 
-**What:** Six filters (date range, account, category, amount, uncategorised, to approve) in a drawer beside the search box, plus a Possible transfers view that pairs rows cancelling out across accounts; every active filter shows as a removable chip.  
+**What:** Six filters (date range, account, category, amount, uncategorised, to approve) in a drawer beside the search box, plus a Possible transfers view that pairs rows cancelling out across accounts; every active filter shows, as a lit Show pill or a removable chip.  
 **Key points:**
 - All filter state lives in the URL — shareable, bookmarkable, back-button aware
 - Amount filter matches magnitude (absolute value), not sign — £50 matches both debit and credit
-- The drawer badge shows the count of active non-search filters
-- A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, with the user's whole-ledger count
+- The drawer badge counts the chips: active filters other than the search and the Show pills
+- A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, with the user's whole-ledger count; a lit pill is the only sign its filter is on
 - `ledgerWhere()` in `src/lib/transactions/` is the single pure predicate composing all filters
 - Possible transfers are found on read across every row, shown pair by pair, and never change a total
 - Each pair's transfer is suggested in pencil and approved in one click; a second click puts the rows back
@@ -42,9 +42,9 @@ parameterised SQL lookup fenced on the user, and passes the ids it finds into
 `ledgerWhere`, which stays a pure function and still wraps them in the user's
 own filter. It is the one filter that stays outside the drawer — it is
 a single gesture, it is debounced, and the controls card gives it a permanent
-home. Everything else, both status toggles included, lives in the drawer and
-reports itself as a chip. *Uncategorised only*, *To approve only* and *Possible
-transfers* also have one-click pills in the Show strip — see
+home. Everything else lives in the drawer and reports itself on the card.
+*Uncategorised only*, *To approve only* and *Possible transfers* do so as a lit
+pill in the Show strip, every other filter as a chip — see
 [Quick filters](#quick-filters).
 
 ## Counted in budget
@@ -106,9 +106,12 @@ stated twice and drift:
   patch that clears it. The badge count is its `.length` and the chip row is
   its contents, so the badge can never claim more filters than the chips show.
 
-`uncat` and `check` are in that list because they live in the drawer: invisible
-state that hides rows is exactly what the chips exist to prevent. The search box is the
-one exclusion, since its own input already shows it.
+Every drawer filter is in that list except `uncat`, `check` and `pairs`:
+invisible state that hides rows is exactly what the chips exist to prevent, and
+those three are not invisible, since each lights its own pill in the Show strip.
+The search box is excluded too, since its own input already shows it. The
+hidden-pairs view (`hidden`) keeps its chip, and its pill (Possible transfers)
+stays lit.
 
 A filter pointing at a since-deleted account or category keeps its chip,
 labelled `Unknown account`. An invisible filter that silently hides rows is
@@ -126,7 +129,7 @@ rather than waiting to surprise the next person who opens it.
 `Clear all` clears every drawer filter — `uncat`, `check`, and `pairs` with
 its `hidden` view included — and the budget's `counted` filter, and
 deliberately leaves `q` alone: it clears every
-filter the badge counts.
+filter the badge counts, and every lit pill.
 
 ## Two contradictions the URL can express and the UI cannot
 
@@ -302,8 +305,8 @@ tab-hunt away. One click sends at most `MAX_PAIRS_PER_ACTION` (250) pairs.
 | [`src/lib/transactions/possibleTransfers.ts`](../../src/lib/transactions/possibleTransfers.ts) | candidate rows → pairs, dismissals, warnings, suggestions, approval rules |
 | [`src/lib/transactions/dismissWithinCap.ts`](../../src/lib/transactions/dismissWithinCap.ts) | the one writer of dismissals: prune, cap, store |
 | [`src/app/(app)/transactions/PairSummary.tsx`](../../src/app/(app)/transactions/PairSummary.tsx) | a pair's summary line, its bracket and its Approve transfer button |
-| [`src/lib/transactions/activeFilters.ts`](../../src/lib/transactions/activeFilters.ts) | query → chips + badge count |
-| [`src/lib/transactions/quickFilters.ts`](../../src/lib/transactions/quickFilters.ts) | chips + counts → the Show strip's pills, and each one's URL patch |
+| [`src/lib/transactions/activeFilters.ts`](../../src/lib/transactions/activeFilters.ts) | query → chips + badge count (not the Show pills) |
+| [`src/lib/transactions/quickFilters.ts`](../../src/lib/transactions/quickFilters.ts) | query + counts → the Show strip's pills, and each one's URL patch |
 | [`src/lib/transactions/filterDraft.ts`](../../src/lib/transactions/filterDraft.ts) | the drawer's draft ↔ URL params |
 | [`src/lib/transactions/dateRanges.ts`](../../src/lib/transactions/dateRanges.ts) | the one-tap presets, on an injected `today` |
 | [`src/app/(app)/transactions/FilterDrawer.tsx`](../../src/app/(app)/transactions/FilterDrawer.tsx) | the drawer, on the shared `Drawer` chrome |
@@ -355,18 +358,22 @@ drawer's settings do.
 
 A pill is not a second filter. It is the drawer's own param:
 
-- **Pressed** is read off the active-filter chips, so it is pressed exactly
-  when its chip shows. Removing the chip, or unticking the drawer's setting,
-  un-presses it.
-- **Unpressing** applies that chip's own `clear`, so it clears what the chip
-  would and nothing else (Possible transfers also leaves the hidden-pairs
-  view). Both directions go back to page one.
+- **Lit** is read off the URL, so it is lit whenever its param is set, whether
+  the pill or the drawer set it. Unticking the drawer's setting, or the
+  drawer's `Clear all`, un-lights it.
+- **The lit pill is the only sign.** It has no chip and is not in the Filters
+  badge: a chip would say the same thing twice, and the badge would count
+  something the chip row does not show. Other filters keep their chips.
+- **Unpressing** clears its own param and nothing else (Possible transfers
+  also leaves the hidden-pairs view). Both directions go back to page one.
 
 A unit test round-trips each pill's param through the drawer's own
 `draftFrom`/`paramsFrom` (`filterDraft.ts`), so the two cannot drift.
 
 **Counts are the whole ledger's**, not the current query's: they do not
-shrink as other filters narrow the rows. All three are fenced on the user and
+shrink as other filters narrow the rows, a lit pill included. With To approve
+lit, Uncategorised still counts every row with no category, the number pressing
+it alone would show. All three are fenced on the user and
 run in the page's `Promise.all`, beside the page query, so the strip renders
 with the page. The pairing behind Possible transfers is a self-join over the
 whole ledger, and under `?pairs=1` one render needs it twice (the count and
@@ -385,12 +392,16 @@ name is constant (`To approve, 15`) and `aria-pressed` carries the state.
 Counts use tabular figures, so a changing number barely moves the pill.
 
 **It never moves the table.** The strip is always mounted. While rows are
-selected it is hidden (`inert`, `visibility: hidden`) but keeps its height,
-as `Filters` steps aside. At phone width it stays one line and scrolls
-sideways inside itself; the page never gets wider than the screen.
+selected and no pill is lit it is hidden (`inert`, `visibility: hidden`) but
+keeps its height, as `Filters` steps aside. With a pill lit it stays: that pill
+is the only sign its filter is on. At phone width it stays one line and
+scrolls sideways inside itself; the page never gets wider than the screen.
+Because a lit pill could then sit out of sight, the strip scrolls itself to
+show its lit pills (all of them when they fit, else the first) whenever which
+ones are lit changes.
 
-Adding a pill is one entry in `QUICK_FILTERS`, keyed to its chip, plus its
-count from the server.
+Adding a pill is one entry in `QUICK_FILTERS` (its param, its `clear` and how
+it reads the query) plus its count from the server.
 
 ## The table's own chrome
 

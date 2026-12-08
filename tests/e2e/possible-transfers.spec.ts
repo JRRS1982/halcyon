@@ -119,6 +119,11 @@ const selectPair = async (page: import("@playwright/test").Page) => {
   }).toPass({ timeout: 15_000 });
 };
 
+const transfersPill = (page: import("@playwright/test").Page) =>
+  page
+    .getByRole("group", { name: "Show" })
+    .getByRole("button", { name: /^Possible transfers, / });
+
 test.describe("possible transfers", () => {
   test.beforeEach(({ browserName }) => {
     test.skip(browserName !== "chromium", "journey runs on chromium only");
@@ -135,9 +140,7 @@ test.describe("possible transfers", () => {
     await expect(
       page.getByText(/Everyday → Rainy Day · .*1 day apart/),
     ).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Remove filter: Possible transfers" }),
-    ).toBeVisible();
+    await expect(transfersPill(page)).toHaveAttribute("aria-pressed", "true");
 
     await selectPair(page);
     await withServerAction(page, () =>
@@ -258,6 +261,13 @@ test.describe("possible transfers", () => {
     );
     await expect.poll(() => db.dismissedTransferPair.count()).toBe(0);
     await expect(pairCheckbox(page)).toBeVisible();
+
+    // The hidden-pairs view is a Possible transfers view too, so its pill is
+    // lit there: nothing narrows the ledger out of sight.
+    await page.goto("/transactions?pairs=1&hidden=1");
+    await expect(page.getByText("No hidden pairs.")).toBeVisible();
+    await expect(transfersPill(page)).toBeVisible();
+    await expect(transfersPill(page)).toHaveAttribute("aria-pressed", "true");
   });
 });
 

@@ -11,7 +11,7 @@
 // solves that jump without the dead row.
 "use client";
 
-import type { ReactNode, RefObject } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import styled from "styled-components";
 import { Button } from "@/components/ui/Button";
 import { hoverFill, reach } from "@/lib/pointer";
@@ -213,6 +213,28 @@ const ChipRemove = styled.button`
   ${reach}
 `;
 
+// On a phone the strip is wider than the screen and scrolls sideways, so a lit
+// pill could sit out of sight — and a lit pill is the only sign its filter is
+// on. Scrolls the strip so its lit pills show: all of them when they fit,
+// otherwise the first.
+function revealLitPills(strip: HTMLElement) {
+  const lit = strip.querySelectorAll('[aria-pressed="true"]');
+  const first = lit[0]?.getBoundingClientRect();
+  const last = lit[lit.length - 1]?.getBoundingClientRect();
+  if (!first || !last) return;
+  // Clear of the edge, so a lit pill never sits flush against the clip and
+  // reads as cut off.
+  const margin = 8;
+  const view = strip.getBoundingClientRect();
+  const left = view.left + margin;
+  const right = view.right - margin;
+  const end =
+    last.right - first.left <= right - left ? last.right : first.right;
+  // Bring the end into view, then make sure that did not push the first out.
+  const shift = Math.min(Math.max(end - right, 0), first.left - left);
+  strip.scrollLeft += shift;
+}
+
 export function LedgerControls({
   search,
   searchRef,
@@ -252,6 +274,20 @@ export function LedgerControls({
   categorizer: ReactNode;
 }) {
   const hasSelection = selectedCount > 0;
+  // A lit pill is the only sign its filter is on, so the strip steps aside for
+  // a selection only when none is lit.
+  const isStripHidden =
+    hasSelection && !quickFilters.some((filter) => filter.isPressed);
+
+  const stripRef = useRef<HTMLDivElement>(null);
+  const litKeys = quickFilters
+    .filter((filter) => filter.isPressed)
+    .map((filter) => filter.key)
+    .join();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-reveal only when which pills are lit changes, not on every render.
+  useLayoutEffect(() => {
+    if (stripRef.current) revealLitPills(stripRef.current);
+  }, [litKeys]);
 
   return (
     <Card aria-label="Ledger controls">
@@ -305,10 +341,11 @@ export function LedgerControls({
       </Row>
 
       <Strip
+        ref={stripRef}
         role="group"
         aria-label="Show"
-        aria-hidden={hasSelection || undefined}
-        inert={hasSelection}
+        aria-hidden={isStripHidden || undefined}
+        inert={isStripHidden}
       >
         {/* aria-hidden: the group is already named Show. */}
         <StripLabel aria-hidden="true">Show</StripLabel>

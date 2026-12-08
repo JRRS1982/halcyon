@@ -79,6 +79,7 @@ import type {
   SortDir,
 } from "@/lib/transactions/server";
 import { ledgerFooter, pairFooter } from "@/lib/transactions/totals";
+import { visuallyHidden } from "@/lib/visuallyHidden";
 import {
   bulkDeleteTransactions,
   bulkSetTransactionCategory,
@@ -720,8 +721,10 @@ const NoticeRegion = styled.div`
   }
 `;
 
-// What an action did, and the Undo for it while there is one.
-const Toast = styled.div`
+// What an action did, and the Undo for it while there is one. Always mounted,
+// because the message inside it is the live region; with no notice it is
+// hidden from sight but stays in the accessibility tree.
+const Toast = styled.div<{ $isOpen: boolean }>`
   display: grid;
   gap: ${({ theme }) => theme.spacing.sm};
   padding: ${({ theme }) => theme.spacing.md}
@@ -733,13 +736,24 @@ const Toast = styled.div`
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
   font-size: 14px;
   color: ${({ theme }) => theme.colors.ink};
-  ${appear}
+  ${({ $isOpen }) => ($isOpen ? appear : visuallyHidden)}
 `;
 
 const ToastLine = styled.div`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.md};
+`;
+
+// Undo and Keep share one size, the touch minimum under a finger: Keep looks
+// lighter (words, no box) but is as easy to hit.
+const ToastButton = styled(Button)`
+  padding-left: ${({ theme }) => theme.spacing.lg};
+  padding-right: ${({ theme }) => theme.spacing.lg};
+
+  @media (pointer: coarse) {
+    min-height: 44px;
+  }
 `;
 
 const ToastText = styled.span`
@@ -804,8 +818,14 @@ type Undo =
   | { kind: "rows"; changes: RowChange[] };
 
 // What an action reports back: a sentence (after a bold lead, when it names
-// the rows), and what Undo reverses.
-type Notice = { lead?: string; text: string; undo: Undo | null };
+// the rows), and what Undo reverses. A category change also offers Keep,
+// named for what it keeps.
+type Notice = {
+  lead?: string;
+  text: string;
+  keepLabel?: string;
+  undo: Undo | null;
+};
 
 // How long a changed row stays green.
 const FRESH_MS = 900;
@@ -932,6 +952,7 @@ export function Ledger({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const toastRef = useRef<HTMLDivElement>(null);
   // The search value we last asked the URL for — see the sync effect below.
   const sentSearchRef = useRef(query.search);
   // Which row's detail panel (kept import columns + editable note) is open.
@@ -964,7 +985,7 @@ export function Ledger({
   if (kept.view !== view) setKept({ view, ids: [] });
   const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
 
-  const { onlyUncategorized, sortColumn, sortDir } = query;
+  const { sortColumn, sortDir } = query;
   // The possible-transfers view: rows come in pairs, and the page is pairs.
   const pairs = page.pairs;
   const isPairView = pairs !== null;
@@ -1022,6 +1043,13 @@ export function Ledger({
     accounts: [...transferAccounts, ...filterNames.accounts],
     categories: [...categories, ...filterNames.categories],
   });
+
+  const quickFilters = quickFilterViews(query, quickFilterCounts);
+  // Whether anything beyond the search narrows the ledger: a chip, or a lit
+  // Show pill other than Possible transfers, which is a view of its own.
+  const isNarrowed =
+    chips.length > 0 ||
+    quickFilters.some((f) => f.isPressed && f.key !== "possibleTransfers");
 
   // Nets the rows on screen, not every matching row — and says which it is,
   // so a partial sum can never read as a grand total.
@@ -1618,6 +1646,21 @@ export function Ledger({
     });
   };
 
+  // Closing the notice from one of its buttons would drop focus to the page.
+  // It goes to the category box of the first changed row still on screen,
+  // else the search box. Ctrl+Z from elsewhere leaves focus where it is.
+  const returnFocus = (rowIds: string[]) => {
+    if (!toastRef.current?.contains(document.activeElement)) return;
+    const categoryBox = rowIds
+      .map((id) =>
+        document.querySelector<HTMLElement>(
+          `tr[data-row-id="${id}"] [data-category-cell] button`,
+        ),
+      )
+      .find((box) => box !== null);
+    (categoryBox ?? searchRef.current)?.focus();
+  };
+
   // Undo: unhides the pairs "Not a transfer" hid, or puts back the rows a
   // category change touched. Rows change when the server answers, not
   // before: a row changed since keeps its newer change, and the notice says
@@ -1625,6 +1668,11 @@ export function Ledger({
   const onUndo = () => {
     const undo = notice?.undo;
     if (!undo) return;
+    returnFocus(
+      undo.kind === "rows"
+        ? undo.changes.map(({ id }) => id)
+        : undo.pairs.flatMap(({ outId, inId }) => [outId, inId]),
+    );
     setNotice(null);
     setNoticeHeld(false);
     if (undo.kind === "pairs") {
@@ -1643,6 +1691,15 @@ export function Ledger({
     });
   };
   undoRef.current = onUndo;
+
+  // Keep: accepts the change and closes the notice now rather than at the end
+  // of its countdown.
+  const onKeep = () => {
+    const undo = notice?.undo;
+    if (undo?.kind === "rows") returnFocus(undo.changes.map(({ id }) => id));
+    setNotice(null);
+    setNoticeHeld(false);
+  };
 
   const pairActions =
     selectedPairs.length === 0 ? null : query.showHiddenPairs ? (
@@ -1714,6 +1771,7 @@ export function Ledger({
   ) => (
     <Fragment key={tx.id}>
       <Row
+        data-row-id={tx.id}
         $leaving={leavingIds.has(tx.id)}
         $isOpen={expandedId === tx.id}
         $isFresh={freshIds.has(tx.id)}
@@ -1740,6 +1798,7 @@ export function Ledger({
         </Amount>
         <Td onClick={(e) => e.stopPropagation()}>
           <CategoryCell
+            data-category-cell
             $isSettled={isSettled(tx.id)}
             $pencilled={
               suggestion !== null ||
@@ -1896,9 +1955,9 @@ export function Ledger({
           updateParams({ ...chip.clear, page: null }, "replace")
         }
         onOpenFilters={() => setFiltersOpen(true)}
-        quickFilters={quickFilterViews(chips, quickFilterCounts)}
+        quickFilters={quickFilters}
         onToggleQuickFilter={(key) =>
-          updateParams(quickFilterPatch(key, chips), "replace")
+          updateParams(quickFilterPatch(key, query), "replace")
         }
         selectedCount={selected.size}
         onClearSelection={() => setSelected(new Set())}
@@ -1956,9 +2015,9 @@ export function Ledger({
               transactions are gone". */}
           {query.showHiddenPairs ? (
             "No hidden pairs."
-          ) : isPairView && !search && chips.length === 1 ? (
+          ) : isPairView && !search && !isNarrowed ? (
             "No possible transfers: no two rows in different accounts cancel each other out."
-          ) : onlyUncategorized || search || chips.length > 0 ? (
+          ) : search || isNarrowed ? (
             "No transactions match."
           ) : (
             <>
@@ -2117,42 +2176,59 @@ export function Ledger({
         </Pagination>
       )}
 
-      <NoticeRegion role="status" aria-live="polite">
-        {notice && (
-          <Toast
-            key={notice.id}
-            onMouseEnter={() => setNoticeHeld(true)}
-            onMouseLeave={() => setNoticeHeld(false)}
-            onFocus={() => setNoticeHeld(true)}
-            onBlur={() => setNoticeHeld(false)}
-          >
-            <ToastLine>
-              <ToastText>
-                {notice.lead ? <strong>{notice.lead}</strong> : null}
-                {notice.lead ? " " : null}
-                {notice.text}
-              </ToastText>
-              {notice.undo ? (
-                <Button
-                  variant="outline"
-                  type="button"
-                  onClick={onUndo}
-                  aria-keyshortcuts="Control+Z Meta+Z"
-                >
-                  Undo
-                </Button>
+      <NoticeRegion>
+        <Toast
+          ref={toastRef}
+          data-ledger-notice
+          $isOpen={notice !== null}
+          onMouseEnter={() => setNoticeHeld(true)}
+          onMouseLeave={() => setNoticeHeld(false)}
+          onFocus={() => setNoticeHeld(true)}
+          onBlur={() => setNoticeHeld(false)}
+        >
+          <ToastLine>
+            {/* The live region holds the message alone, so the buttons
+                beside it are not read out with it. Each notice is a new
+                element in it, so a repeated sentence is announced again. */}
+            <ToastText role="status" aria-live="polite">
+              {notice ? (
+                <span key={notice.id}>
+                  {notice.lead ? <strong>{notice.lead}</strong> : null}
+                  {notice.lead ? " " : null}
+                  {notice.text}
+                </span>
               ) : null}
-            </ToastLine>
-            {notice.undo ? (
-              <>
-                <Countdown aria-hidden $isPaused={isNoticeHeld} />
-                <KeyHint aria-hidden>
-                  <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> also undoes
-                </KeyHint>
-              </>
+            </ToastText>
+            {notice?.undo ? (
+              <ToastButton
+                variant="outline"
+                type="button"
+                onClick={onUndo}
+                aria-keyshortcuts="Control+Z Meta+Z"
+              >
+                Undo
+              </ToastButton>
             ) : null}
-          </Toast>
-        )}
+            {notice?.undo && notice.keepLabel ? (
+              <ToastButton
+                variant="text"
+                type="button"
+                onClick={onKeep}
+                aria-label={notice.keepLabel}
+              >
+                Keep
+              </ToastButton>
+            ) : null}
+          </ToastLine>
+          {notice?.undo ? (
+            <>
+              <Countdown key={notice.id} aria-hidden $isPaused={isNoticeHeld} />
+              <KeyHint aria-hidden>
+                <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> also undoes
+              </KeyHint>
+            </>
+          ) : null}
+        </Toast>
       </NoticeRegion>
 
       {confirmDelete && (

@@ -1,6 +1,6 @@
 // The quick filters are one-click shortcuts to filters the drawer also holds.
-// If they read their state from anywhere but the chips, a user could see a
-// pill pressed while the chip row says the ledger is unfiltered.
+// A lit pill is the only sign its filter is on (it has no chip), so if it read
+// its state from anywhere but the URL, rows could be hidden with nothing lit.
 
 import { activeFilters } from "@/lib/transactions/activeFilters";
 import { draftFrom, paramsFrom } from "@/lib/transactions/filterDraft";
@@ -15,11 +15,11 @@ import {
 const ACCOUNT = "11111111-1111-1111-1111-111111111111";
 const CATEGORY = "22222222-2222-2222-2222-222222222222";
 
+const queryFor = (params: Record<string, string>) =>
+  parseLedgerSearchParams(params);
+
 const chipsFor = (params: Record<string, string>) =>
-  activeFilters(parseLedgerSearchParams(params), {
-    accounts: [],
-    categories: [],
-  });
+  activeFilters(queryFor(params), { accounts: [], categories: [] });
 
 const COUNTS: QuickFilterCounts = {
   uncategorized: 12,
@@ -29,7 +29,7 @@ const COUNTS: QuickFilterCounts = {
 
 describe("quickFilterViews", () => {
   test("an unfiltered ledger shows the three pills unpressed, with their counts", () => {
-    expect(quickFilterViews(chipsFor({}), COUNTS)).toEqual([
+    expect(quickFilterViews(queryFor({}), COUNTS)).toEqual([
       {
         key: "uncategorized",
         label: "Uncategorised",
@@ -54,9 +54,9 @@ describe("quickFilterViews", () => {
     ]);
   });
 
-  test("each pill is pressed exactly when its own chip is showing", () => {
+  test("each pill is lit exactly when its own param is set", () => {
     const views = quickFilterViews(
-      chipsFor({ check: "1", pairs: "1" }),
+      queryFor({ check: "1", pairs: "1" }),
       COUNTS,
     );
     expect(views.map((v) => [v.key, v.isPressed])).toEqual([
@@ -69,7 +69,7 @@ describe("quickFilterViews", () => {
   // With transfers off the page has no pairs count to give, and the drawer
   // hides the toggle, so the pill goes too rather than reading 0.
   test("a pill with no count is not offered", () => {
-    const views = quickFilterViews(chipsFor({}), {
+    const views = quickFilterViews(queryFor({}), {
       ...COUNTS,
       possibleTransfers: null,
     });
@@ -77,7 +77,7 @@ describe("quickFilterViews", () => {
   });
 
   test("the count is formatted once, with grouping, for both name and text", () => {
-    const [view] = quickFilterViews(chipsFor({}), {
+    const [view] = quickFilterViews(queryFor({}), {
       ...COUNTS,
       uncategorized: 1234,
     });
@@ -87,17 +87,17 @@ describe("quickFilterViews", () => {
 
 describe("quickFilterPatch", () => {
   test("pressing it sets the drawer's own param and goes back to page one", () => {
-    expect(quickFilterPatch("uncategorized", chipsFor({ page: "3" }))).toEqual({
+    expect(quickFilterPatch("uncategorized", queryFor({ page: "3" }))).toEqual({
       uncat: "1",
       page: null,
     });
   });
 
-  test("pressing it again clears exactly what removing the chip clears", () => {
+  test("pressing it again clears its own param and leaves the other filters", () => {
     expect(
       quickFilterPatch(
         "uncategorized",
-        chipsFor({ uncat: "1", acct: ACCOUNT, cat: CATEGORY }),
+        queryFor({ uncat: "1", acct: ACCOUNT, cat: CATEGORY }),
       ),
     ).toEqual({ uncat: null, page: null });
   });
@@ -106,7 +106,7 @@ describe("quickFilterPatch", () => {
     expect(
       quickFilterPatch(
         "possibleTransfers",
-        chipsFor({ pairs: "1", hidden: "1" }),
+        queryFor({ pairs: "1", hidden: "1" }),
       ),
     ).toEqual({ pairs: null, hidden: null, page: null });
   });
@@ -119,19 +119,20 @@ describe.each(QUICK_FILTERS)(
   (filter) => {
     const query = parseLedgerSearchParams(filter.set);
 
-    test("its param shows its own chip", () => {
-      expect(chipsFor(filter.set).map((chip) => chip.key)).toEqual([
-        filter.key,
-      ]);
+    // The lit pill is the only sign the filter is on, so its param must
+    // light it, and must not also add a chip to the badge's count.
+    test("its param lights it and adds no chip", () => {
+      const views = quickFilterViews(query, COUNTS);
+      expect(views.find((v) => v.key === filter.key)?.isPressed).toBe(true);
+      expect(chipsFor(filter.set)).toEqual([]);
     });
 
     test("the drawer writes its param back unchanged", () => {
       expect(paramsFrom(draftFrom(query))).toMatchObject(filter.set);
     });
 
-    test("its chip's clear removes every param it sets", () => {
-      const [chip] = chipsFor(filter.set);
-      expect(Object.keys(chip?.clear ?? {})).toEqual(
+    test("its clear removes every param it sets", () => {
+      expect(Object.keys(filter.clear)).toEqual(
         expect.arrayContaining(Object.keys(filter.set)),
       );
     });

@@ -38,31 +38,20 @@ describe("activeFilters", () => {
     expect(chips({ q: "tesco" })).toEqual([]);
   });
 
-  test("uncategorized is a chip now that it lives inside the drawer", () => {
-    // It used to have a visible toggle of its own in the toolbar. Inside the
-    // drawer it is invisible state, and invisible state that hides rows is
-    // exactly what the chips exist to prevent.
-    expect(chips({ uncat: "1" })).toEqual([
-      { key: "uncategorized", label: "Uncategorised", clear: { uncat: null } },
-    ]);
-  });
-
-  test("possible transfers is a chip that also clears the hidden view", () => {
-    expect(chips({ pairs: "1" })).toEqual([
-      {
-        key: "possibleTransfers",
-        label: "Possible transfers",
-        clear: { pairs: null, hidden: null },
-      },
-    ]);
+  // Each of these has a lit Show pill of its own, so a chip for it would say
+  // the same thing twice, and the badge would count it twice over.
+  test.each([
+    ["Uncategorised", { uncat: "1" }],
+    ["To approve", { check: "1" }],
+    ["Possible transfers", { pairs: "1" }],
+  ])("%s shows as its lit pill, not a chip", (_label, params) => {
+    expect(chips(params)).toEqual([]);
   });
 
   test("showing hidden pairs is its own chip", () => {
-    expect(chips({ pairs: "1", hidden: "1" })[1]).toEqual({
-      key: "hiddenPairs",
-      label: "Hidden pairs",
-      clear: { hidden: null },
-    });
+    expect(chips({ pairs: "1", hidden: "1" })).toEqual([
+      { key: "hiddenPairs", label: "Hidden pairs", clear: { hidden: null } },
+    ]);
   });
 
   test("a closed date range reads as one chip", () => {
@@ -124,7 +113,6 @@ describe("activeFilters", () => {
       min: "10",
     });
     expect(result.map((c) => c.key)).toEqual([
-      "uncategorized",
       "date",
       "account",
       "category",

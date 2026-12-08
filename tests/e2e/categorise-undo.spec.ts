@@ -85,7 +85,7 @@ test.describe("Undo after categorising", () => {
     await expect(ledgerRow(page, COFFEE)).toHaveCount(1);
 
     await withServerAction(page, () =>
-      notice(page).getByRole("button", { name: "Undo" }).click(),
+      page.getByRole("button", { name: "Undo", exact: true }).click(),
     );
     await expect(notice(page)).toContainText(
       "Undone. The row is back as it was.",
@@ -95,6 +95,33 @@ test.describe("Undo after categorising", () => {
     await expect(ledgerRow(page, SHOP)).toHaveCount(1);
     await expect(
       ledgerRow(page, SHOP).getByRole("button", { name: /Uncategorised/ }),
+    ).toBeVisible();
+  });
+
+  // Keep is the quiet way out: it accepts the change and closes the message
+  // at once, rather than waiting out the countdown.
+  test("Keep closes the message and leaves the change in place", async ({
+    page,
+    db,
+  }) => {
+    await seedRows(page, db);
+    await page.goto("/transactions?uncat=1");
+    await fileAsGroceries(page, SHOP);
+    await expect(notice(page)).toContainText(`${SHOP} → Groceries`);
+
+    await page
+      .getByRole("button", { name: `Keep ${SHOP} as Groceries` })
+      .click();
+    await expect(notice(page)).toBeEmpty();
+    await expect(notice(page)).toBeAttached();
+    // Focus goes back to the row it changed, not to the page.
+    await expect(
+      ledgerRow(page, SHOP).getByRole("button", { name: /Groceries/ }),
+    ).toBeFocused();
+
+    await page.goto("/transactions");
+    await expect(
+      ledgerRow(page, SHOP).getByRole("button", { name: /Groceries/ }),
     ).toBeVisible();
   });
 
@@ -140,7 +167,7 @@ test.describe("Undo message on a phone", () => {
     await page.goto("/transactions?uncat=1");
     await fileAsGroceries(page, SHOP);
 
-    const toast = notice(page).locator("> div");
+    const toast = page.locator("[data-ledger-notice]");
     await expect(toast).toContainText(`${SHOP} → Groceries`);
     const box = await toast.boundingBox();
     if (!box) throw new Error("the message has no box");
@@ -148,6 +175,15 @@ test.describe("Undo message on a phone", () => {
     expect(box.x + box.width).toBeLessThanOrEqual(390 - 16 + 1);
     expect(box.width).toBeGreaterThan(390 - 2 * 16 - 2);
     expect(box.y + box.height).toBeLessThanOrEqual(844 - 16 + 1);
+
+    // Keep looks lighter than Undo but is as easy to hit.
+    const undo = await page
+      .getByRole("button", { name: "Undo", exact: true })
+      .boundingBox();
+    const keep = await page
+      .getByRole("button", { name: /^Keep / })
+      .boundingBox();
+    expect(keep?.height).toBeCloseTo(undo?.height ?? 0, 0);
 
     const { scrollWidth, clientWidth } = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
