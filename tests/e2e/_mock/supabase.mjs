@@ -99,6 +99,8 @@ const readJson = (req) =>
     req.on("error", reject);
   });
 
+let aiCalls = 0;
+
 const json = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json" });
   res.end(JSON.stringify(body));
@@ -139,6 +141,40 @@ const server = http.createServer(async (req, res) => {
       log(body ? "breach match" : "no breach match");
       res.writeHead(200, { "Content-Type": "text/plain" });
       return res.end(body);
+    }
+
+    // POST /v1/messages — Anthropic's Messages API, for AI category
+    // suggestions (ANTHROPIC_BASE_URL points here). Answers "greggs" with the
+    // category named "Takeaways & Fast Food" and every other merchant with
+    // null, in the structured-output shape the real API returns. Counts calls
+    // so a spec can assert that none were made; GET /_ai/calls reads the
+    // count and DELETE /_ai/calls resets it.
+    if (req.method === "POST" && url.pathname === "/v1/messages") {
+      aiCalls += 1;
+      const body = await readJson(req);
+      const prompt = JSON.parse(body.messages[0].content);
+      const takeaway = prompt.categories.find(
+        (c) => c.name === "Takeaways & Fast Food",
+      );
+      const suggestions = prompt.merchants.map((m) => ({
+        id: m.id,
+        ref: m.merchant === "greggs" && takeaway ? takeaway.ref : null,
+      }));
+      log(`ai suggestions for ${suggestions.length} merchants`);
+      return json(res, 200, {
+        id: `msg_mock_${aiCalls}`,
+        type: "message",
+        role: "assistant",
+        model: body.model,
+        content: [{ type: "text", text: JSON.stringify({ suggestions }) }],
+        stop_reason: "end_turn",
+        stop_sequence: null,
+        usage: { input_tokens: 1, output_tokens: 1 },
+      });
+    }
+    if (url.pathname === "/_ai/calls") {
+      if (req.method === "DELETE") aiCalls = 0;
+      return json(res, 200, { calls: aiCalls });
     }
 
     // POST /auth/v1/signup

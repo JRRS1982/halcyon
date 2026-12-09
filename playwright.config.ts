@@ -80,6 +80,10 @@ export default defineConfig({
         // And at the mock's /range/ handler instead of Have I Been Pwned, so
         // sign-up never depends on a third party's uptime mid-run.
         HIBP_RANGE_URL: `${mockSupabaseURL}/range/`,
+        // And at the mock's /v1/messages for AI category suggestions, with a
+        // dummy key so the Settings switch is offered. No real Anthropic call.
+        ANTHROPIC_API_KEY: "sk-ant-test-for-e2e",
+        ANTHROPIC_BASE_URL: mockSupabaseURL,
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
           "sb_publishable_test_anon_key_for_e2e",
         // src/lib/env.ts validates this at boot (via instrumentation.ts); the
