@@ -21,7 +21,7 @@ jest.mock("@/app/(app)/settings/actions", () => ({
 }));
 
 const DISCLOSURE =
-  "Sends merchant names (with numbers removed), whether money went in or out, and your category names to Anthropic, a US company, to suggest categories. Never amounts, dates, account names, your email, or payments to or from people.";
+  "Sends merchant names (with numbers removed), whether money went in or out, and your category names to Anthropic, a US company, to suggest categories. Never amounts, dates, account names or your email. Rows that look like payments to or from people are skipped, though a check like this can miss some.";
 
 const renderForm = (over: { isAiAvailable: boolean; enabled?: boolean }) =>
   render(

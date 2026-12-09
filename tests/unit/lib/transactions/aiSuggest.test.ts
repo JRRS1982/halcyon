@@ -67,6 +67,41 @@ describe("looksLikePersonalPayment", () => {
     expect(looksLikePersonalPayment({ description, extra: null })).toBe(false);
   });
 
+  // A bank often shows a payment to a friend as just their name.
+  test.each([
+    "JANE DOE",
+    "JOHN SMITH 1234",
+    "Sarah O'Neil",
+    "ALEX MORGAN",
+    "PRIYA PATEL REF 12",
+    "MOHAMMED ALI KHAN",
+  ])("treats the bare name %p as a person-to-person payment", (description) => {
+    expect(looksLikePersonalPayment({ description, extra: null })).toBe(true);
+  });
+
+  // The name rule needs a common first name and a short description, so a
+  // merchant that is two plain capitalised words still goes to the AI. Names
+  // that are also ordinary words (Will, Rose, Max, Jack) are not on the list.
+  test.each([
+    "BRITISH GAS",
+    "SHELL PETROL",
+    "ROSE GARDEN CAFE",
+    "MAX FASHIONS",
+    "JACK WILLS",
+    "PURE GYM",
+    "SARAH'S FLORIST",
+  ])("does not treat %p as a name", (description) => {
+    expect(looksLikePersonalPayment({ description, extra: null })).toBe(false);
+  });
+
+  // The accepted cost of a broad rule: a shop named after its founder is held
+  // back, and memory files it once the user has filed one.
+  test("holds back a merchant that is only a person's name", () => {
+    expect(
+      looksLikePersonalPayment({ description: "JOHN LEWIS", extra: null }),
+    ).toBe(true);
+  });
+
   // A kept CSV column such as Type: "FPO" marks the payment even when the
   // description is only a name the rules above cannot see.
   test("reads the payment type from kept CSV columns", () => {

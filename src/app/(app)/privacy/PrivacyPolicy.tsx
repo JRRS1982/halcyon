@@ -185,11 +185,12 @@ export function PrivacyPolicy() {
           removed, whether money went in or out, and the names of your
           categories and their budget sections. We never send amounts, dates,
           account names, your email address, or anything that identifies you. We
-          never send a transaction that looks like a payment to or from a person
-          — Faster Payments, transfers, standing orders, or a description that
-          is someone&rsquo;s name — so those are only ever suggested from your
-          own history. Even so, a merchant name can occasionally be a
-          person&rsquo;s name, for example a sole trader.
+          skip any transaction that looks like a payment to or from a person —
+          Faster Payments, transfers, standing orders, or a description that
+          reads as someone&rsquo;s name — so those are only ever suggested from
+          your own history. That is a pattern check, not a guarantee: a name it
+          does not recognise, or a sole trader trading under their own name, can
+          still be sent.
         </LegalBody>
         <LegalBody>
           Either way, a suggestion is shown in pencil, AI suggestions are marked
@@ -261,8 +262,9 @@ export function PrivacyPolicy() {
                 <td>
                   Merchant names with numbers removed, whether money went in or
                   out, and your category names — never amounts, dates, account
-                  names, your email, or payments to or from people. Anthropic
-                  does not use it to train its models.
+                  names or your email. Transactions that look like payments to
+                  or from people are skipped. Anthropic does not use it to train
+                  its models.
                 </td>
               </tr>
               <tr>

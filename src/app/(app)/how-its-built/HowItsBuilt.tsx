@@ -544,10 +544,10 @@ const sections: Section[] = [
           <>
             Off by default. When you switch it on, only merchants your memory
             cannot place are sent to Anthropic — the name with its numbers
-            removed and whether money went in or out, never an amount, a date or
-            a payment to a person. Its answers arrive in pencil marked AI, and
-            the memory ignores them until you approve one, so a wrong guess
-            never teaches itself.
+            removed and whether money went in or out, never an amount or a date,
+            and anything that looks like a payment to a person is held back. Its
+            answers arrive in pencil marked AI, and the memory ignores them
+            until you approve one, so a wrong guess never teaches itself.
           </>
         ),
       },

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FIRST_NAMES } from "./firstNames";
 import { descriptionKey } from "./memory";
 import type { LedgerCategory } from "./server";
 
@@ -84,6 +85,20 @@ const LEADING_DIRECTION = /^(to|from) /;
 const TITLED_NAME = /^(mr|mrs|ms|miss|mx|dr) [a-z]/;
 // "J SMITH", "J R SMITH 1234": one or more single-letter initials, then a word.
 const INITIALS_THEN_NAME = /^([a-z] )+[a-z]{2,}/;
+// "JANE DOE", "PRIYA PATEL REF 12": a common first name, then one or two more
+// words, ignoring any word with a digit in it (references, dates).
+const isBareName = (description: string): boolean => {
+  const words = description
+    .split(" ")
+    .filter((word) => !/\d/.test(word) && word !== "ref");
+  const [first] = words;
+  return (
+    first !== undefined &&
+    FIRST_NAMES.has(first) &&
+    words.length >= 2 &&
+    words.length <= 3
+  );
+};
 
 const words = (text: string): string =>
   text
@@ -125,6 +140,7 @@ export function looksLikePersonalPayment(row: {
   if (LEADING_DIRECTION.test(description)) return true;
   if (TITLED_NAME.test(description)) return true;
   if (INITIALS_THEN_NAME.test(description)) return true;
+  if (isBareName(description)) return true;
   return [row.description, ...keptColumnValues(row.extra)].some(hasPaymentType);
 }
 

@@ -6,7 +6,7 @@
 - Decision maker: @jrrs1982
 - Technical Story: [PR #302](https://github.com/JRRS1982/halcyon/pull/302) (schema) and the feature PR that follows it
 
-**Decision:** When the user switches it on, merchants that their own category memory cannot place are sent to Anthropic's Claude Haiku 5.5. The model suggests a category from the user's own list. The suggestion is pencilled and marked as AI, and it is not final until the user approves it. The feature is off by default, sends no amounts, dates, accounts or identity, never sends payments between people, and is capped per user and across the app.
+**Decision:** When the user switches it on, merchants that their own category memory cannot place are sent to Anthropic's Claude Haiku 5.5. The model suggests a category from the user's own list. The suggestion is pencilled and marked as AI, and it is not final until the user approves it. The feature is off by default, sends no amounts, dates, accounts or identity, skips rows that look like payments between people, and is capped per user and across the app.
 
 ## Context
 
@@ -46,17 +46,18 @@ It never sends:
 - database ids, the user id, the email address, or anything else about the user;
 - the rows below.
 
-### Payments between people are never sent
+### Rows that look like payments between people are not sent
 
 `looksLikePersonalPayment` in `src/lib/transactions/aiSuggest.ts` holds the rule, and `tests/unit/lib/transactions/aiSuggest.test.ts` tests it. `groupMerchants` drops every row it matches, so the row never reaches the prompt and can only ever be categorised from memory. A row is skipped when:
 
 - **Its description starts with `to ` or `from `.** Transfer apps write "To Jane Doe".
 - **Its description starts with a title**: `mr`, `mrs`, `ms`, `miss`, `mx` or `dr`, followed by a name.
 - **Its description starts with initials and then a word**, as in "J SMITH" or "J R SMITH 1234". Dots are removed first, and words are split on whitespace only, so "M&S" is not read as initials.
+- **Its description is a bare name**: two or three words, ignoring any with a digit and the word `ref`, where the first is a common first name from `FIRST_NAMES` (`src/lib/transactions/firstNames.ts`), as in "JANE DOE" or "PRIYA PATEL REF 12". Names that are also everyday words or brands (Will, Rose, Max, Jack, Mark, Grace, …) are left off the list, so "ROSE GARDEN CAFE" and "MAX FASHIONS" still go to the model. Matching every two-word capitalised description instead would hold back most merchants ("BRITISH GAS", "COSTA COFFEE"). A shop named after its founder, such as "JOHN LEWIS", is held back, and memory files it from then on.
 - **Its description, or any column the user kept from the CSV (`extra`), contains a payment-type word**: `fp`, `fpi`, `fpo`, `tfr`, `trf`, `transfer`, `sto`, `s/o`, `so`, `bgc`, `bacs`, `paym`, `p2p`.
 - **The same text contains a payment-type phrase**: `faster payment(s)`, `standing order`, `bank giro`, `payment to`, `payment from`.
 
-The rule is broad on purpose. A real merchant caught by it costs one manual filing, and from then on memory handles it. A person's name sent to a US processor cannot be taken back. The rule cannot catch everything: a sole trader may trade under their own name. The Privacy Policy says so.
+The rule is broad on purpose. A real merchant caught by it costs one manual filing, and from then on memory handles it. A person's name sent to a US processor cannot be taken back. The rule cannot catch everything: a bare name whose first name is not on the list is still sent, and a sole trader may trade under their own name. The Settings switch and the Privacy Policy both say so.
 
 The action also leaves out rows that are part of a possible transfer pair (`possibleTransferIds`), and rows that already have a category or a transfer.
 

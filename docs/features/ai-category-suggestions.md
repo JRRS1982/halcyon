@@ -4,7 +4,7 @@
 **Key points:**
 - Turn it on in Settings → Transactions with **Suggest categories with AI**. The switch is shown only when the server has `ANTHROPIC_API_KEY`.
 - Only merchants that memory cannot place are sent. Each is sent as a merchant name with its numbers removed, plus whether the money went in or out, together with the user's category names.
-- Payments to or from people are never sent (`looksLikePersonalPayment`).
+- Rows that look like payments to or from people are not sent (`looksLikePersonalPayment`). It is a heuristic, so a name it does not recognise can get through.
 - An answer arrives in pencil, marked **AI**. Memory ignores it until the user approves it.
 - It runs only when the user asks: after an import, or from the ledger's **Suggest categories** button.
 

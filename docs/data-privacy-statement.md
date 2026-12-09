@@ -28,8 +28,9 @@ contradicted the live policy, which in a public repo is itself a risk.
   forwarding — see [`contact-email.md`](engineering/contact-email.md)), Upstash
   (rate-limit counters), and Anthropic (AI category suggestions — opt-in, off by
   default; merchant names with numbers removed, direction and category names
-  only, never amounts, dates, account names, email or person-to-person
-  payments; US transfer under the UK Addendum to the SCCs in Anthropic's DPA;
+  only, never amounts, dates, account names or email; rows that look like
+  person-to-person payments are skipped by a heuristic that can miss a bare
+  name; US transfer under the UK Addendum to the SCCs in Anthropic's DPA;
   deleted within 30 days unless flagged — see
   [ADR-005](adrs/adr-005-ai-category-suggestions.md)). Name any new processor
   in the Privacy Policy before shipping it.

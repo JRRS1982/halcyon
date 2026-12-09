@@ -467,8 +467,9 @@ export function SettingsForm({
               <FieldHint>
                 Sends merchant names (with numbers removed), whether money went
                 in or out, and your category names to Anthropic, a US company,
-                to suggest categories. Never amounts, dates, account names, your
-                email, or payments to or from people.
+                to suggest categories. Never amounts, dates, account names or
+                your email. Rows that look like payments to or from people are
+                skipped, though a check like this can miss some.
               </FieldHint>
             </ToggleText>
             <Switch
