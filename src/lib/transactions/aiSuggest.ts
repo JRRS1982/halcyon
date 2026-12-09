@@ -8,6 +8,22 @@ import type { LedgerCategory } from "./server";
 
 export const MAX_AI_MERCHANTS_PER_CALL = 100;
 
+export type AiSuggestResult =
+  | {
+      status: "done";
+      // Rows given an AI suggestion.
+      suggested: number;
+      // Rows memory could now answer, given a plain memory suggestion instead.
+      fromMemory: number;
+      // Merchants sent that came back with no fitting category.
+      noFit: number;
+      // Merchants left for another call, beyond the per-call cap.
+      remaining: number;
+    }
+  | { status: "off" }
+  | { status: "limited" }
+  | { status: "failed" };
+
 type Direction = "in" | "out";
 
 export type MerchantGroup = {

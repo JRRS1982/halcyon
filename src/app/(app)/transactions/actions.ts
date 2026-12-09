@@ -104,6 +104,10 @@ export type ImportResult = {
   // How many imported rows were filed automatically from the user's own
   // categorisation history.
   autoCategorised: number;
+  // Imported rows left with no category: what AI suggestions can work on.
+  uncategorised: number;
+  // The import run, so AI suggestions can be asked about just these rows.
+  batchId: string | null;
   accountName: string;
 };
 
@@ -261,6 +265,7 @@ export async function commitImport(input: CommitInput): Promise<ImportResult> {
   const toInsert = valid.filter((row) => !skip.has(row.index));
 
   let autoCategorised = 0;
+  let batchId: string | null = null;
   if (toInsert.length > 0) {
     // Bound the total a single user can accumulate across all imports.
     // countedByCap counts every row, tombstones included, so reversing or
@@ -287,6 +292,7 @@ export async function commitImport(input: CommitInput): Promise<ImportResult> {
         data: { userId, accountId: account.id, fileName: fileName ?? null },
         select: { id: true },
       });
+      batchId = batch.id;
       await tx.transaction.createMany({
         data: toInsert.map((row) => {
           const categoryId =
@@ -321,6 +327,8 @@ export async function commitImport(input: CommitInput): Promise<ImportResult> {
     skipped: valid.length - toInsert.length,
     invalid: invalidCount,
     autoCategorised,
+    uncategorised: toInsert.length - autoCategorised,
+    batchId,
     accountName: account.name,
   };
 }

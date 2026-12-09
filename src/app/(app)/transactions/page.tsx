@@ -1,3 +1,4 @@
+import { isAiConfigured } from "@/lib/ai/client";
 import { prisma } from "@/lib/prisma";
 import {
   getCurrentUserSettings,
@@ -35,8 +36,12 @@ export default async function TransactionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const userId = await requireTransactionsEnabled();
-  const { transfersEnabled, currency, numberFormat } =
-    await getCurrentUserSettings();
+  const {
+    transfersEnabled,
+    currency,
+    numberFormat,
+    aiCategorySuggestionsEnabled,
+  } = await getCurrentUserSettings();
   const parsed = parseLedgerSearchParams(await searchParams);
   // Possible transfers are for tagging transfers, so with transfers off the
   // view is gone, as its drawer toggle is — a saved link included.
@@ -116,6 +121,7 @@ export default async function TransactionsPage({
         possibleTransfers: possibleTransfersCount,
       }}
       transfersEnabled={transfersEnabled}
+      isAiOn={aiCategorySuggestionsEnabled && isAiConfigured()}
       currency={currency}
       numberFormat={numberFormat}
       filterNames={filterNames}

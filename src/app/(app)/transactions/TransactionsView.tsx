@@ -11,6 +11,7 @@ import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
 import type { PickerHints } from "@/lib/transactions/picker";
 import type { QuickFilterCounts } from "@/lib/transactions/quickFilters";
 import type { LedgerCategory, LedgerPage } from "@/lib/transactions/server";
+import { AiSuggestButton } from "./AiSuggestButton";
 import { setCategoryApproval } from "./actions";
 import { ImportPanel } from "./ImportPanel";
 import { Ledger } from "./Ledger";
@@ -104,6 +105,7 @@ export function TransactionsView({
   suggestedCount,
   quickFilterCounts,
   transfersEnabled,
+  isAiOn = false,
   currency,
   numberFormat,
   filterNames,
@@ -126,6 +128,8 @@ export function TransactionsView({
   /** The Show strip's pills, counted over the user's whole ledger. */
   quickFilterCounts: QuickFilterCounts;
   transfersEnabled: boolean;
+  /** AI suggestions switched on by the user, with a key on the server. */
+  isAiOn?: boolean;
   currency: string;
   numberFormat: NumberFormat;
   filterNames?: FilterLookup;
@@ -151,6 +155,16 @@ export function TransactionsView({
           : `Approve all ${suggestedCount.toLocaleString("en-GB")} suggested`}
       </Button>
     ) : null;
+  // Asking the AI is reviewing too, so it sits beside Approve all.
+  const reviewActions =
+    isAiOn && uncategorizedCount > 0 ? (
+      <>
+        <AiSuggestButton />
+        {approveAll}
+      </>
+    ) : (
+      approveAll
+    );
   return (
     <Shell>
       <PageHeader
@@ -164,6 +178,7 @@ export function TransactionsView({
                 accounts={accounts}
                 currency={currency}
                 numberFormat={numberFormat}
+                isAiOn={isAiOn}
               />
               <QuickAdd accounts={accounts} categories={categories} />
               <ReverseImport />
@@ -180,7 +195,7 @@ export function TransactionsView({
         transfersEnabled={transfersEnabled}
         currency={currency}
         numberFormat={numberFormat}
-        reviewAction={approveAll}
+        reviewAction={reviewActions}
         filterNames={filterNames}
         pickerHints={pickerHints}
         quickFilterCounts={quickFilterCounts}

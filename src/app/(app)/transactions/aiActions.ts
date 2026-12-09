@@ -10,6 +10,7 @@ import {
   requireTransactionsEnabled,
 } from "@/lib/settings/server";
 import {
+  type AiSuggestResult,
   answerSchema,
   buildPrompt,
   groupMerchants,
@@ -26,22 +27,6 @@ import {
 // AI category suggestions (ADR-005). One action for both triggers: after an
 // import (with its batch) and the ledger's backlog button (without one). The
 // import itself never waits on it, so an AI outage only ever costs suggestions.
-
-export type AiSuggestResult =
-  | {
-      status: "done";
-      // Rows given an AI suggestion.
-      suggested: number;
-      // Rows memory could now answer, given a plain memory suggestion instead.
-      fromMemory: number;
-      // Merchants sent that came back with no fitting category.
-      noFit: number;
-      // Merchants left for another call, beyond the per-call cap.
-      remaining: number;
-    }
-  | { status: "off" }
-  | { status: "limited" }
-  | { status: "failed" };
 
 // How many uncategorised rows one call reads. Generous for a first import's
 // backlog, and bounds the read for a user with years of untouched rows.

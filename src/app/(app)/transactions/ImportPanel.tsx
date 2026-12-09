@@ -22,6 +22,7 @@ import {
   formatAmount,
   type NumberFormat,
 } from "@/lib/settings/currency";
+import { aiNotice } from "@/lib/transactions/aiNotice";
 import { parseCsv } from "@/lib/transactions/csv";
 import { DATE_FORMATS, type DateFormat } from "@/lib/transactions/date";
 import {
@@ -46,6 +47,7 @@ import {
   type ImportResult,
   previewImport,
 } from "./actions";
+import { suggestCategoriesWithAi } from "./aiActions";
 import { DetailCard } from "./DetailCard";
 import { ExtraColumns } from "./ExtraColumns";
 
@@ -310,6 +312,13 @@ const Toast = styled.div`
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
   font-size: ${({ theme }) => theme.typography.bodyMd.size};
   color: ${({ theme }) => theme.colors.ink};
+
+  p {
+    margin: 0;
+  }
+  p + p {
+    margin-top: ${({ theme }) => theme.spacing.xs};
+  }
 `;
 
 const DialogTitle = styled.h2`
@@ -585,10 +594,13 @@ export function ImportPanel({
   accounts,
   currency = "GBP",
   numberFormat = DEFAULT_NUMBER_FORMAT,
+  isAiOn = false,
 }: {
   accounts: Account[];
   currency?: string;
   numberFormat?: NumberFormat;
+  /** The user switched AI suggestions on and the server has a key. */
+  isAiOn?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -603,6 +615,11 @@ export function ImportPanel({
   );
   const [newAccountName, setNewAccountName] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
+  // What AI suggestions did after the import, said under the import's line.
+  const [aiStatus, setAiStatus] = useState<{
+    text: string;
+    isPending: boolean;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // When the preview flags duplicates, we hold them here to confirm; `skip`
   // holds the data-row indexes the user has chosen to skip (default: all
@@ -733,6 +750,25 @@ export function ImportPanel({
     return () => clearTimeout(timer);
   }, [result]);
 
+  // The AI line stays until its outcome has been on screen as long.
+  useEffect(() => {
+    if (!aiStatus || aiStatus.isPending) return;
+    const timer = setTimeout(() => setAiStatus(null), 6000);
+    return () => clearTimeout(timer);
+  }, [aiStatus]);
+
+  // After the import, not inside it: the rows are saved whatever the AI does.
+  const suggestForImport = async (batchId: string) => {
+    setAiStatus({ text: "Suggesting categories…", isPending: true });
+    try {
+      const outcome = await suggestCategoriesWithAi({ batchId });
+      setAiStatus({ text: aiNotice(outcome), isPending: false });
+      router.refresh();
+    } catch {
+      setAiStatus({ text: aiNotice({ status: "failed" }), isPending: false });
+    }
+  };
+
   const patchMapping = (patch: Partial<ColumnMapping>) =>
     setMapping((current) => (current ? { ...current, ...patch } : current));
 
@@ -767,6 +803,9 @@ export function ImportPanel({
     closeModal();
     setResult(res);
     router.refresh();
+    if (isAiOn && res.batchId && res.uncategorised > 0) {
+      void suggestForImport(res.batchId);
+    }
   };
 
   const onImport = () => {
@@ -1224,14 +1263,19 @@ export function ImportPanel({
         </Overlay>
       )}
 
-      {result && (
+      {(result || aiStatus) && (
         <Toast aria-live="polite">
-          Imported {result.imported} into {result.accountName}
-          {result.autoCategorised > 0
-            ? `, ${result.autoCategorised} auto-categorised`
-            : ""}
-          {result.skipped > 0 ? `, skipped ${result.skipped}` : ""}
-          {result.invalid > 0 ? `, ${result.invalid} invalid` : ""}.
+          {result && (
+            <p>
+              Imported {result.imported} into {result.accountName}
+              {result.autoCategorised > 0
+                ? `, ${result.autoCategorised} auto-categorised`
+                : ""}
+              {result.skipped > 0 ? `, skipped ${result.skipped}` : ""}
+              {result.invalid > 0 ? `, ${result.invalid} invalid` : ""}.
+            </p>
+          )}
+          {aiStatus && <p>{aiStatus.text}</p>}
         </Toast>
       )}
 
