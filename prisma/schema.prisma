@@ -74,7 +74,9 @@ model UserSettings {
   planEnabled                  Boolean  @default(true)
   // AI category suggestions (ADR-005). Off by default and never inferred:
   // turning it on sends merchant names to Anthropic, so it is opt-in consent
-  // (UK GDPR Art. 6(1)(a)) and this column plus its updatedAt is the record.
+  // (UK GDPR Art. 6(1)(a)). The column says whether consent stands now; it
+  // does not date it (updatedAt moves on any settings change). Add a dedicated
+  // timestamp, in its own migration, if the date of consent is ever needed.
   aiCategorySuggestionsEnabled Boolean  @default(false)
   // Dashboard chart keys the user has switched off (empty = all shown).
   hiddenCharts                 String[] @default([])
