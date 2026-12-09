@@ -5,7 +5,7 @@
 - All filter state lives in the URL — shareable, bookmarkable, back-button aware
 - Amount filter matches magnitude (absolute value), not sign — £50 matches both debit and credit
 - The drawer badge counts the chips: active filters other than the search and the Show pills
-- A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, with the user's whole-ledger count; a lit pill is the only sign its filter is on
+- A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, counting the rows pressing it would show under every other filter; a lit pill is the only sign its filter is on
 - `ledgerWhere()` in `src/lib/transactions/` is the single pure predicate composing all filters
 - Possible transfers are found on read across every row, shown pair by pair, and never change a total
 - Each pair's transfer is suggested in pencil and approved in one click; a second click puts the rows back
@@ -347,11 +347,11 @@ always mounted, so the table does not jump.
 Under the search box sits a strip labelled **Show**, with one pill per
 shortcut:
 
-| Pill | Param | Count |
+| Pill | Param | Pressed, it adds |
 |---|---|---|
-| Uncategorised | `?uncat=1` | no category and no transfer (`countUncategorized`, the same number as the page's standfirst and the dashboard checklist) |
-| To approve | `?check=1` | the drawer's own To approve predicate (`countToApprove`, which counts `ledgerWhere` with `onlyToCheck`) |
-| Possible transfers | `?pairs=1` | the pairs the view lists with no other filter, less the hidden ones (`countPossibleTransfers`) |
+| Uncategorised | `?uncat=1` | no category and no transfer |
+| To approve | `?check=1` | the drawer's own To approve predicate |
+| Possible transfers | `?pairs=1` | the pairs view, less the hidden pairs |
 
 One click narrows the ledger; a second puts it back. Pills combine, as the
 drawer's settings do.
@@ -370,17 +370,42 @@ A pill is not a second filter. It is the drawer's own param:
 A unit test round-trips each pill's param through the drawer's own
 `draftFrom`/`paramsFrom` (`filterDraft.ts`), so the two cannot drift.
 
-**Counts are the whole ledger's**, not the current query's: they do not
-shrink as other filters narrow the rows, a lit pill included. With To approve
-lit, Uncategorised still counts every row with no category, the number pressing
-it alone would show. All three are fenced on the user and
-run in the page's `Promise.all`, beside the page query, so the strip renders
-with the page. The pairing behind Possible transfers is a self-join over the
-whole ledger, and under `?pairs=1` one render needs it twice (the count and
-the view), so it is wrapped in React `cache()`: once per request, never shared
-between requests. With transfers off it does not run at all. A pill at zero stays, showing 0. Possible transfers counts a pair
-the user already approved, since the view still lists it; with transfers off
-its pill is gone, as the drawer's toggle is.
+**Each count is what pressing that pill now would show**, keeping every
+other filter: the drawer's, the other lit pills and the search box. So a lit
+pill's count is the total on screen, and with no filter on the counts are the
+whole ledger's (Uncategorised then matches the page's standfirst and the
+dashboard checklist). With To approve lit and an account chosen, Uncategorised
+counts that account's rows with no category, all of which are also to
+approve. A pill at zero stays, showing 0 and still pressable, so the strip
+never jumps.
+
+The counts cannot disagree with the ledger because they are totalled by the
+ledger's own code. Each pill's entry in `QUICK_FILTERS` has a `turnOn` (the
+query with it pressed), and `countQuickFilters` passes each pressed query to
+`ledgerTotal`, the function behind the page's own `total`: one `ledgerWhere`
+count for rows, or the pairs-view filtering for pairs. Under `?pairs=1` the
+view's unit is pairs, so every pill then counts pairs: Uncategorised counts
+the pairs with a row still to file. Possible transfers follows its own rule
+from the view: other filters choose which pairs show, a pair shows when either
+row matches, and it counts a pair the user already approved, since the view
+still lists it. Pressing it opens the pairs to review, so even in the
+hidden-pairs view its count leaves the hidden ones out. With transfers off
+its pill is gone, as the drawer's toggle is, and nothing is counted for it.
+
+Cost: the counts run in the page's `Promise.all`, beside the page query, so
+the strip renders with the page. A lit pill costs nothing: pressing it changes
+nothing (`isPressedAlready`), so its count is the page's own `total`, handed
+in as a promise. The exception is Possible transfers in the hidden-pairs
+view, whose count is the pairs to review. The pairs a set of filters lets
+through (`visiblePairs`) are kept per request, keyed on the user, hidden-or-not
+and the row filters, so the page, its total and the strip work them out once;
+with no row filter on (`narrowsRows`) every pair shows and nothing is asked of
+the rows at all. An unfiltered load therefore pays for the pairing (two
+queries) and two counts on top of the page. The lookups a filter needs before
+Prisma can express it (a search's Details matches, a Counted in budget row
+set) and the pairing itself, a self-join over the whole ledger, are each
+wrapped in React `cache()`: done once per request however many counts need
+them, never shared between requests.
 
 `QuickFilterCounts` requires a count for every pill (`null` leaves one out), so
 a new pill cannot show 0 by omission. The count is formatted once

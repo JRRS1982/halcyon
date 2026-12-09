@@ -1,4 +1,9 @@
-import { escapeLike, ledgerWhere } from "@/lib/transactions/filters";
+import {
+  escapeLike,
+  type LedgerFilters,
+  ledgerWhere,
+  narrowsRows,
+} from "@/lib/transactions/filters";
 
 const USER = "user-1";
 
@@ -229,5 +234,38 @@ describe("escapeLike", () => {
 
   test("ordinary text passes through unchanged", () => {
     expect(escapeLike("Tesco Metro")).toBe("Tesco Metro");
+  });
+});
+
+// The pairs view skips asking which rows match when nothing narrows them. If
+// narrowsRows missed a filter, that filter would silently stop narrowing the
+// pairs; so each filter alone must narrow exactly when ledgerWhere changes.
+describe("narrowsRows", () => {
+  const unfiltered = JSON.stringify(ledgerWhere(USER, {}));
+  const cases: LedgerFilters[] = [
+    {},
+    { search: "tesco" },
+    { search: "   " },
+    { onlyUncategorized: true },
+    { onlyToCheck: true },
+    { from: "2026-01-01" },
+    { to: "2026-01-31" },
+    { accountId: "11111111-1111-1111-1111-111111111111" },
+    { category: { kind: "any" } },
+    { category: { kind: "transfers" } },
+    { category: { kind: "category", categoryId: "c" } },
+    { amountMin: 0 },
+    { amountMax: 50 },
+    { countedIn: { accountId: "a", year: 2026, month: 0 } },
+  ];
+
+  test.each(cases)("%j narrows exactly when ledgerWhere does", (filters) => {
+    expect(narrowsRows(filters)).toBe(
+      JSON.stringify(ledgerWhere(USER, filters)) !== unfiltered,
+    );
+  });
+
+  test("possibleTransfers alone does not count as a row filter", () => {
+    expect(narrowsRows({ possibleTransfers: true })).toBe(false);
   });
 });

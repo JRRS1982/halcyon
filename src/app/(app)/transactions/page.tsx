@@ -10,9 +10,8 @@ import {
   parseLedgerSearchParams,
 } from "@/lib/transactions/pagination";
 import {
-  countPossibleTransfers,
+  countQuickFilters,
   countSuggested,
-  countToApprove,
   countUncategorized,
   getFilterNames,
   getLedgerAccounts,
@@ -44,15 +43,34 @@ export default async function TransactionsPage({
     ? parsed
     : { ...parsed, possibleTransfers: false, showHiddenPairs: false };
 
+  // Started first so the Show strip can reuse its total for a lit pill.
+  const page = getTransactionsPage(userId, {
+    offset:
+      (query.page - 1) * (query.possibleTransfers ? PAIRS_PER_PAGE : PAGE_SIZE),
+    search: query.search,
+    onlyUncategorized: query.onlyUncategorized,
+    onlyToCheck: query.onlyToCheck,
+    sortColumn: query.sortColumn,
+    sortDir: query.sortDir,
+    from: query.from,
+    to: query.to,
+    accountId: query.accountId,
+    category: query.category,
+    amountMin: query.amountMin,
+    amountMax: query.amountMax,
+    countedIn: query.countedIn,
+    possibleTransfers: query.possibleTransfers,
+    showHiddenPairs: query.showHiddenPairs,
+  });
+
   const [
     accounts,
     transferAccounts,
     categories,
-    page,
+    ledgerPage,
     uncategorizedCount,
     suggestedCount,
-    toApproveCount,
-    possibleTransfersCount,
+    quickFilterCounts,
     filterNames,
     categoryHistory,
   ] = await Promise.all([
@@ -71,31 +89,15 @@ export default async function TransactionsPage({
     // mortgage) that are excluded from import — see CategoryCombobox.
     getLedgerAccounts(userId),
     getOrProvisionCategories(userId),
-    getTransactionsPage(userId, {
-      offset:
-        (query.page - 1) *
-        (query.possibleTransfers ? PAIRS_PER_PAGE : PAGE_SIZE),
-      search: query.search,
-      onlyUncategorized: query.onlyUncategorized,
-      onlyToCheck: query.onlyToCheck,
-      sortColumn: query.sortColumn,
-      sortDir: query.sortDir,
-      from: query.from,
-      to: query.to,
-      accountId: query.accountId,
-      category: query.category,
-      amountMin: query.amountMin,
-      amountMax: query.amountMax,
-      countedIn: query.countedIn,
-      possibleTransfers: query.possibleTransfers,
-      showHiddenPairs: query.showHiddenPairs,
-    }),
+    page,
     countUncategorized(userId),
     countSuggested(userId),
-    countToApprove(userId),
-    // No pairs to count with transfers off: the pill is hidden, as the
-    // drawer's toggle is.
-    transfersEnabled ? countPossibleTransfers(userId) : null,
+    countQuickFilters(
+      userId,
+      query,
+      transfersEnabled,
+      page.then(({ total }) => total),
+    ),
     getFilterNames(userId, query),
     // What the category picker offers first; see pickerHints below.
     loadCategoryHistory(userId),
@@ -106,22 +108,18 @@ export default async function TransactionsPage({
       accounts={accounts}
       transferAccounts={transferAccounts}
       categories={categories}
-      page={page}
+      page={ledgerPage}
       query={query}
       uncategorizedCount={uncategorizedCount}
       suggestedCount={suggestedCount}
-      quickFilterCounts={{
-        uncategorized: uncategorizedCount,
-        toCheck: toApproveCount,
-        possibleTransfers: possibleTransfersCount,
-      }}
+      quickFilterCounts={quickFilterCounts}
       transfersEnabled={transfersEnabled}
       currency={currency}
       numberFormat={numberFormat}
       filterNames={filterNames}
       pickerHints={pickerHints(
         categoryHistory,
-        page.items.map((tx) => tx.description),
+        ledgerPage.items.map((tx) => tx.description),
       )}
     />
   );
