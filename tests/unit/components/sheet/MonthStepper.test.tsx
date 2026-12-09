@@ -67,6 +67,24 @@ describe("MonthStepper", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mar" }));
 
     expect(onNavigate).toHaveBeenLastCalledWith(2025, 2);
-    expect(screen.queryByLabelText("Pick period")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Pick period" }),
+    ).not.toBeInTheDocument();
+  });
+
+  // A picker that ignored clicks elsewhere would sit over the sheet until the
+  // user found the label again.
+  it("closes the picker on a click outside it, and not on one inside", () => {
+    renderStepper(2026, 4, "May 2026");
+    fireEvent.click(screen.getByRole("button", { name: "May 2026 ▾" }));
+    const picker = screen.getByRole("group", { name: "Pick period" });
+
+    fireEvent.mouseDown(screen.getByRole("button", { name: "Next year" }));
+    expect(picker).toBeInTheDocument();
+
+    fireEvent.mouseDown(document.body);
+    expect(
+      screen.queryByRole("group", { name: "Pick period" }),
+    ).not.toBeInTheDocument();
   });
 });

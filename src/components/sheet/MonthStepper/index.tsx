@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   MONTH_LABELS_SHORT,
   nextMonth,
@@ -18,6 +18,7 @@ import {
   StepperWrapper,
   TodayButton,
 } from "./MonthStepper.styled";
+import { pickerLeft } from "./pickerLeft";
 
 type MonthStepperProps = {
   year: number;
@@ -30,7 +31,8 @@ type MonthStepperProps = {
 /**
  * The toolbar's month control: [Today] [◀] [Month ▾] [▶], with a month-and-
  * year picker under the label. Today sits apart so the arrows flank the month
- * they step.
+ * they step. The picker is a group, not a dialog: opening it does not move or
+ * trap focus.
  */
 export function MonthStepper({
   year,
@@ -48,6 +50,23 @@ export function MonthStepper({
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(year);
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const labelRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  // Set before paint, so the popover never shows anywhere but under its label.
+  useLayoutEffect(() => {
+    const stepper = wrapperRef.current;
+    const label = labelRef.current;
+    const popover = popoverRef.current;
+    if (!isPickerOpen || !stepper || !label || !popover) return;
+    const left = pickerLeft({
+      stepperLeft: stepper.getBoundingClientRect().left,
+      labelLeft: label.getBoundingClientRect().left,
+      popoverWidth: popover.offsetWidth,
+      viewportWidth: document.documentElement.clientWidth,
+    });
+    popover.style.left = `${left}px`;
+  }, [isPickerOpen]);
 
   useEffect(() => {
     if (!isPickerOpen) return;
@@ -84,6 +103,7 @@ export function MonthStepper({
         ◀
       </StepArrow>
       <PeriodLabel
+        ref={labelRef}
         onClick={() => {
           setPickerYear(year);
           setIsPickerOpen((open) => !open);
@@ -96,7 +116,7 @@ export function MonthStepper({
         ▶
       </StepArrow>
       {isPickerOpen && (
-        <PickerPopover aria-label="Pick period">
+        <PickerPopover ref={popoverRef} role="group" aria-label="Pick period">
           <PickerHeader>
             <PickerYearButton
               onClick={() => setPickerYear((y) => y - 1)}

@@ -147,28 +147,45 @@ test.describe("The month stepper on a small phone", () => {
 
     for (const path of ["/budget", "/balance"]) {
       await page.goto(path);
+      const previous = page.getByRole("button", { name: "Previous month" });
       const next = page.getByRole("button", { name: "Next month" });
-      const fit = await next.evaluate((button) => {
-        const stepper = button.parentElement;
-        const row = stepper?.parentElement;
-        if (!stepper || !row)
-          throw new Error("stepper is not in a toolbar row");
-        return {
-          spill:
-            button.getBoundingClientRect().right -
-            row.getBoundingClientRect().right,
-          arrows: [stepper.children[1], stepper.children[3]].map(
-            (arrow) => arrow?.getBoundingClientRect().width ?? 0,
-          ),
-        };
+
+      const spill = await next.evaluate((button) => {
+        const row = button.parentElement?.parentElement;
+        if (!row) throw new Error("stepper is not in a toolbar row");
+        return (
+          button.getBoundingClientRect().right -
+          row.getBoundingClientRect().right
+        );
       });
-      expect(fit.spill, `${path} stepper spills its row`).toBeLessThanOrEqual(
-        0,
-      );
-      for (const width of fit.arrows) {
-        expect(width, `${path} arrow width`).toBeGreaterThanOrEqual(44);
+      expect(spill, `${path} stepper spills its row`).toBeLessThanOrEqual(0);
+
+      for (const arrow of [previous, next]) {
+        const box = await arrow.boundingBox();
+        expect(box?.width, `${path} arrow width`).toBeGreaterThanOrEqual(44);
       }
     }
+  });
+
+  // The picker is 280px wide and opens under the month label, which starts
+  // well past the middle of a 360px screen — so it has to slide back left.
+  test("opens the month picker inside the screen", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/budget");
+
+    const picker = page.getByRole("group", { name: "Pick period" });
+    // Retried: the toolbar is server-rendered, so a click can land before
+    // React attaches the handler (see addExpenseRow).
+    await expect(async () => {
+      if (!(await picker.isVisible())) {
+        await page.getByRole("button", { name: /▾$/ }).click();
+      }
+      await expect(picker).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+
+    const box = await picker.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
   });
 });
 
