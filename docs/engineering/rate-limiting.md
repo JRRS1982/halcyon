@@ -4,7 +4,7 @@
 **Key points:**
 - Two buckets per sensitive action: per-IP (brute-force) + per-account/email (credential stuffing)
 - `checkRateLimit(action, key)` in `src/lib/rateLimit/index.ts` — returns `"allowed"` or throws/returns 429
-- `whenStoreFails: "block"` on sign-up, the reset-link request, `verify-code` and `data-export`; everything else fails open so a Redis outage does not block real users
+- `whenStoreFails: "block"` on sign-up, the reset-link request, `verify-code`, `data-export` and both AI buckets; everything else fails open so a Redis outage does not block real users
 - IPs stored as SHA-256 hashes in Upstash — not plaintext; compliant with GDPR's data minimisation principle
 
 Application-level rate limiting via Upstash Ratelimit. Implemented in `src/lib/rateLimit/index.ts`.
@@ -29,8 +29,10 @@ Application-level rate limiting via Upstash Ratelimit. Implemented in `src/lib/r
 | `oauth-initiate` | Client IP | 1 min | 10 | allow |
 | `csp-report` | Client IP | 1 min | 60 | allow |
 | `health` | Client IP | 1 min | 10 | allow |
+| `ai-suggest` | userId | 1 day | 20 | **block** |
+| `ai-suggest-global` | Fixed subject `"all"` | 30 days | 3,000 | **block** |
 
-Sign-up and the reset-link request fail **closed** (block on Redis outage) because each call sends an email — an unbounded window burns sender reputation and the project's mail quota. `verify-code` and `data-export` also fail closed; see the comments on their policies.
+Sign-up and the reset-link request fail **closed** (block on Redis outage) because each call sends an email — an unbounded window burns sender reputation and the project's mail quota. `verify-code` and `data-export` also fail closed; see the comments on their policies. The two AI buckets fail closed because each call is a paid Anthropic request: `ai-suggest-global` is the app's spend cap (about $4 a month at the per-call ceiling), so an outage must not lift it. See [ADR-005](../adrs/adr-005-ai-category-suggestions.md).
 
 ## Fail-open
 
@@ -67,6 +69,7 @@ Either bucket returning `"limited"` is enough to reject the request. This preven
 | `reauth-code` / `verify-code` | `src/app/(app)/settings/dataActions.ts` |
 | `oauth-initiate` | `src/app/auth/oauth-actions.ts` |
 | `data-export` | `src/app/(app)/settings/dataActions.ts` |
+| `ai-suggest` / `ai-suggest-global` | `src/app/(app)/transactions/aiActions.ts` |
 | `unsubscribe` | `src/app/api/unsubscribe/route.ts` |
 | `csp-report` | `src/app/api/csp-report/route.ts` |
 | `health` | `src/app/api/health/route.ts` |

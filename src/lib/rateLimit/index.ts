@@ -31,6 +31,8 @@ export type RateLimitedAction =
   | "oauth-initiate" // per client IP: OAuth flow initiation
   | "auth-callback" // per client IP: unauthenticated, makes an outbound token call
   | "csp-report" // per client IP: unauthenticated, each report writes to Redis
+  | "ai-suggest" // per userId: each call is a paid Anthropic request
+  | "ai-suggest-global" // one subject for the whole app: the AI spend cap
   | "health";
 
 export type RateLimitVerdict = "allowed" | "limited" | "unavailable";
@@ -48,6 +50,7 @@ type Policy = {
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
 const POLICIES: Record<RateLimitedAction, Policy> = {
   "sign-in": {
@@ -185,6 +188,22 @@ const POLICIES: Record<RateLimitedAction, Policy> = {
     windowSeconds: MINUTE,
     maxAttempts: 20,
     whenStoreFails: "allow",
+  },
+  // AI category suggestions (ADR-005). Each call is a paid Anthropic request
+  // of at most 100 merchants, so twenty a day covers a first import's backlog
+  // with room to spare. Fails closed: an outage must not open the tap on spend.
+  "ai-suggest": {
+    windowSeconds: DAY,
+    maxAttempts: 20,
+    whenStoreFails: "block",
+  },
+  // The app-wide spend cap, keyed on one fixed subject. 3,000 calls at the
+  // per-call ceiling (about 4,000 tokens in, 2,000 out on Haiku 5.5) is about
+  // $4 a month. Fails closed for the same reason as the per-user bucket.
+  "ai-suggest-global": {
+    windowSeconds: 30 * DAY,
+    maxAttempts: 3000,
+    whenStoreFails: "block",
   },
   health: { windowSeconds: MINUTE, maxAttempts: 10, whenStoreFails: "allow" },
 };

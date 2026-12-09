@@ -126,4 +126,38 @@ describe("checkRateLimit", () => {
       "unavailable",
     );
   });
+
+  // AI category suggestions (ADR-005). Both buckets fail closed: each call is
+  // money spent with Anthropic, and the global bucket is the app's spend cap.
+  it("allows twenty AI suggestion calls per user per day", async () => {
+    incrementWindow.mockResolvedValueOnce(20).mockResolvedValueOnce(21);
+    await expect(checkRateLimit("ai-suggest", "user-1")).resolves.toBe(
+      "allowed",
+    );
+    await expect(checkRateLimit("ai-suggest", "user-1")).resolves.toBe(
+      "limited",
+    );
+    expect(windowOf(0)).toBe(24 * 3600);
+  });
+
+  it("caps AI suggestion calls app-wide at 3,000 per 30 days", async () => {
+    incrementWindow.mockResolvedValueOnce(3000).mockResolvedValueOnce(3001);
+    await expect(checkRateLimit("ai-suggest-global", "all")).resolves.toBe(
+      "allowed",
+    );
+    await expect(checkRateLimit("ai-suggest-global", "all")).resolves.toBe(
+      "limited",
+    );
+    expect(windowOf(0)).toBe(30 * 24 * 3600);
+  });
+
+  it("fails closed for both AI buckets when the store throws", async () => {
+    incrementWindow.mockRejectedValue(new Error("redis down"));
+    await expect(checkRateLimit("ai-suggest", "user-1")).resolves.toBe(
+      "unavailable",
+    );
+    await expect(checkRateLimit("ai-suggest-global", "all")).resolves.toBe(
+      "unavailable",
+    );
+  });
 });

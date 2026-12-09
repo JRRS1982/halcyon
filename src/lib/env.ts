@@ -82,6 +82,15 @@ const rateLimitSchema = z.object({
   ),
 });
 
+// AI category suggestions (ADR-005). Optional everywhere, production included:
+// an absent key is the rollout gate. With no key the Settings switch is hidden
+// and the suggestion action refuses, so the feature does not exist for users.
+// Callers check isAiConfigured() (src/lib/ai/client.ts). Blank counts as absent
+// for the same Docker Compose reason as the mail vars.
+const aiSchema = z.object({
+  ANTHROPIC_API_KEY: z.preprocess(blankAsAbsent, z.string().min(1).optional()),
+});
+
 const parse = <T extends z.ZodType>(
   schema: T,
   values: Record<string, unknown>,
@@ -152,4 +161,9 @@ export const rateLimitEnv: Partial<z.infer<typeof rateLimitSchema>> = isServer
       UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
       UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
     })
+  : {};
+
+// Separate from `env` for the same reason as emailEnv above.
+export const aiEnv: Partial<z.infer<typeof aiSchema>> = isServer
+  ? parse(aiSchema, { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY })
   : {};
