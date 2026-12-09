@@ -24,7 +24,9 @@ test.describe("legal pages", () => {
     ).toContainText("Merchant names");
     await expect(page.getByText(/Six service providers/)).toBeVisible();
     await expect(
-      page.getByRole("listitem").filter({ hasText: "AI category suggestions" }),
+      page
+        .getByRole("listitem")
+        .filter({ hasText: /^AI category suggestions —/ }),
     ).toContainText("Basis: your consent");
     await expect(page.getByText(/within 30 days/)).toBeVisible();
     await expect(
