@@ -21,6 +21,7 @@ import {
 import {
   setMonthlyReminderDay,
   setThemePreference,
+  toggleAiCategorySuggestions,
   toggleMonthlyReminder,
   togglePlan,
   toggleTransactions,
@@ -174,6 +175,8 @@ export function SettingsForm({
   themePreference,
   monthlyReminderEnabled,
   monthlyReminderDay,
+  isAiAvailable,
+  aiCategorySuggestionsEnabled,
 }: {
   action: (formData: FormData) => Promise<void>;
   currency: string;
@@ -188,6 +191,10 @@ export function SettingsForm({
   themePreference: ThemePreference;
   monthlyReminderEnabled: boolean;
   monthlyReminderDay: number;
+  // Whether the server holds an Anthropic key. Without one the switch is not
+  // shown at all: the feature does not exist (ADR-005).
+  isAiAvailable: boolean;
+  aiCategorySuggestionsEnabled: boolean;
 }) {
   const router = useRouter();
   const [savePending, startSave] = useTransition();
@@ -256,6 +263,17 @@ export function SettingsForm({
     setTransfersOn(next);
     startTransfers(async () => {
       await toggleTransfers(next);
+      router.refresh();
+    });
+  };
+
+  // Persists at once like transfers. Off stops new calls only.
+  const [aiOn, setAiOn] = useState(aiCategorySuggestionsEnabled);
+  const [aiPending, startAi] = useTransition();
+  const onToggleAi = (next: boolean) => {
+    setAiOn(next);
+    startAi(async () => {
+      await toggleAiCategorySuggestions(next);
       router.refresh();
     });
   };
@@ -441,6 +459,26 @@ export function SettingsForm({
             onChange={(event) => onToggleTransfers(event.target.checked)}
           />
         </ToggleField>
+
+        {isAiAvailable && (
+          <ToggleField>
+            <ToggleText>
+              <FieldLabel>Suggest categories with AI</FieldLabel>
+              <FieldHint>
+                Sends merchant names (with numbers removed), whether money went
+                in or out, and your category names to Anthropic, a US company,
+                to suggest categories. Never amounts, dates, account names, your
+                email, or payments to or from people.
+              </FieldHint>
+            </ToggleText>
+            <Switch
+              aria-label="Suggest categories with AI"
+              checked={aiOn}
+              disabled={aiPending || !enabled}
+              onChange={(event) => onToggleAi(event.target.checked)}
+            />
+          </ToggleField>
+        )}
       </SettingsCard>
 
       <SettingsCard>

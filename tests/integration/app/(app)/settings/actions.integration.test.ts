@@ -4,6 +4,7 @@ import {
   setMonthlyReminderDay,
   setThemePreference,
   toggleMonthlyReminder,
+  toggleAiCategorySuggestions,
   togglePlan,
   toggleTransfers,
   updateSettings,
@@ -89,6 +90,18 @@ describe("settings actions (integration)", () => {
       ).rejects.toThrow("Unknown chart");
       expect((await settings()).hiddenCharts).toEqual([]);
     });
+  });
+
+  // Sending merchant names to Anthropic is opt-in consent (ADR-005): a new
+  // user must start with it off, and the switch must record the choice.
+  test("AI category suggestions start off, and the switch turns them on and off", async () => {
+    expect((await settings()).aiCategorySuggestionsEnabled).toBe(false);
+
+    await toggleAiCategorySuggestions(true);
+    expect((await settings()).aiCategorySuggestionsEnabled).toBe(true);
+
+    await toggleAiCategorySuggestions(false);
+    expect((await settings()).aiCategorySuggestionsEnabled).toBe(false);
   });
 
   test("turns off marking transactions as transfers", async () => {
