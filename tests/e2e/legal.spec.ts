@@ -9,6 +9,32 @@ test.describe("legal pages", () => {
     await expect(page).toHaveURL(/\/privacy$/); // not redirected to sign-in
   });
 
+  // AI category suggestions send merchant names to Anthropic (ADR-005). The
+  // policy has to say so before the feature can be switched on: Anthropic as a
+  // processor, consent as the basis, the US transfer and Anthropic's
+  // retention, and no leftover promise that nothing leaves the account.
+  test("privacy page names Anthropic and how AI suggestions use data", async ({
+    page,
+  }) => {
+    await page.goto("/privacy");
+
+    const processors = page.getByRole("table");
+    await expect(
+      processors.getByRole("row", { name: /^Anthropic/ }),
+    ).toContainText("Merchant names");
+    await expect(page.getByText(/Six service providers/)).toBeVisible();
+    await expect(
+      page.getByRole("listitem").filter({ hasText: "AI category suggestions" }),
+    ).toContainText("Basis: your consent");
+    await expect(page.getByText(/within 30 days/)).toBeVisible();
+    await expect(
+      page.getByText(/processes them in the United States/),
+    ).toBeVisible();
+    await expect(
+      page.getByText("nothing outside your own account"),
+    ).toHaveCount(0);
+  });
+
   test("terms page renders signed-out", async ({ page }) => {
     await page.goto("/terms");
     await expect(
