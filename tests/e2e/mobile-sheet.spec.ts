@@ -134,6 +134,44 @@ test.describe("Sheets on a phone", () => {
   });
 });
 
+// The month stepper's four controls each took an equal share of the row, and
+// at 360px their content was wider than the row: the arrows squeezed below the
+// 44px touch minimum and ▶ ran off the toolbar's edge.
+test.describe("The month stepper on a small phone", () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+
+  test("fits its row with both arrows at full touch width", async ({
+    page,
+  }) => {
+    await signIn(page);
+
+    for (const path of ["/budget", "/balance"]) {
+      await page.goto(path);
+      const next = page.getByRole("button", { name: "Next month" });
+      const fit = await next.evaluate((button) => {
+        const stepper = button.parentElement;
+        const row = stepper?.parentElement;
+        if (!stepper || !row)
+          throw new Error("stepper is not in a toolbar row");
+        return {
+          spill:
+            button.getBoundingClientRect().right -
+            row.getBoundingClientRect().right,
+          arrows: [stepper.children[1], stepper.children[3]].map(
+            (arrow) => arrow?.getBoundingClientRect().width ?? 0,
+          ),
+        };
+      });
+      expect(fit.spill, `${path} stepper spills its row`).toBeLessThanOrEqual(
+        0,
+      );
+      for (const width of fit.arrows) {
+        expect(width, `${path} arrow width`).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+});
+
 test.describe("Sheets on a viewport narrower than the row floor", () => {
   test.use({ viewport: NARROW_PHONE });
 
