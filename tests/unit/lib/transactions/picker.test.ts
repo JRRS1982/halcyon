@@ -156,6 +156,21 @@ describe("Suggested", () => {
     });
   });
 
+  // An AI suggestion must say where it came from: the user approves it on
+  // the AI's word, not on their own history.
+  test("an AI suggestion says it is the AI's", () => {
+    const groups = pickerGroups(
+      input({
+        value: "groc",
+        suggestion: { categoryId: "groc", isSuggestedByAi: true },
+      }),
+    );
+    expect(group(groups, "Suggested")?.options[0]).toMatchObject({
+      id: "groc",
+      meta: "Suggested by AI",
+    });
+  });
+
   test("reason gives the year only when the filing was in another year", () => {
     const today = new Date("2026-12-02T12:00:00Z");
     expect(suggestionReason("2026-10-28", today)).toBe(

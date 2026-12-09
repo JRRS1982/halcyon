@@ -403,12 +403,14 @@ describe("whether a pair is marked as a transfer", () => {
         transferAccountId: "sav",
         categoryId: null,
         isCategoryConfirmed: true,
+        isCategorySuggestedByAi: false,
       },
       {
         id: "b",
         transferAccountId: "cur",
         categoryId: null,
         isCategoryConfirmed: true,
+        isCategorySuggestedByAi: false,
       },
     ]);
   });
@@ -418,6 +420,7 @@ describe("whether a pair is marked as a transfer", () => {
       categoryId: "c",
       transferAccountId: null,
       isCategoryConfirmed: false,
+      isCategorySuggestedByAi: false,
     };
     expect(
       beforeTags({

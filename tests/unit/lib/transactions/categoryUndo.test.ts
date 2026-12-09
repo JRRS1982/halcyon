@@ -17,6 +17,25 @@ const GROCERIES = "c-groceries";
 const SAVINGS = "a-savings";
 
 describe("recordChanges", () => {
+  // If the AI mark were dropped here, Undo after re-filing an AI suggestion
+  // would bring the category back as if the user's own history had chosen it.
+  test("remembers an AI suggestion as the AI's, so Undo puts the AI pencil back", () => {
+    const [change] = recordChanges(
+      [
+        {
+          id: "t1",
+          categoryId: "c-eating",
+          transferAccountId: null,
+          isCategoryConfirmed: false,
+          isCategorySuggestedByAi: true,
+        },
+      ],
+      categoryTag(GROCERIES),
+    );
+    expect(change?.before.isCategorySuggestedByAi).toBe(true);
+    expect(change?.after.isCategorySuggestedByAi).toBe(false);
+  });
+
   test("remembers a pencilled category as pencilled, so Undo puts the pencil back", () => {
     const changes = recordChanges(
       [
@@ -25,6 +44,7 @@ describe("recordChanges", () => {
           categoryId: "c-eating",
           transferAccountId: null,
           isCategoryConfirmed: false,
+          isCategorySuggestedByAi: false,
         },
       ],
       categoryTag(GROCERIES),
@@ -36,11 +56,13 @@ describe("recordChanges", () => {
           categoryId: "c-eating",
           transferAccountId: null,
           isCategoryConfirmed: false,
+          isCategorySuggestedByAi: false,
         },
         after: {
           categoryId: GROCERIES,
           transferAccountId: null,
           isCategoryConfirmed: true,
+          isCategorySuggestedByAi: false,
         },
       },
     ]);
@@ -54,6 +76,7 @@ describe("recordChanges", () => {
           categoryId: null,
           transferAccountId: null,
           isCategoryConfirmed: false,
+          isCategorySuggestedByAi: false,
         },
       ],
       transferTag(SAVINGS),
@@ -62,11 +85,13 @@ describe("recordChanges", () => {
       categoryId: null,
       transferAccountId: null,
       isCategoryConfirmed: true,
+      isCategorySuggestedByAi: false,
     });
     expect(change?.after).toEqual({
       categoryId: null,
       transferAccountId: SAVINGS,
       isCategoryConfirmed: true,
+      isCategorySuggestedByAi: false,
     });
   });
 
@@ -75,6 +100,7 @@ describe("recordChanges", () => {
       categoryId: null,
       transferAccountId: null,
       isCategoryConfirmed: true,
+      isCategorySuggestedByAi: false,
     });
   });
 });
@@ -88,12 +114,14 @@ describe("restoredTags", () => {
           categoryId: null,
           transferAccountId: SAVINGS,
           isCategoryConfirmed: true,
+          isCategorySuggestedByAi: false,
         },
         {
           id: "t2",
           categoryId: null,
           transferAccountId: null,
           isCategoryConfirmed: true,
+          isCategorySuggestedByAi: false,
         },
       ],
       categoryTag(GROCERIES),
@@ -104,6 +132,7 @@ describe("restoredTags", () => {
         categoryId: null,
         transferAccountId: SAVINGS,
         isCategoryConfirmed: true,
+        isCategorySuggestedByAi: false,
       },
     ]);
   });

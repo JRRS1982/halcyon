@@ -436,7 +436,12 @@ export async function setTransactionCategory(
     where: { id: transactionId, userId, deletedAt: null },
     // Category and transfer are mutually exclusive — assigning (or clearing) a
     // category always clears any transfer counterparty.
-    data: { categoryId, transferAccountId: null, isCategoryConfirmed: true },
+    data: {
+      categoryId,
+      transferAccountId: null,
+      isCategoryConfirmed: true,
+      isCategorySuggestedByAi: false,
+    },
   });
   if (result.count === 0) throw new Error("Transaction not found");
 
@@ -560,7 +565,12 @@ export async function bulkSetTransactionCategory(
 
   const result = await prisma.transaction.updateMany({
     where: { id: { in: transactionIds }, userId, deletedAt: null },
-    data: { categoryId, transferAccountId: null, isCategoryConfirmed: true },
+    data: {
+      categoryId,
+      transferAccountId: null,
+      isCategoryConfirmed: true,
+      isCategorySuggestedByAi: false,
+    },
   });
 
   revalidatePath("/transactions");
@@ -665,6 +675,7 @@ export async function bulkSetTransactionTransfer(
       transferAccountId: accountId,
       categoryId: null,
       isCategoryConfirmed: true,
+      isCategorySuggestedByAi: false,
     },
   });
 
@@ -711,6 +722,7 @@ export async function setTransactionTransfer(
       transferAccountId: accountId,
       categoryId: null,
       isCategoryConfirmed: true,
+      isCategorySuggestedByAi: false,
     },
   });
 
@@ -759,6 +771,7 @@ export async function createAccountAndTransfer(
         transferAccountId: account.id,
         categoryId: null,
         isCategoryConfirmed: true,
+        isCategorySuggestedByAi: false,
       },
     });
     if (result.count === 0) throw new Error("Transaction not found");
@@ -817,6 +830,7 @@ export async function createAndAssignCategory(
         categoryId: newCategory.id,
         transferAccountId: null,
         isCategoryConfirmed: true,
+        isCategorySuggestedByAi: false,
       },
     });
     if (result.count === 0) throw new Error("Transaction not found");
@@ -886,6 +900,7 @@ async function pairRows(
       transferAccountId: true,
       categoryId: true,
       isCategoryConfirmed: true,
+      isCategorySuggestedByAi: true,
     },
   });
   return new Map(
@@ -955,6 +970,8 @@ const tagOf = (row: RowTag): RowTag => ({
   categoryId: row.categoryId,
   transferAccountId: row.transferAccountId,
   isCategoryConfirmed: row.isCategoryConfirmed || row.categoryId === null,
+  isCategorySuggestedByAi:
+    row.isCategorySuggestedByAi && row.categoryId !== null,
 });
 
 // Tags both rows of each pair as a transfer to the OTHER row's account, in
@@ -1028,6 +1045,8 @@ const rowTagSchema = z
     categoryId: z.string().uuid().nullable(),
     transferAccountId: z.string().uuid().nullable(),
     isCategoryConfirmed: z.boolean(),
+    // Older clients never sent it; absent means not the AI's.
+    isCategorySuggestedByAi: z.boolean().default(false),
   })
   // Transfer and category are mutually exclusive — see setTransactionTransfer.
   .refine((tag) => tag.categoryId === null || tag.transferAccountId === null, {
@@ -1037,6 +1056,9 @@ const rowTagSchema = z
   // one would match "To approve only" for good: nothing approves it.
   .refine((tag) => tag.isCategoryConfirmed || tag.categoryId !== null, {
     message: "Only a row with a category can be unconfirmed",
+  })
+  .refine((tag) => !tag.isCategorySuggestedByAi || tag.categoryId !== null, {
+    message: "Only a row with a category can be an AI suggestion",
   });
 
 const markedPairsSchema = z.object({
@@ -1208,6 +1230,7 @@ export async function restoreRows(
           categoryId: after.categoryId,
           transferAccountId: after.transferAccountId,
           isCategoryConfirmed: after.isCategoryConfirmed,
+          isCategorySuggestedByAi: after.isCategorySuggestedByAi,
         },
         data: before,
       });

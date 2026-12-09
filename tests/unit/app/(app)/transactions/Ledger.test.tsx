@@ -61,6 +61,7 @@ const renderLedger = () =>
               categoryId: null,
               transferAccountId: mortgageAccountId,
               isCategoryConfirmed: true,
+              isCategorySuggestedByAi: false,
               accountId: currentAccountId,
               accountName: "Current",
               note: null,

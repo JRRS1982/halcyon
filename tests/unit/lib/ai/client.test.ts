@@ -22,8 +22,7 @@ jest.mock("@/lib/log", () => ({ log: { error: jest.fn() } }));
 import { askClaude } from "@/lib/ai/client";
 
 const schema = z.object({ answer: z.string() });
-const ask = () =>
-  askClaude({ system: "s", user: "u", schema, maxTokens: 100 });
+const ask = () => askClaude({ system: "s", user: "u", schema, maxTokens: 100 });
 
 const reply = (stop_reason: string, text?: string) => ({
   stop_reason,
@@ -36,7 +35,10 @@ describe("askClaude", () => {
   it("returns the parsed answer", async () => {
     create.mockResolvedValueOnce(reply("end_turn", '{"answer":"yes"}'));
 
-    await expect(ask()).resolves.toEqual({ ok: true, value: { answer: "yes" } });
+    await expect(ask()).resolves.toEqual({
+      ok: true,
+      value: { answer: "yes" },
+    });
   });
 
   it("asks Claude Haiku 5.5 at low effort with the schema as the output format", async () => {

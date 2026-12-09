@@ -17,8 +17,13 @@ export type PickerAccount = {
   kind: "ASSET" | "LIABILITY";
 };
 
-/** The category a merchant was filed under most recently, and when. */
-export type PickerHint = { categoryId: string; lastFiled: string };
+/**
+ * The suggested category: the one a merchant was filed under most recently,
+ * and when, or the one an AI suggestion pencilled onto the row (ADR-005).
+ */
+export type PickerHint =
+  | { categoryId: string; lastFiled: string }
+  | { categoryId: string; isSuggestedByAi: true };
 
 export type PickerHints = {
   // Keyed by descriptionKey: the merchants on this page that have a history.
@@ -92,6 +97,11 @@ export function suggestionReason(lastFiled: string, today: Date): string {
   return `Filed here last time (${shortDate(lastFiled, today)})`;
 }
 
+const hintReason = (hint: PickerHint, today: Date): string =>
+  "isSuggestedByAi" in hint
+    ? "Suggested by AI"
+    : suggestionReason(hint.lastFiled, today);
+
 const byLabel = (a: LedgerCategory, b: LedgerCategory) =>
   a.label.localeCompare(b.label);
 const byName = (a: PickerAccount, b: PickerAccount) =>
@@ -122,10 +132,8 @@ export function pickerGroups(input: PickerInput): PickerGroup[] {
     live.filter((c) => c.type === type).sort(byLabel);
   const byId = new Map(input.categories.map((c) => [c.id, c]));
 
-  const suggested = input.suggestion
-    ? byId.get(input.suggestion.categoryId)
-    : undefined;
-  const lastFiled = input.suggestion?.lastFiled ?? "";
+  const hint = input.suggestion;
+  const suggested = hint ? byId.get(hint.categoryId) : undefined;
 
   const expenses = ofType("EXPENSE");
   const expenseGroups: PickerGroup[] = isSearching
@@ -159,14 +167,14 @@ export function pickerGroups(input: PickerInput): PickerGroup[] {
 
   const build: Record<GroupName, () => PickerGroup[]> = {
     suggested: () =>
-      isSearching || !suggested
+      isSearching || !hint || !suggested
         ? []
         : [
             {
               heading: "Suggested",
               options: [
                 categoryOption("suggested", () =>
-                  suggestionReason(lastFiled, input.today),
+                  hintReason(hint, input.today),
                 )(suggested),
               ],
             },

@@ -251,6 +251,22 @@ const CategoryCell = styled.div<{ $pencilled: boolean; $isSettled?: boolean }>`
 // Approving is the one thing a suggested row asks for. Unapproved, it is an
 // outlined button in the action colour; approved, it reads "✓ Approved" in the
 // sign green and stays a button, so a mis-click can be undone.
+// Beside a pencilled category the AI suggested (ADR-005), so the user knows
+// whose guess they are approving.
+const AiTag = styled.span`
+  ${({ theme }) => css`
+    flex: none;
+    padding: 0 ${theme.spacing.xs};
+    border: 1px solid ${theme.colors.hairlineStrong};
+    border-radius: ${theme.rounded.sm};
+    font-family: ${theme.typography.control.family};
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    color: ${theme.colors.bodyMuted};
+  `}
+`;
+
 const Approval = styled.button<{ $approved: boolean }>`
   ${({ theme, $approved }) => css`
     flex: none;
@@ -286,6 +302,14 @@ const Approval = styled.button<{ $approved: boolean }>`
  * The layout stays fixed, so opening a row still moves nothing; a fixed 96px
  * just could not hold "−£123,456.78", which ran into the category picker.
  */
+// A category the AI pencilled in that the user has not approved yet.
+const isAiPencil = (
+  tx: LedgerTransaction,
+): tx is LedgerTransaction & { categoryId: string } =>
+  tx.categoryId !== null &&
+  !tx.isCategoryConfirmed &&
+  tx.isCategorySuggestedByAi;
+
 function columnWidths(amounts: string[]): [column: string, width: string][] {
   const longest = Math.max(0, ...amounts.map((amount) => amount.length));
   return [
@@ -1826,7 +1850,9 @@ export function Ledger({
                 tx.categoryId === null && tx.transferAccountId === null
                   ? (pickerHints.suggestions[descriptionKey(tx.description)] ??
                     null)
-                  : null
+                  : isAiPencil(tx)
+                    ? { categoryId: tx.categoryId, isSuggestedByAi: true }
+                    : null
               }
               recentIds={pickerHints.recentIds}
               // A ticked row speaks for the whole selection: its
@@ -1852,6 +1878,11 @@ export function Ledger({
                   : onCreateAccountAndTransfer(tx.id, name)
               }
             />
+            {isAiPencil(tx) && (
+              <AiTag title="Suggested by AI. Nothing is final until you approve it.">
+                AI
+              </AiTag>
+            )}
             {tx.categoryId !== null && (
               <Approval
                 type="button"
@@ -1861,7 +1892,9 @@ export function Ledger({
                 title={
                   tx.isCategoryConfirmed
                     ? "Approved. Click to undo."
-                    : "Suggested from your history. Approve it if it's right."
+                    : tx.isCategorySuggestedByAi
+                      ? "Suggested by AI. Approve it if it's right."
+                      : "Suggested from your history. Approve it if it's right."
                 }
                 onClick={() => onApprove(tx.id, !tx.isCategoryConfirmed)}
               >

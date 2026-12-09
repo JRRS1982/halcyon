@@ -49,6 +49,8 @@ export type LedgerTransaction = {
   categoryId: string | null;
   // False while the category is an import's suggestion, not yet ticked.
   isCategoryConfirmed: boolean;
+  // True while the category is an AI suggestion (ADR-005).
+  isCategorySuggestedByAi: boolean;
   transferAccountId: string | null;
   accountId: string;
   accountName: string;
@@ -217,6 +219,7 @@ function serialize(tx: {
   description: string;
   categoryId: string | null;
   isCategoryConfirmed: boolean;
+  isCategorySuggestedByAi: boolean;
   transferAccountId: string | null;
   accountId: string;
   account: { name: string };
@@ -230,6 +233,7 @@ function serialize(tx: {
     description: tx.description,
     categoryId: tx.categoryId,
     isCategoryConfirmed: tx.isCategoryConfirmed,
+    isCategorySuggestedByAi: tx.isCategorySuggestedByAi,
     transferAccountId: tx.transferAccountId,
     accountId: tx.accountId,
     accountName: tx.account.name,
@@ -297,6 +301,7 @@ const LEDGER_ROW = {
   description: true,
   categoryId: true,
   isCategoryConfirmed: true,
+  isCategorySuggestedByAi: true,
   transferAccountId: true,
   accountId: true,
   account: { select: { name: true } },
@@ -790,6 +795,9 @@ export async function loadCategoryHistory(
       deletedAt: null,
       categoryId: { not: null },
       category: { deletedAt: null },
+      // An AI suggestion the user has not approved is the AI's guess, not
+      // the user's filing, so memory must not learn from it (ADR-005).
+      NOT: { isCategorySuggestedByAi: true, isCategoryConfirmed: false },
     },
     orderBy: { date: "desc" },
     take: MEMORY_WINDOW,

@@ -58,6 +58,7 @@ const tagOf = async (id: string) => {
     categoryId: stored.categoryId,
     transferAccountId: stored.transferAccountId,
     isCategoryConfirmed: stored.isCategoryConfirmed,
+    isCategorySuggestedByAi: stored.isCategorySuggestedByAi,
   };
 };
 
@@ -85,6 +86,7 @@ describe("restoreRows (integration)", () => {
       categoryId: eating.id,
       transferAccountId: null,
       isCategoryConfirmed: false,
+      isCategorySuggestedByAi: false,
     });
   });
 
