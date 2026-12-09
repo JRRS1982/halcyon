@@ -146,6 +146,7 @@ describe("suggestCategoriesWithAi (integration)", () => {
       fromMemory: 0,
       noFit: 1,
       remaining: 0,
+      asked: ["out:greggs", "out:unknown ltd"],
     });
     const eating = await prisma.category.findFirstOrThrow({
       where: { label: "Eating out" },
@@ -211,6 +212,7 @@ describe("suggestCategoriesWithAi (integration)", () => {
       fromMemory: 1,
       noFit: 0,
       remaining: 0,
+      asked: [],
     });
     expect(ask).not.toHaveBeenCalled();
     expect(await stored(fresh.id)).toEqual({
@@ -354,6 +356,7 @@ describe("suggestCategoriesWithAi (integration)", () => {
       fromMemory: 0,
       noFit: 2,
       remaining: 0,
+      asked: ["out:greggs", "out:pret"],
     });
   });
 
@@ -377,5 +380,31 @@ describe("suggestCategoriesWithAi (integration)", () => {
 
     expect(sent().merchants).toHaveLength(100);
     expect(result).toMatchObject({ status: "done", remaining: 20 });
+  });
+
+  // A merchant with no fit stays uncategorised, so without this the next round
+  // of the same press would send the same 100 again and never reach the rest.
+  test("skips the merchants a previous round asked about, and says which it asked", async () => {
+    await switchOn();
+    const current = await account("Current");
+    await row(current.id, "GREGGS 1234");
+    await row(current.id, "PRET 77");
+    await row(current.id, "PAYPAL REFUND", { amount: 5 });
+    answerWith({});
+
+    const first = await suggestCategoriesWithAi({});
+    const second = await suggestCategoriesWithAi({
+      skip: ["out:greggs", "in:paypal refund"],
+    });
+
+    expect(first).toMatchObject({
+      asked: expect.arrayContaining([
+        "out:greggs",
+        "out:pret",
+        "in:paypal refund",
+      ]),
+    });
+    expect(sent(1).merchants.map((m) => m.merchant)).toEqual(["pret"]);
+    expect(second).toMatchObject({ status: "done", asked: ["out:pret"] });
   });
 });

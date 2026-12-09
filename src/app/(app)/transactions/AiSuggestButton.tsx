@@ -25,8 +25,8 @@ export function AiSuggestButton() {
     startTransition(async () => {
       setNotice(null);
       try {
-        const outcome = await suggestInRounds(() =>
-          suggestCategoriesWithAi({}),
+        const outcome = await suggestInRounds((skip) =>
+          suggestCategoriesWithAi({ skip }),
         );
         setNotice(aiNotice(outcome));
         router.refresh();

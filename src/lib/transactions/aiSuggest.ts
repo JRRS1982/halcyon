@@ -24,6 +24,14 @@ export type AiSuggestResult =
   | { status: "limited" }
   | { status: "failed" };
 
+type AiSuggestDone = Extract<AiSuggestResult, { status: "done" }>;
+
+// One call's result. A finished call also names the merchants it asked
+// about, so the next round of the same press can skip them.
+export type AiRoundResult =
+  | Exclude<AiSuggestResult, { status: "done" }>
+  | (AiSuggestDone & { asked: string[] });
+
 type Direction = "in" | "out";
 
 export type MerchantGroup = {
@@ -31,6 +39,12 @@ export type MerchantGroup = {
   direction: Direction;
   transactionIds: string[];
 };
+
+/** A merchant group's identity across calls: "out:greggs". */
+export const merchantKey = (group: {
+  merchant: string;
+  direction: Direction;
+}): string => `${group.direction}:${group.merchant}`;
 
 type CandidateRow = {
   id: string;

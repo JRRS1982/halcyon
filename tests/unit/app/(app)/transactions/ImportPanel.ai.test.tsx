@@ -73,6 +73,7 @@ beforeEach(() => {
   });
   suggest.mockResolvedValue({
     status: "done",
+    asked: [],
     suggested: 1,
     fromMemory: 0,
     noFit: 0,

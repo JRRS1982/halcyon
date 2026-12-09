@@ -35,6 +35,7 @@ describe("AiSuggestButton", () => {
   test("asks for the whole backlog, at most five rounds a click", async () => {
     suggest.mockResolvedValue({
       status: "done",
+      asked: [],
       suggested: 10,
       fromMemory: 0,
       noFit: 0,
@@ -44,7 +45,7 @@ describe("AiSuggestButton", () => {
     await click();
 
     expect(suggest).toHaveBeenCalledTimes(5);
-    expect(suggest).toHaveBeenCalledWith({});
+    expect(suggest).toHaveBeenCalledWith({ skip: [] });
     expect(screen.getByRole("status")).toHaveTextContent(
       "50 rows suggested by AI.",
     );

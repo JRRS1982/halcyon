@@ -10,11 +10,12 @@ import {
   requireTransactionsEnabled,
 } from "@/lib/settings/server";
 import {
-  type AiSuggestResult,
+  type AiRoundResult,
   answerSchema,
   buildPrompt,
   groupMerchants,
   MAX_AI_MERCHANTS_PER_CALL,
+  merchantKey,
   readAnswer,
 } from "@/lib/transactions/aiSuggest";
 import { buildCategoryMemory, descriptionKey } from "@/lib/transactions/memory";
@@ -35,7 +36,12 @@ const CANDIDATE_WINDOW = 5000;
 // Room for 100 short answers plus the model's own thinking at low effort.
 const MAX_ANSWER_TOKENS = 4096;
 
-const inputSchema = z.object({ batchId: z.string().uuid().optional() });
+// `skip` names merchants an earlier round of the same press already asked
+// about (merchantKey); bounded by the rounds one press can make.
+const inputSchema = z.object({
+  batchId: z.string().uuid().optional(),
+  skip: z.array(z.string().max(200)).max(1000).optional(),
+});
 
 // Only a row still holding nothing is written: a row the user filed while the
 // call was in flight keeps the user's choice.
@@ -69,13 +75,15 @@ const countOf = (results: { count: number }[]) =>
 /**
  * Suggests categories for the user's uncategorised rows (in `batchId` when
  * given): memory first, then Anthropic for at most 100 merchants it cannot
- * place. Refuses before any call when the switch is off or no key is set.
+ * place, leaving out those in `skip`. Refuses before any call when the switch
+ * is off or no key is set.
  */
 export async function suggestCategoriesWithAi(
   input: z.input<typeof inputSchema>,
-): Promise<AiSuggestResult> {
+): Promise<AiRoundResult> {
   const userId = await requireTransactionsEnabled();
-  const { batchId } = inputSchema.parse(input);
+  const { batchId, skip } = inputSchema.parse(input);
+  const skipped = new Set(skip);
   const { aiCategorySuggestionsEnabled } = await getCurrentUserSettings();
   if (!aiCategorySuggestionsEnabled || !isAiConfigured())
     return { status: "off" };
@@ -119,16 +127,19 @@ export async function suggestCategoriesWithAi(
     ),
   );
 
-  const groups = groupMerchants(unknown);
+  const groups = groupMerchants(unknown).filter(
+    (group) => !skipped.has(merchantKey(group)),
+  );
   const sent = groups.slice(0, MAX_AI_MERCHANTS_PER_CALL);
   const remaining = groups.length - sent.length;
-  const done = (suggested: number, noFit: number): AiSuggestResult => {
+  const asked = sent.map(merchantKey);
+  const done = (suggested: number, noFit: number): AiRoundResult => {
     if (suggested + fromMemory > 0) {
       revalidatePath("/transactions");
       revalidatePath("/budget");
       revalidatePath("/dashboard");
     }
-    return { status: "done", suggested, fromMemory, noFit, remaining };
+    return { status: "done", suggested, fromMemory, noFit, remaining, asked };
   };
   if (sent.length === 0) return done(0, 0);
 

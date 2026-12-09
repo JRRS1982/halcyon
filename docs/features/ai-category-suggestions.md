@@ -11,7 +11,7 @@
 ## When it runs
 
 - **After an import.** Once `commitImport` has committed, `ImportPanel` calls `suggestCategoriesWithAi({ batchId })` for that batch's rows that are still empty. The import is already saved, so a slow or failed call cannot undo it. The import toast gains a second line when the answer arrives, for example "1 row suggested by AI. No fit for 1 merchant."
-- **From the ledger.** The **Suggest categories** button sits in the review actions beside **Approve all**, and is shown while the switch is on and rows are still uncategorised. It works through the backlog in rounds of up to 100 merchants, at most five rounds per press (`suggestInRounds`), and reports the total under the button.
+- **From the ledger.** The **Suggest categories** button sits in the review actions beside **Approve all**, and is shown while the switch is on and rows are still uncategorised. It works through the backlog in rounds of up to 100 merchants, at most five rounds per press (`suggestInRounds`), and reports the total under the button. Each round skips the merchants that earlier rounds of the same press asked about (`skip`, keyed by `merchantKey`). Without that, merchants with no fit, which stay uncategorised, would be sent again in every round. A later press starts afresh, so it asks about them again.
 
 ## What one call does
 

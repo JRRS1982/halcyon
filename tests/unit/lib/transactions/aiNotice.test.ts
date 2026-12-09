@@ -6,7 +6,10 @@ import {
   MAX_AI_ROUNDS,
   suggestInRounds,
 } from "@/lib/transactions/aiNotice";
-import type { AiSuggestResult } from "@/lib/transactions/aiSuggest";
+import type {
+  AiRoundResult,
+  AiSuggestResult,
+} from "@/lib/transactions/aiSuggest";
 
 const done = (
   over: Partial<Extract<AiSuggestResult, { status: "done" }>> = {},
@@ -16,6 +19,18 @@ const done = (
   fromMemory: 0,
   noFit: 0,
   remaining: 0,
+  ...over,
+});
+
+const round = (
+  over: Partial<Extract<AiRoundResult, { status: "done" }>> = {},
+): AiRoundResult => ({
+  status: "done",
+  suggested: 0,
+  fromMemory: 0,
+  noFit: 0,
+  remaining: 0,
+  asked: [],
   ...over,
 });
 
@@ -61,9 +76,9 @@ describe("aiNotice", () => {
 describe("suggestInRounds", () => {
   test("asks again while merchants remain, and adds the rounds up", async () => {
     const call = jest
-      .fn<Promise<AiSuggestResult>, []>()
-      .mockResolvedValueOnce(done({ suggested: 5, noFit: 1, remaining: 30 }))
-      .mockResolvedValueOnce(done({ suggested: 4, fromMemory: 1 }));
+      .fn<Promise<AiRoundResult>, [string[]]>()
+      .mockResolvedValueOnce(round({ suggested: 5, noFit: 1, remaining: 30 }))
+      .mockResolvedValueOnce(round({ suggested: 4, fromMemory: 1 }));
 
     await expect(suggestInRounds(call)).resolves.toEqual(
       done({ suggested: 9, noFit: 1, fromMemory: 1, remaining: 0 }),
@@ -74,8 +89,8 @@ describe("suggestInRounds", () => {
   // Each call spends from a daily allowance and the app's monthly cap.
   test("stops after five rounds even with merchants left", async () => {
     const call = jest
-      .fn<Promise<AiSuggestResult>, []>()
-      .mockResolvedValue(done({ suggested: 1, remaining: 500 }));
+      .fn<Promise<AiRoundResult>, [string[]]>()
+      .mockResolvedValue(round({ suggested: 1, remaining: 500 }));
 
     await expect(suggestInRounds(call)).resolves.toMatchObject({
       suggested: 5,
@@ -85,10 +100,24 @@ describe("suggestInRounds", () => {
     expect(MAX_AI_ROUNDS).toBe(5);
   });
 
+  // Merchants with no fit stay uncategorised; unskipped, every round of one
+  // press would send the same ones again.
+  test("tells each round which merchants earlier rounds asked about", async () => {
+    const call = jest
+      .fn<Promise<AiRoundResult>, [string[]]>()
+      .mockResolvedValueOnce(round({ asked: ["out:a"], remaining: 2 }))
+      .mockResolvedValueOnce(round({ asked: ["out:b"], remaining: 1 }))
+      .mockResolvedValueOnce(round({ asked: ["out:c"] }));
+
+    await suggestInRounds(call);
+
+    expect(call.mock.calls).toEqual([[[]], [["out:a"]], [["out:a", "out:b"]]]);
+  });
+
   test("stops at the first limit or failure and reports it", async () => {
     const call = jest
-      .fn<Promise<AiSuggestResult>, []>()
-      .mockResolvedValueOnce(done({ suggested: 3, remaining: 10 }))
+      .fn<Promise<AiRoundResult>, [string[]]>()
+      .mockResolvedValueOnce(round({ suggested: 3, remaining: 10 }))
       .mockResolvedValueOnce({ status: "limited" });
 
     await expect(suggestInRounds(call)).resolves.toEqual({ status: "limited" });

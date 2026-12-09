@@ -1,4 +1,4 @@
-import type { AiSuggestResult } from "./aiSuggest";
+import type { AiRoundResult, AiSuggestResult } from "./aiSuggest";
 
 // What the ledger says after asking for AI suggestions (ADR-005). A limit or
 // a failure is always said as one: it must never read as "nothing to suggest".
@@ -43,8 +43,9 @@ export function aiNotice(result: AiSuggestResult): string {
  * rows suggested before it are already on the ledger.
  */
 export async function suggestInRounds(
-  call: () => Promise<AiSuggestResult>,
+  call: (skip: string[]) => Promise<AiRoundResult>,
 ): Promise<AiSuggestResult> {
+  let asked: string[] = [];
   let total: AiSuggestResult = {
     status: "done",
     suggested: 0,
@@ -53,8 +54,9 @@ export async function suggestInRounds(
     remaining: 0,
   };
   for (let round = 0; round < MAX_AI_ROUNDS; round += 1) {
-    const result = await call();
+    const result = await call(asked);
     if (result.status !== "done") return result;
+    asked = [...asked, ...result.asked];
     total = {
       status: "done",
       suggested: total.suggested + result.suggested,
