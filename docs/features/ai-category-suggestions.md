@@ -21,7 +21,7 @@
 2. Reads the newest uncategorised rows, up to 5,000, leaving out rows that are part of a possible transfer pair.
 3. Runs memory again. Rows that memory can now answer get an ordinary memory suggestion and are not sent.
 4. Groups the rest by merchant and direction, drops personal payments, and takes the 100 largest groups (`groupMerchants`).
-5. Spends one call from each rate limit: 20 a day per user, and 3,000 per 30 days for the whole app. Both fail closed.
+5. Spends one call from each rate limit: 20 a day per user, and 1,200 per 30 days for the whole app (at most about $4.80 a month). Both fail closed, and in production both refuse when Upstash is not configured.
 6. Sends the prompt (`buildPrompt`). It writes back only the answers that name a category it offered (`readAnswer`), and only onto rows that are still empty.
 
 The result reports rows suggested by AI, rows filed from memory, merchants with no fit, and merchants left over. `aiNotice` turns that into the sentence the user sees.

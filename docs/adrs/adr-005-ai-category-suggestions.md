@@ -67,10 +67,13 @@ The action also leaves out rows that are part of a possible transfer pair (`poss
   - Each round is a separate call, and each is counted.
 - **At most 5,000 candidate rows read** per call. These are the newest uncategorised rows.
 - **Per user:** 20 calls a day. This is the `ai-suggest` rate-limit action.
-- **Whole app:** 3,000 calls per 30 days. This is the `ai-suggest-global` action.
-  - Each call is about 3,000 input tokens and 1,500 output tokens, which costs roughly $0.01 at Haiku 5.5 prices.
-  - So this cap holds spend to about $4 a month. A user without an account cannot make a call at all.
+- **Whole app:** 1,200 calls per 30 days. This is the `ai-suggest-global` action, and it is the spend cap.
+  - Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens.
+  - **A typical call** costs about $0.001. With the 41 default categories and 100 merchants, the prompt is about 9,800 characters, which is roughly 4,000 input tokens. The answer, including the model's thinking at low effort, is about 1,500 output tokens.
+  - **The most a call can cost** is about $0.004. A user at the 500-category maximum sends about 20,000 input tokens ($0.002). The answer is capped at 4,096 output tokens ($0.002).
+  - So the cap holds spend to at most about $4.80 a month, and typical use is nearer $1.40. A user without an account cannot make a call at all.
 - **Both limits fail closed** (`whenStoreFails: "block"`). If Upstash is unreachable, the action answers `failed` and makes no call.
+- **No store means no calls in production.** With no Upstash configured at all, the limiter normally allows everything. For these two buckets in production (`NODE_ENV=production`, which includes Vercel previews), it answers `unavailable` instead (`isRefusedWithoutStoreInProduction`), so a deploy that has the key but no Upstash makes no calls. Local dev and the e2e suite, which have no store, are unaffected.
 - **Backstop:** the owner also sets a monthly spend limit on the Anthropic workspace that the key belongs to.
 
 ### How a suggestion is treated: option A

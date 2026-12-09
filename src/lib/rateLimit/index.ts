@@ -46,6 +46,10 @@ type Policy = {
   // unbounded window there costs sender reputation and the project's mail
   // quota, and a brief pause on new sign-ups is the cheaper failure.
   whenStoreFails: "allow" | "block";
+  // Refuse in production when no store is configured at all, rather than
+  // switching the limit off. Only for limits that cap money spent: with no
+  // store there would be no cap.
+  isRefusedWithoutStoreInProduction?: boolean;
 };
 
 const MINUTE = 60;
@@ -196,14 +200,19 @@ const POLICIES: Record<RateLimitedAction, Policy> = {
     windowSeconds: DAY,
     maxAttempts: 20,
     whenStoreFails: "block",
+    isRefusedWithoutStoreInProduction: true,
   },
-  // The app-wide spend cap, keyed on one fixed subject. 3,000 calls at the
-  // per-call ceiling (about 4,000 tokens in, 2,000 out on Haiku 5.5) is about
-  // $4 a month. Fails closed for the same reason as the per-user bucket.
+  // The app-wide spend cap, keyed on one fixed subject. A call costs at most
+  // about $0.004 on Haiku 5.5 ($0.10/$0.50 per million tokens): ~20,000 tokens
+  // in with the 500-category maximum, and the 4,096-token answer ceiling out.
+  // 1,200 calls is therefore at most ~$4.80 a month; a typical call (~4,000 in,
+  // ~1,500 out) is ~$0.001. Fails closed for the same reason as the per-user
+  // bucket.
   "ai-suggest-global": {
     windowSeconds: 30 * DAY,
-    maxAttempts: 3000,
+    maxAttempts: 1200,
     whenStoreFails: "block",
+    isRefusedWithoutStoreInProduction: true,
   },
   health: { windowSeconds: MINUTE, maxAttempts: 10, whenStoreFails: "allow" },
 };
@@ -220,7 +229,7 @@ const hashSubject = (subject: string): string =>
 //
 // No store configured at all (local, CI, preview — see src/lib/env.ts) means
 // the limiter is switched off by deployment choice and every request is
-// allowed. A store that is configured but throws is an outage, logged at error
+// allowed — except, in production, a limit that caps spend. A store that is configured but throws is an outage, logged at error
 // level so it is noticed rather than silently degrading, and the policy
 // decides. A request with no subject cannot be keyed, so it is allowed.
 export const checkRateLimit = async (
@@ -235,7 +244,12 @@ export const checkRateLimit = async (
       `rl:${action}:${hashSubject(subject)}`,
       policy.windowSeconds,
     );
-    if (count === null) return "allowed";
+    if (count === null) {
+      const isRefused =
+        policy.isRefusedWithoutStoreInProduction &&
+        process.env.NODE_ENV === "production";
+      return isRefused ? "unavailable" : "allowed";
+    }
     return count <= policy.maxAttempts ? "allowed" : "limited";
   } catch (err) {
     log.error("Rate limiter store unavailable", {

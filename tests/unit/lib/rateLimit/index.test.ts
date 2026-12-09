@@ -140,8 +140,9 @@ describe("checkRateLimit", () => {
     expect(windowOf(0)).toBe(24 * 3600);
   });
 
-  it("caps AI suggestion calls app-wide at 3,000 per 30 days", async () => {
-    incrementWindow.mockResolvedValueOnce(3000).mockResolvedValueOnce(3001);
+  // 1,200 calls at the per-call ceiling (~$0.004 on Haiku 5.5) is ~$4.80 a month.
+  it("caps AI suggestion calls app-wide at 1,200 per 30 days", async () => {
+    incrementWindow.mockResolvedValueOnce(1200).mockResolvedValueOnce(1201);
     await expect(checkRateLimit("ai-suggest-global", "all")).resolves.toBe(
       "allowed",
     );
@@ -149,6 +150,43 @@ describe("checkRateLimit", () => {
       "limited",
     );
     expect(windowOf(0)).toBe(30 * 24 * 3600);
+  });
+
+  describe("with no store configured", () => {
+    const env = process.env as Record<string, string | undefined>;
+    const originalNodeEnv = env.NODE_ENV;
+    afterEach(() => {
+      env.NODE_ENV = originalNodeEnv;
+    });
+
+    // A deploy given an Anthropic key but no Upstash (a preview, say) would
+    // otherwise have no per-user limit and no spend cap at all.
+    it("refuses both AI buckets in production", async () => {
+      env.NODE_ENV = "production";
+      incrementWindow.mockResolvedValue(null);
+      await expect(checkRateLimit("ai-suggest", "user-1")).resolves.toBe(
+        "unavailable",
+      );
+      await expect(checkRateLimit("ai-suggest-global", "all")).resolves.toBe(
+        "unavailable",
+      );
+    });
+
+    it("still allows every other action in production", async () => {
+      env.NODE_ENV = "production";
+      incrementWindow.mockResolvedValue(null);
+      await expect(checkRateLimit("sign-up", "1.2.3.4")).resolves.toBe(
+        "allowed",
+      );
+    });
+
+    it("allows the AI buckets outside production, where the e2e suite runs", async () => {
+      env.NODE_ENV = "development";
+      incrementWindow.mockResolvedValue(null);
+      await expect(checkRateLimit("ai-suggest", "user-1")).resolves.toBe(
+        "allowed",
+      );
+    });
   });
 
   it("fails closed for both AI buckets when the store throws", async () => {

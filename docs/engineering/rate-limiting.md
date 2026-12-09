@@ -30,9 +30,9 @@ Application-level rate limiting via Upstash Ratelimit. Implemented in `src/lib/r
 | `csp-report` | Client IP | 1 min | 60 | allow |
 | `health` | Client IP | 1 min | 10 | allow |
 | `ai-suggest` | userId | 1 day | 20 | **block** |
-| `ai-suggest-global` | Fixed subject `"all"` | 30 days | 3,000 | **block** |
+| `ai-suggest-global` | Fixed subject `"all"` | 30 days | 1,200 | **block** |
 
-Sign-up and the reset-link request fail **closed** (block on Redis outage) because each call sends an email — an unbounded window burns sender reputation and the project's mail quota. `verify-code` and `data-export` also fail closed; see the comments on their policies. The two AI buckets fail closed because each call is a paid Anthropic request: `ai-suggest-global` is the app's spend cap (about $4 a month at the per-call ceiling), so an outage must not lift it. See [ADR-005](../adrs/adr-005-ai-category-suggestions.md).
+Sign-up and the reset-link request fail **closed** (block on Redis outage) because each call sends an email — an unbounded window burns sender reputation and the project's mail quota. `verify-code` and `data-export` also fail closed; see the comments on their policies. The two AI buckets fail closed because each call is a paid Anthropic request: `ai-suggest-global` is the app's spend cap (at most about $4.80 a month: 1,200 calls at a ceiling of about $0.004 each), so an outage must not lift it. For the same reason, both AI buckets refuse in production when no store is configured at all (`isRefusedWithoutStoreInProduction`), instead of being switched off like every other bucket. See [ADR-005](../adrs/adr-005-ai-category-suggestions.md).
 
 ## Fail-open
 
