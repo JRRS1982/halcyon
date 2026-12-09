@@ -339,6 +339,14 @@ const currentPairs = cache(async (userId: string, hidden: boolean) => {
       );
 });
 
+/** Ids of both rows of every possible pair the user has not hidden. */
+export async function possibleTransferIds(
+  userId: string,
+): Promise<Set<string>> {
+  const pairs = await currentPairs(userId, false);
+  return new Set(pairs.flatMap((pair) => [pair.outId, pair.inId]));
+}
+
 /** How many pairs the Possible transfers view lists with no other filter. */
 export async function countPossibleTransfers(userId: string): Promise<number> {
   return (await currentPairs(userId, false)).length;
