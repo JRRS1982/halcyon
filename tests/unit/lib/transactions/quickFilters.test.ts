@@ -6,10 +6,12 @@ import { activeFilters } from "@/lib/transactions/activeFilters";
 import { draftFrom, paramsFrom } from "@/lib/transactions/filterDraft";
 import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
 import {
+  isPressedAlready,
   QUICK_FILTERS,
   type QuickFilterCounts,
   quickFilterPatch,
   quickFilterViews,
+  withQuickFilterOn,
 } from "@/lib/transactions/quickFilters";
 
 const ACCOUNT = "11111111-1111-1111-1111-111111111111";
@@ -138,3 +140,63 @@ describe.each(QUICK_FILTERS)(
     });
   },
 );
+
+// What a pill counts is the query it would make: if pressing dropped another
+// filter, the count would promise rows the user then does not see.
+describe("withQuickFilterOn", () => {
+  test("presses one filter and keeps every other one, search and lit pills included", () => {
+    const query = queryFor({ check: "1", acct: ACCOUNT, q: "tesco" });
+    expect(withQuickFilterOn("uncategorized", query)).toEqual({
+      ...query,
+      onlyUncategorized: true,
+    });
+  });
+
+  test("is the query itself for a pill already lit", () => {
+    const query = queryFor({ uncat: "1", cat: CATEGORY });
+    expect(withQuickFilterOn("uncategorized", query)).toEqual(query);
+  });
+
+  test("Possible transfers opens the pairs to review, not the hidden ones", () => {
+    const query = queryFor({ pairs: "1", hidden: "1", acct: ACCOUNT });
+    expect(withQuickFilterOn("possibleTransfers", query)).toEqual({
+      ...query,
+      showHiddenPairs: false,
+    });
+  });
+
+  test("each pill pressed is the query its own URL patch makes", () => {
+    for (const { key } of QUICK_FILTERS) {
+      const query = queryFor({ acct: ACCOUNT });
+      const params = Object.fromEntries(
+        Object.entries({
+          acct: ACCOUNT,
+          ...quickFilterPatch(key, query),
+        }).filter((entry): entry is [string, string] => entry[1] !== null),
+      );
+      expect(withQuickFilterOn(key, query)).toEqual(queryFor(params));
+    }
+  });
+});
+
+// A lit pill's count is the page's own total, so this must be true only when
+// pressing the pill would show exactly the page: else the count is wrong.
+describe("isPressedAlready", () => {
+  test("a lit pill is pressed already; an unlit one is not", () => {
+    const query = queryFor({ uncat: "1", acct: ACCOUNT });
+    expect(isPressedAlready("uncategorized", query)).toBe(true);
+    expect(isPressedAlready("toCheck", query)).toBe(false);
+  });
+
+  test("Possible transfers in the hidden-pairs view is not: pressing opens the pairs to review", () => {
+    expect(
+      isPressedAlready("possibleTransfers", queryFor({ pairs: "1" })),
+    ).toBe(true);
+    expect(
+      isPressedAlready(
+        "possibleTransfers",
+        queryFor({ pairs: "1", hidden: "1" }),
+      ),
+    ).toBe(false);
+  });
+});

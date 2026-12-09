@@ -9,7 +9,13 @@ import { categoryKey, cleanLabel } from "@/lib/categories/normalize";
 import { sectionLabel } from "@/lib/categories/sections";
 import { prisma } from "@/lib/prisma";
 import type { FilterLookup } from "./activeFilters";
-import { escapeLike, type LedgerFilters, ledgerWhere } from "./filters";
+import {
+  escapeLike,
+  type LedgerFilters,
+  ledgerWhere,
+  narrowsRows,
+  rowFiltersKey,
+} from "./filters";
 import { PAIR_WINDOW_DAYS } from "./import";
 import { type HistoryRow, MEMORY_WINDOW } from "./memory";
 import {
@@ -26,6 +32,12 @@ import {
   pairKey,
   pairPossibleTransfers,
 } from "./possibleTransfers";
+import {
+  isPressedAlready,
+  type QuickFilterCounts,
+  type QuickFilterKey,
+  withQuickFilterOn,
+} from "./quickFilters";
 import {
   countedTransferLegs,
   type DatedTransferLeg,
@@ -274,11 +286,7 @@ export async function getTransactionsPage(
   if (query.possibleTransfers) return getPossibleTransfersPage(userId, query);
 
   const offset = query.offset ?? 0;
-  const search = query.search?.trim();
-  const where = ledgerWhere(userId, query, {
-    detail: search ? await detailMatchIds(userId, search) : [],
-    counted: query.countedIn ? await countedIds(userId, query.countedIn) : [],
-  });
+  const where = await rowsWhere(userId, query);
 
   const [rows, total] = await Promise.all([
     prisma.transaction.findMany({
@@ -292,6 +300,56 @@ export async function getTransactionsPage(
   ]);
 
   return { items: rows.map(serialize), total, pairs: null };
+}
+
+// ledgerWhere with the lookups it cannot do itself resolved first.
+async function rowsWhere(
+  userId: string,
+  filters: LedgerFilters,
+  pairs?: readonly string[],
+) {
+  const search = filters.search?.trim();
+  const [detail, counted] = await Promise.all([
+    search ? detailMatchIds(userId, search) : [],
+    filters.countedIn ? countedIds(userId, filters.countedIn) : [],
+  ]);
+  return ledgerWhere(userId, filters, { detail, counted, pairs });
+}
+
+/** The `total` getTransactionsPage would return for `query`: rows, or pairs
+ *  under possibleTransfers. */
+async function ledgerTotal(userId: string, query: LedgerQuery) {
+  if (query.possibleTransfers)
+    return (await visiblePairs(userId, query)).length;
+  return prisma.transaction.count({ where: await rowsWhere(userId, query) });
+}
+
+/**
+ * The Show strip's counts: per pill, the total the ledger would show with
+ * that pill pressed and every other filter kept. Totalled by ledgerTotal, the
+ * page's own code, so a count cannot describe other rows than pressing the
+ * pill shows. Where pressing changes nothing (a lit pill) it is the page's own
+ * `total`, passed in rather than counted twice. The one lit pill that differs
+ * is Possible transfers in the hidden-pairs view: pressing it opens the pairs
+ * to review, so it counts the unhidden pairs, not the hidden ones on screen.
+ * Possible transfers is null with transfers off, as its pill is gone.
+ */
+export async function countQuickFilters(
+  userId: string,
+  query: LedgerUrlQuery,
+  transfersEnabled: boolean,
+  pageTotal: Promise<number>,
+): Promise<QuickFilterCounts> {
+  const pressed = (key: QuickFilterKey) =>
+    isPressedAlready(key, query)
+      ? pageTotal
+      : ledgerTotal(userId, withQuickFilterOn(key, query));
+  const [uncategorized, toCheck, possibleTransfers] = await Promise.all([
+    pressed("uncategorized"),
+    pressed("toCheck"),
+    transfersEnabled ? pressed("possibleTransfers") : null,
+  ]);
+  return { uncategorized, toCheck, possibleTransfers };
 }
 
 const LEDGER_ROW = {
@@ -347,9 +405,49 @@ export async function possibleTransferIds(
   return new Set(pairs.flatMap((pair) => [pair.outId, pair.inId]));
 }
 
-/** How many pairs the Possible transfers view lists with no other filter. */
-export async function countPossibleTransfers(userId: string): Promise<number> {
-  return (await currentPairs(userId, false)).length;
+// One map per request (React `cache()`), so the pairs the view lists under a
+// given set of filters are worked out once per render however many callers
+// ask: the page, its total and the Show strip's counts.
+const visiblePairsMemo = cache(
+  () => new Map<string, Promise<PossiblePair[]>>(),
+);
+
+// The pairs the view lists under `query`'s other filters, in order.
+function visiblePairs(
+  userId: string,
+  query: LedgerQuery,
+): Promise<PossiblePair[]> {
+  const hidden = Boolean(query.showHiddenPairs);
+  const key = JSON.stringify([userId, hidden, rowFiltersKey(query)]);
+  const memo = visiblePairsMemo();
+  const known = memo.get(key);
+  if (known) return known;
+  const found = findVisiblePairs(userId, query, hidden);
+  memo.set(key, found);
+  return found;
+}
+
+async function findVisiblePairs(
+  userId: string,
+  query: LedgerQuery,
+  hidden: boolean,
+): Promise<PossiblePair[]> {
+  const pairs = await currentPairs(userId, hidden);
+  // With no row filter every pair shows: no need to ask which rows match.
+  if (pairs.length === 0 || !narrowsRows(query)) return pairs;
+
+  const matching = await prisma.transaction.findMany({
+    where: await rowsWhere(
+      userId,
+      query,
+      pairs.flatMap((pair) => [pair.outId, pair.inId]),
+    ),
+    select: { id: true },
+  });
+  const matched = new Set(matching.map((row) => row.id));
+  return pairs.filter(
+    (pair) => matched.has(pair.outId) || matched.has(pair.inId),
+  );
 }
 
 // The possible-transfers view, one page of pairs. Pairing runs over every row
@@ -361,25 +459,8 @@ async function getPossibleTransfersPage(
   userId: string,
   query: LedgerQuery,
 ): Promise<LedgerPage> {
-  const search = query.search?.trim();
-  const [pairs, detailIds] = await Promise.all([
-    currentPairs(userId, Boolean(query.showHiddenPairs)),
-    search ? detailMatchIds(userId, search) : Promise.resolve([]),
-  ]);
-  if (pairs.length === 0) return { items: [], total: 0, pairs: [] };
-
-  const matching = await prisma.transaction.findMany({
-    where: ledgerWhere(userId, query, {
-      detail: detailIds,
-      counted: query.countedIn ? await countedIds(userId, query.countedIn) : [],
-      pairs: pairs.flatMap((pair) => [pair.outId, pair.inId]),
-    }),
-    select: { id: true },
-  });
-  const matched = new Set(matching.map((row) => row.id));
-  const visible = pairs.filter(
-    (pair) => matched.has(pair.outId) || matched.has(pair.inId),
-  );
+  const visible = await visiblePairs(userId, query);
+  if (visible.length === 0) return { items: [], total: 0, pairs: [] };
 
   const offset = query.offset ?? 0;
   const onPage = visible.slice(offset, offset + PAIRS_PER_PAGE);
@@ -489,7 +570,7 @@ export async function possibleTransferCandidates(
  * filter for "any value of a JSON object contains", hence raw SQL — tagged
  * and parameterised, so the search text is never spliced into the query.
  */
-async function detailMatchIds(
+const detailMatchIds = cache(async function detailMatchIds(
   userId: string,
   search: string,
 ): Promise<string[]> {
@@ -505,13 +586,22 @@ async function detailMatchIds(
         WHERE detail.value ILIKE ${pattern}
       )`;
   return rows.map((row) => row.id);
-}
+});
 
 // The ids a budget transfer or debt payment Actual counted for one account and
 // month — the rows its popover lists, so "Open in ledger" shows exactly those.
-async function countedIds(
+function countedIds(
   userId: string,
   { accountId, year, month }: CountedIn,
+): Promise<string[]> {
+  return countedIdsFor(userId, accountId, year, month);
+}
+
+const countedIdsFor = cache(async function countedIdsFor(
+  userId: string,
+  accountId: string,
+  year: number,
+  month: number,
 ): Promise<string[]> {
   const { startDate, endDate } = monthRangeFor(year, month);
   const lines = await getTransferBreakdown(
@@ -521,7 +611,7 @@ async function countedIds(
     endDate,
   );
   return lines.map((line) => line.id);
-}
+});
 
 // Count of uncategorized transactions, for the "needs attention" nudge. A
 // transfer (transferAccountId set) is resolved, not uncategorized.
@@ -545,14 +635,6 @@ export async function countSuggested(userId: string): Promise<number> {
       isCategoryConfirmed: false,
       categoryId: { not: null },
     },
-  });
-}
-
-// Rows still to approve: no category and no transfer, or a category in pencil.
-// The drawer's own To approve predicate, so the count is what it lists.
-export async function countToApprove(userId: string): Promise<number> {
-  return prisma.transaction.count({
-    where: ledgerWhere(userId, { onlyToCheck: true }),
   });
 }
 
