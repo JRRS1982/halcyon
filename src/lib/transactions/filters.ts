@@ -25,6 +25,46 @@ export type LedgerFilters = {
   possibleTransfers?: boolean;
 };
 
+type RowFilter = Exclude<keyof LedgerFilters, "possibleTransfers">;
+
+// Per filter, whether it narrows the rows. Typed over every key of
+// LedgerFilters, so a filter added there cannot be forgotten here.
+const NARROWS: Record<RowFilter, (filters: LedgerFilters) => boolean> = {
+  search: (f) => Boolean(f.search?.trim()),
+  onlyUncategorized: (f) => Boolean(f.onlyUncategorized),
+  onlyToCheck: (f) => Boolean(f.onlyToCheck),
+  from: (f) => Boolean(f.from),
+  to: (f) => Boolean(f.to),
+  accountId: (f) => Boolean(f.accountId),
+  category: (f) => Boolean(f.category && f.category.kind !== "any"),
+  amountMin: (f) => f.amountMin !== null && f.amountMin !== undefined,
+  amountMax: (f) => f.amountMax !== null && f.amountMax !== undefined,
+  countedIn: (f) => Boolean(f.countedIn),
+};
+
+/** Whether any filter besides possibleTransfers narrows the ledger's rows. */
+export function narrowsRows(filters: LedgerFilters): boolean {
+  return Object.values(NARROWS).some((narrows) => narrows(filters));
+}
+
+/** The row filters as a string, equal exactly when two queries filter rows
+ *  the same way: a per-request memo key. */
+export function rowFiltersKey(f: LedgerFilters): string {
+  const key: Record<RowFilter, unknown> = {
+    search: f.search?.trim() ?? "",
+    onlyUncategorized: Boolean(f.onlyUncategorized),
+    onlyToCheck: Boolean(f.onlyToCheck),
+    from: f.from ?? null,
+    to: f.to ?? null,
+    accountId: f.accountId ?? null,
+    category: f.category ?? null,
+    amountMin: f.amountMin ?? null,
+    amountMax: f.amountMax ?? null,
+    countedIn: f.countedIn ?? null,
+  };
+  return JSON.stringify(key);
+}
+
 // Transaction.date is a @db.Date, so every stored value sits at UTC midnight
 // and both ends of the range are inclusive with no timezone arithmetic.
 const atUtcMidnight = (isoDate: string): Date =>

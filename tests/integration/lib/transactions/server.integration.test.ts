@@ -1,8 +1,9 @@
 import { TEST_USER_ID } from "@test/support/helpers";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
+import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
 import {
-  countToApprove,
+  countQuickFilters,
   countUncategorized,
   getOrProvisionCategories,
   getTransactionsPage,
@@ -457,17 +458,40 @@ describe("ledger filters (integration)", () => {
 // The Show strip's To approve pill: rows with nothing yet, or a category still
 // in pencil. The same predicate as the drawer's To approve only, fenced on the
 // user, so the pill's number is what pressing it lists.
-describe("countToApprove (integration)", () => {
-  const OTHER_USER = "00000000-0000-0000-0000-0000000000bb";
+// The Show strip: each pill counts what pressing it would show, with every
+// other filter kept. If the count drifts from the ledger, a user taps "3" and
+// sees two rows, or a pill reads 0 over rows that are there.
+// As the page calls it: the page's own total passed in for a lit pill.
+const stripCounts = (
+  userId: string,
+  params: Record<string, string>,
+  transfersEnabled: boolean,
+) => {
+  const query = parseLedgerSearchParams(params);
+  return countQuickFilters(
+    userId,
+    query,
+    transfersEnabled,
+    getTransactionsPage(userId, query).then(({ total }) => total),
+  );
+};
 
-  test("counts unfiled and pencilled rows, and nobody else's", async () => {
-    const account = await prisma.account.create({
-      data: {
-        userId: TEST_USER_ID,
-        name: "Cur",
-        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
-      },
-    });
+describe("countQuickFilters (integration)", () => {
+  const OTHER_USER = "00000000-0000-0000-0000-0000000000bb";
+  const counts = (params: Record<string, string> = {}) =>
+    stripCounts(TEST_USER_ID, params, false);
+
+  const seed = async () => {
+    const account = (name: string, userId = TEST_USER_ID) =>
+      prisma.account.create({
+        data: {
+          userId,
+          name,
+          ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
+        },
+      });
+    const current = await account("Cur");
+    const savings = await account("Sav");
     const food = await prisma.category.create({
       data: {
         userId: TEST_USER_ID,
@@ -476,9 +500,13 @@ describe("countToApprove (integration)", () => {
         label: "Food",
       },
     });
-    const row = (description: string, extra: object = {}) => ({
+    const row = (
+      description: string,
+      extra: object = {},
+      accountId = current.id,
+    ) => ({
       userId: TEST_USER_ID,
-      accountId: account.id,
+      accountId,
       date: new Date("2026-03-01"),
       amount: -1,
       description,
@@ -486,35 +514,84 @@ describe("countToApprove (integration)", () => {
     });
     await prisma.transaction.createMany({
       data: [
-        row("unfiled"),
-        row("pencilled", { categoryId: food.id, isCategoryConfirmed: false }),
-        row("filed", { categoryId: food.id }),
-        row("transfer", { transferAccountId: account.id }),
+        row("Tesco unfiled"),
+        row("Shell unfiled"),
+        row("Tesco pencilled", {
+          categoryId: food.id,
+          isCategoryConfirmed: false,
+        }),
+        row("Tesco filed", { categoryId: food.id }),
+        row("transfer", { transferAccountId: savings.id }),
         row("deleted unfiled", { deletedAt: new Date() }),
+        row("Tesco unfiled", {}, savings.id),
       ],
     });
     await prisma.user.create({ data: { id: OTHER_USER } });
-    const theirs = await prisma.account.create({
-      data: {
-        userId: OTHER_USER,
-        name: "Theirs",
-        ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
-      },
-    });
+    const theirs = await account("Theirs", OTHER_USER);
     await prisma.transaction.create({
       data: {
         userId: OTHER_USER,
         accountId: theirs.id,
         date: new Date("2026-03-01"),
         amount: -1,
-        description: "their unfiled",
+        description: "Tesco unfiled",
       },
     });
+    return { current, savings };
+  };
 
-    expect(await countToApprove(TEST_USER_ID)).toBe(2);
-    const listed = await getTransactionsPage(TEST_USER_ID, {
-      onlyToCheck: true,
+  test("with no filter on, each pill counts the user's whole ledger", async () => {
+    await seed();
+    expect(await counts()).toEqual({
+      uncategorized: 3,
+      toCheck: 4,
+      possibleTransfers: null,
     });
-    expect(listed.total).toBe(2);
+    expect(await countUncategorized(TEST_USER_ID)).toBe(3);
+  });
+
+  test("Uncategorised lit, an account and a search: every pill keeps all three", async () => {
+    const { current } = await seed();
+    const params = { uncat: "1", acct: current.id, q: "tesco" };
+
+    const result = await counts(params);
+
+    // Lit: the rows on screen. To approve pressed beside it adds nothing the
+    // uncategorised rows don't already have.
+    expect(result).toEqual({
+      uncategorized: 1,
+      toCheck: 1,
+      possibleTransfers: null,
+    });
+    const shown = await getTransactionsPage(TEST_USER_ID, {
+      ...parseLedgerSearchParams(params),
+    });
+    expect(shown.total).toBe(result.uncategorized);
+  });
+
+  test("an unlit pill counts what pressing it would show under the other filters", async () => {
+    const { current } = await seed();
+    const params = { acct: current.id, q: "tesco" };
+
+    const result = await counts(params);
+
+    expect(result).toEqual({
+      uncategorized: 1,
+      toCheck: 2,
+      possibleTransfers: null,
+    });
+    const pressed = await getTransactionsPage(TEST_USER_ID, {
+      ...parseLedgerSearchParams({ ...params, check: "1" }),
+    });
+    expect(pressed.total).toBe(result.toCheck);
+  });
+
+  test("a pill with nothing to show counts 0, not null", async () => {
+    await seed();
+    expect(await counts({ q: "nothing matches this" })).toEqual({
+      uncategorized: 0,
+      toCheck: 0,
+      possibleTransfers: null,
+    });
   });
 });
