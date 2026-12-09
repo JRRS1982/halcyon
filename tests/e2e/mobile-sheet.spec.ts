@@ -134,6 +134,61 @@ test.describe("Sheets on a phone", () => {
   });
 });
 
+// The month stepper's four controls each took an equal share of the row, and
+// at 360px their content was wider than the row: the arrows squeezed below the
+// 44px touch minimum and ▶ ran off the toolbar's edge.
+test.describe("The month stepper on a small phone", () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+
+  test("fits its row with both arrows at full touch width", async ({
+    page,
+  }) => {
+    await signIn(page);
+
+    for (const path of ["/budget", "/balance"]) {
+      await page.goto(path);
+      const previous = page.getByRole("button", { name: "Previous month" });
+      const next = page.getByRole("button", { name: "Next month" });
+
+      const spill = await next.evaluate((button) => {
+        const row = button.parentElement?.parentElement;
+        if (!row) throw new Error("stepper is not in a toolbar row");
+        return (
+          button.getBoundingClientRect().right -
+          row.getBoundingClientRect().right
+        );
+      });
+      expect(spill, `${path} stepper spills its row`).toBeLessThanOrEqual(0);
+
+      for (const arrow of [previous, next]) {
+        const box = await arrow.boundingBox();
+        expect(box?.width, `${path} arrow width`).toBeGreaterThanOrEqual(44);
+      }
+    }
+  });
+
+  // The picker is 280px wide and opens under the month label, which starts
+  // well past the middle of a 360px screen — so it has to slide back left.
+  test("opens the month picker inside the screen", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/budget");
+
+    const picker = page.getByRole("group", { name: "Pick period" });
+    // Retried: the toolbar is server-rendered, so a click can land before
+    // React attaches the handler (see addExpenseRow).
+    await expect(async () => {
+      if (!(await picker.isVisible())) {
+        await page.getByRole("button", { name: /▾$/ }).click();
+      }
+      await expect(picker).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+
+    const box = await picker.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(360);
+  });
+});
+
 test.describe("Sheets on a viewport narrower than the row floor", () => {
   test.use({ viewport: NARROW_PHONE });
 

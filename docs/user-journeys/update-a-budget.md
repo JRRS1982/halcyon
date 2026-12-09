@@ -28,7 +28,7 @@ flowchart TD
     N --> O[Choose source month → Fill]
     O --> P[Rows replaced by the source month's rows; skipped rows reported]
 
-    C -->|Change month| Q[◀ ▶ arrows, Today, or the month picker]
+    C -->|Change month| Q[Today, the ◀ ▶ arrows, or the month picker]
     Q --> B
 ```
 
@@ -69,7 +69,7 @@ Click any cell in the row, then **× Delete row** in the toolbar. The row goes a
 
 ### Change month
 
-Use **◀** and **▶** for one month, **Today** to return to now, or the month label to pick a month and year. A month's sheet exists in the database only once you add or fill a row; before that it shows empty.
+Use **Today** to return to now, **◀** and **▶** either side of the month for one month, or the month label to pick a month and year. A month's sheet exists in the database only once you add or fill a row; before that it shows empty.
 
 ## What the Actual column shows
 

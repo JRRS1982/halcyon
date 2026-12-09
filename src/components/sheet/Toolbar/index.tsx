@@ -1,6 +1,5 @@
 export {
   ToolbarGroup,
-  ToolbarPeriodLabel,
   ToolbarSelect,
   ToolbarSpacer,
   ToolbarTool,

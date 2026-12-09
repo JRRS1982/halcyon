@@ -584,7 +584,7 @@ Actions are one line in reading order, so the tab order matches what is seen; a 
 
 ### Toolbar
 
-One row above a sheet, on the top half of the sheet's panel: the primary Add first, secondary actions after, the month stepper pushed right, Delete apart. Tools are 34px, edged in `field-border` on `canvas-soft` (the toolbar's select too), `control` type, 2px corners; an active toggle fills claret, and a tool under the pointer fills `hover`. On a phone each group becomes a full-width row of evenly stretched tools, and row-scoped groups appear only while a row is selected. The status pip (12px caps label and a coloured dot: green saved, muted saving, red error) sits at the row's right end with no box: it is status, not a control, and a box made it read as a disabled button.
+One row above a sheet, on the top half of the sheet's panel: the primary Add first, secondary actions after, the month stepper pushed right, Delete apart. Tools are 34px, edged in `field-border` on `canvas-soft` (the toolbar's select too), `control` type, 2px corners; an active toggle fills claret, and a tool under the pointer fills `hover`. On a phone each group becomes a full-width row of evenly stretched tools, and row-scoped groups appear only while a row is selected. The month stepper reads Today, ◀, the month, ▶: the arrows flank the month they step, and Today stands apart at the left. On a phone its arrows hold at 44px wide and the month label takes the rest of the row. The status pip (12px caps label and a coloured dot: green saved, muted saving, red error) sits at the row's right end with no box: it is status, not a control, and a box made it read as a disabled button.
 
 ### The Sheet
 
