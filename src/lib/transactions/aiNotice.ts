@@ -9,26 +9,43 @@ export const MAX_AI_ROUNDS = 5;
 const count = (n: number, one: string, many: string) =>
   `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
+const filed = (result: { suggested: number; fromMemory: number }) => [
+  result.suggested > 0 &&
+    `${count(result.suggested, "row", "rows")} suggested by AI`,
+  result.fromMemory > 0 &&
+    `${count(result.fromMemory, "row", "rows")} filed from your history`,
+];
+
+const sentences = (parts: (string | false)[]) =>
+  parts
+    .filter(Boolean)
+    .map((part) => `${part}.`)
+    .join(" ");
+
 export function aiNotice(result: AiSuggestResult): string {
   switch (result.status) {
     case "off":
       return "AI suggestions are switched off in Settings.";
     case "limited":
-      return "You've used today's AI suggestions. Try again tomorrow.";
+      return sentences([
+        ...filed(result),
+        "You've used today's AI suggestions",
+        "Try again tomorrow",
+      ]);
     case "failed":
-      return "Couldn't get AI suggestions just now.";
+      return sentences([
+        ...filed(result),
+        "Couldn't get AI suggestions just now",
+      ]);
     case "done": {
-      const parts = [
-        result.suggested > 0 &&
-          `${count(result.suggested, "row", "rows")} suggested by AI`,
-        result.fromMemory > 0 &&
-          `${count(result.fromMemory, "row", "rows")} filed from your history`,
+      const text = sentences([
+        ...filed(result),
         result.noFit > 0 &&
           `No fit for ${count(result.noFit, "merchant", "merchants")}`,
-      ].filter(Boolean);
-      return parts.length === 0
-        ? "No new suggestions."
-        : `${parts.join(". ")}.`;
+        result.remaining > 0 &&
+          `${count(result.remaining, "merchant", "merchants")} left: press Suggest categories for more`,
+      ]);
+      return text || "No new suggestions.";
     }
     default: {
       const unreachable: never = result;
@@ -39,14 +56,14 @@ export function aiNotice(result: AiSuggestResult): string {
 
 /**
  * Calls `call` while merchants remain, at most MAX_AI_ROUNDS times, and adds
- * the rounds up. The first limit or failure ends it and is what is reported;
- * rows suggested before it are already on the ledger.
+ * the rounds up. The first limit or failure ends it and is what is reported,
+ * with the rows filed before it, which are already on the ledger.
  */
 export async function suggestInRounds(
   call: (skip: string[]) => Promise<AiRoundResult>,
 ): Promise<AiSuggestResult> {
   let asked: string[] = [];
-  let total: AiSuggestResult = {
+  let total: Extract<AiSuggestResult, { status: "done" }> = {
     status: "done",
     suggested: 0,
     fromMemory: 0,
@@ -55,7 +72,14 @@ export async function suggestInRounds(
   };
   for (let round = 0; round < MAX_AI_ROUNDS; round += 1) {
     const result = await call(asked);
-    if (result.status !== "done") return result;
+    if (result.status === "off") return result;
+    if (result.status !== "done") {
+      return {
+        status: result.status,
+        suggested: total.suggested + result.suggested,
+        fromMemory: total.fromMemory + result.fromMemory,
+      };
+    }
     asked = [...asked, ...result.asked];
     total = {
       status: "done",

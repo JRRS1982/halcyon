@@ -24,7 +24,7 @@
 5. Spends one call from each rate limit: 20 a day per user, and 1,200 per 30 days for the whole app (at most about $4.80 a month). Both fail closed, and in production both refuse when Upstash is not configured.
 6. Sends the prompt (`buildPrompt`). It writes back only the answers that name a category it offered (`readAnswer`), and only onto rows that are still empty.
 
-The result reports rows suggested by AI, rows filed from memory, merchants with no fit, and merchants left over. `aiNotice` turns that into the sentence the user sees.
+The result reports rows suggested by AI, rows filed from memory, merchants with no fit, and merchants left over. A limit or a failure also reports the rows filed before it: memory writes first, so those rows stand, and the budget and dashboard are redrawn for them. `aiNotice` turns the result into the sentence the user sees, for example "2 rows filed from your history. You've used today's AI suggestions. Try again tomorrow." When merchants are left over, it ends with "N merchants left: press Suggest categories for more."
 
 ## In the ledger
 

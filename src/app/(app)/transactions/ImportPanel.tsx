@@ -765,7 +765,10 @@ export function ImportPanel({
       setAiStatus({ text: aiNotice(outcome), isPending: false });
       router.refresh();
     } catch {
-      setAiStatus({ text: aiNotice({ status: "failed" }), isPending: false });
+      setAiStatus({
+        text: aiNotice({ status: "failed", suggested: 0, fromMemory: 0 }),
+        isPending: false,
+      });
     }
   };
 

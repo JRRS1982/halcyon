@@ -36,13 +36,13 @@ const round = (
 
 describe("aiNotice", () => {
   test("says when today's allowance is spent", () => {
-    expect(aiNotice({ status: "limited" })).toBe(
+    expect(aiNotice({ status: "limited", suggested: 0, fromMemory: 0 })).toBe(
       "You've used today's AI suggestions. Try again tomorrow.",
     );
   });
 
   test("says when the call failed", () => {
-    expect(aiNotice({ status: "failed" })).toBe(
+    expect(aiNotice({ status: "failed", suggested: 0, fromMemory: 0 })).toBe(
       "Couldn't get AI suggestions just now.",
     );
   });
@@ -65,6 +65,24 @@ describe("aiNotice", () => {
   test("names the rows memory filed instead", () => {
     expect(aiNotice(done({ fromMemory: 2 }))).toBe(
       "2 rows filed from your history.",
+    );
+  });
+
+  // Rows already filed before a limit or failure are on the ledger; saying
+  // only "limit reached" would hide them.
+  test("names what was filed before a limit or failure", () => {
+    expect(aiNotice({ status: "limited", suggested: 0, fromMemory: 2 })).toBe(
+      "2 rows filed from your history. You've used today's AI suggestions. Try again tomorrow.",
+    );
+    expect(aiNotice({ status: "failed", suggested: 3, fromMemory: 0 })).toBe(
+      "3 rows suggested by AI. Couldn't get AI suggestions just now.",
+    );
+  });
+
+  // The import asks once; the rest of a big statement waits for the button.
+  test("says how many merchants are left for another go", () => {
+    expect(aiNotice(done({ suggested: 5, remaining: 20 }))).toBe(
+      "5 rows suggested by AI. 20 merchants left: press Suggest categories for more.",
     );
   });
 
@@ -118,9 +136,17 @@ describe("suggestInRounds", () => {
     const call = jest
       .fn<Promise<AiRoundResult>, [string[]]>()
       .mockResolvedValueOnce(round({ suggested: 3, remaining: 10 }))
-      .mockResolvedValueOnce({ status: "limited" });
+      .mockResolvedValueOnce({
+        status: "limited",
+        suggested: 0,
+        fromMemory: 1,
+      });
 
-    await expect(suggestInRounds(call)).resolves.toEqual({ status: "limited" });
+    await expect(suggestInRounds(call)).resolves.toEqual({
+      status: "limited",
+      suggested: 3,
+      fromMemory: 1,
+    });
     expect(call).toHaveBeenCalledTimes(2);
   });
 });

@@ -15,6 +15,7 @@ import type { RateLimitedAction } from "@/lib/rateLimit";
 const counts = new Map<string, number>();
 const exhausted = new Set<RateLimitedAction>();
 let isDown = false;
+let isAbsent = false;
 
 // The same key the limiter builds: the action plus a hash of the case-folded
 // subject. Kept here so a test can ask about a bucket by name.
@@ -30,6 +31,7 @@ export const incrementWindow = (async (
   key: string,
   _windowSeconds: number,
 ): Promise<number | null> => {
+  if (isAbsent) return null;
   if (isDown) throw new Error("fake store unavailable");
   if (exhausted.has(actionOf(key) as RateLimitedAction)) {
     return Number.MAX_SAFE_INTEGER;
@@ -44,6 +46,7 @@ export const resetStore = (): void => {
   counts.clear();
   exhausted.clear();
   isDown = false;
+  isAbsent = false;
 };
 
 /** Every subject in this bucket is over its limit from now on. */
@@ -54,6 +57,11 @@ export const exhaust = (action: RateLimitedAction): void => {
 /** The store throws, as Upstash does during an outage. */
 export const takeStoreDown = (): void => {
   isDown = true;
+};
+
+/** No store configured at all, as on a deploy without Upstash. */
+export const removeStore = (): void => {
+  isAbsent = true;
 };
 
 /** How many times this bucket has been charged for this subject. */

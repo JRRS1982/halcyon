@@ -52,7 +52,11 @@ describe("AiSuggestButton", () => {
   });
 
   test("says when the daily allowance is spent", async () => {
-    suggest.mockResolvedValue({ status: "limited" });
+    suggest.mockResolvedValue({
+      status: "limited",
+      suggested: 0,
+      fromMemory: 0,
+    });
 
     await click();
 

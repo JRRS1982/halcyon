@@ -4,7 +4,9 @@
 // chose, or a failure reads as "no suggestions". Anthropic is the boundary,
 // so the client wrapper is the one thing replaced here.
 
+import { exhaust, removeStore } from "@test/support/fakeRateLimitStore";
 import { TEST_USER_ID } from "@test/support/helpers";
+import { revalidatePath } from "next/cache";
 import { suggestCategoriesWithAi } from "@/app/(app)/transactions/aiActions";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { askClaude, isAiConfigured } from "@/lib/ai/client";
@@ -104,6 +106,7 @@ const stored = (id: string) =>
 beforeEach(() => {
   ask.mockReset();
   configured.mockReset().mockReturnValue(true);
+  jest.mocked(revalidatePath).mockClear();
 });
 
 describe("suggestCategoriesWithAi (integration)", () => {
@@ -325,8 +328,58 @@ describe("suggestCategoriesWithAi (integration)", () => {
 
     await expect(suggestCategoriesWithAi({})).resolves.toEqual({
       status: "limited",
+      suggested: 0,
+      fromMemory: 0,
     });
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  // Memory runs before the limit is checked, so its writes are real even when
+  // the AI is refused: the user is told about them and the budget is redrawn.
+  test("reports and redraws rows memory filed even when the limit is reached", async () => {
+    await switchOn();
+    const current = await account("Current");
+    const groceries = await category("Groceries");
+    await row(current.id, "ALDI 1", { categoryId: groceries.id });
+    const fresh = await row(current.id, "ALDI 2");
+    await row(current.id, "GREGGS 1");
+    exhaust("ai-suggest");
+
+    await expect(suggestCategoriesWithAi({})).resolves.toEqual({
+      status: "limited",
+      suggested: 0,
+      fromMemory: 1,
+    });
+    expect((await stored(fresh.id)).categoryId).toBe(groceries.id);
+    expect(revalidatePath).toHaveBeenCalledWith("/budget");
+    expect(revalidatePath).toHaveBeenCalledWith("/dashboard");
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  // A deploy with an Anthropic key but no Upstash has no limits to enforce, so
+  // in production it must make no call at all rather than an uncapped one.
+  test("makes no call in production when no rate-limit store is configured", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const original = env.NODE_ENV;
+    env.NODE_ENV = "production";
+    try {
+      await switchOn();
+      const current = await account("Current");
+      await category("Eating out");
+      const tx = await row(current.id, "GREGGS 1");
+      removeStore();
+      answerWith({ greggs: "Eating out" });
+
+      await expect(suggestCategoriesWithAi({})).resolves.toEqual({
+        status: "failed",
+        suggested: 0,
+        fromMemory: 0,
+      });
+      expect(ask).not.toHaveBeenCalled();
+      expect((await stored(tx.id)).categoryId).toBeNull();
+    } finally {
+      env.NODE_ENV = original;
+    }
   });
 
   test("reports a failed call as failed, and changes no rows", async () => {
@@ -338,6 +391,8 @@ describe("suggestCategoriesWithAi (integration)", () => {
 
     await expect(suggestCategoriesWithAi({})).resolves.toEqual({
       status: "failed",
+      suggested: 0,
+      fromMemory: 0,
     });
     expect((await stored(tx.id)).categoryId).toBeNull();
   });

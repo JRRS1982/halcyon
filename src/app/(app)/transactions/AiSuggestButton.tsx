@@ -31,7 +31,7 @@ export function AiSuggestButton() {
         setNotice(aiNotice(outcome));
         router.refresh();
       } catch {
-        setNotice(aiNotice({ status: "failed" }));
+        setNotice(aiNotice({ status: "failed", suggested: 0, fromMemory: 0 }));
       }
     });
 

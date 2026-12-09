@@ -133,13 +133,21 @@ export async function suggestCategoriesWithAi(
   const sent = groups.slice(0, MAX_AI_MERCHANTS_PER_CALL);
   const remaining = groups.length - sent.length;
   const asked = sent.map(merchantKey);
+  // Every way out redraws what this call wrote, memory's rows included: they
+  // are written before the limit is checked, so they stand whatever follows.
+  const redraw = (suggested: number) => {
+    if (suggested + fromMemory === 0) return;
+    revalidatePath("/transactions");
+    revalidatePath("/budget");
+    revalidatePath("/dashboard");
+  };
   const done = (suggested: number, noFit: number): AiRoundResult => {
-    if (suggested + fromMemory > 0) {
-      revalidatePath("/transactions");
-      revalidatePath("/budget");
-      revalidatePath("/dashboard");
-    }
+    redraw(suggested);
     return { status: "done", suggested, fromMemory, noFit, remaining, asked };
+  };
+  const stopped = (status: "limited" | "failed"): AiRoundResult => {
+    redraw(0);
+    return { status, suggested: 0, fromMemory };
   };
   if (sent.length === 0) return done(0, 0);
 
@@ -150,8 +158,8 @@ export async function suggestCategoriesWithAi(
     ["ai-suggest-global", "all"],
   ] as const) {
     const verdict = await checkRateLimit(action, subject);
-    if (verdict === "limited") return { status: "limited" };
-    if (verdict === "unavailable") return { status: "failed" };
+    if (verdict === "limited") return stopped("limited");
+    if (verdict === "unavailable") return stopped("failed");
   }
 
   const categories = await getOrProvisionCategories(userId);
@@ -165,7 +173,7 @@ export async function suggestCategoriesWithAi(
   if (!answer.ok) {
     return answer.reason === "refused"
       ? done(0, sent.length)
-      : { status: "failed" };
+      : stopped("failed");
   }
 
   const picks = readAnswer(answer.value, sent, prompt.refs, categories);

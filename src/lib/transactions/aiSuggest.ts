@@ -22,8 +22,9 @@ export type AiSuggestResult =
       remaining: number;
     }
   | { status: "off" }
-  | { status: "limited" }
-  | { status: "failed" };
+  // Stopped before (or instead of) the AI answered. Rows already filed by then,
+  // from memory or an earlier round, are on the ledger and counted here.
+  | { status: "limited" | "failed"; suggested: number; fromMemory: number };
 
 type AiSuggestDone = Extract<AiSuggestResult, { status: "done" }>;
 
