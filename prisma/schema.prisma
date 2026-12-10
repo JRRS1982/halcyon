@@ -46,6 +46,7 @@ model User {
   plans                  Plan[]
   sentMessages           SentMessage[]
   dismissedTransferPairs DismissedTransferPair[]
+  aiSuggestRuns          AiSuggestRun[]
 }
 
 // Per-user app preferences. Lazily upserted on first read — there is no
@@ -406,9 +407,10 @@ model ImportBatch {
   createdAt  DateTime  @default(now())
   reversedAt DateTime?
 
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  account      Account       @relation(fields: [accountId], references: [id], onDelete: Cascade)
-  transactions Transaction[]
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  account       Account        @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  transactions  Transaction[]
+  aiSuggestRuns AiSuggestRun[]
 
   @@index([userId, createdAt])
 }
@@ -446,6 +448,11 @@ model Transaction {
   // row that is AI-suggested and still unconfirmed, so an unapproved guess is
   // never learnt from. Any category the user sets clears it; approval keeps it.
   isCategorySuggestedByAi Boolean   @default(false)
+  // When the AI was last asked about this row and found no category that fits
+  // (ADR-005). An automatic run after an import skips a merchant with such a
+  // row; pressing Suggest categories asks again. Cleared whenever the row gets
+  // a category.
+  aiNoFitAt               DateTime?
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
   deletedAt               DateTime?
@@ -763,4 +770,100 @@ enum MessageChannel {
 enum MessageResult {
   SENT
   FAILED
+}
+
+// One AI category-suggestion run (ADR-005): started by an import or by the
+// ledger's Suggest categories, then carried on in the background after the
+// response. The ledger shows a row as waiting while it is listed here, still
+// empty, and the run is RUNNING and recent; a run older than a few minutes is
+// treated as dead, so a killed function never leaves a row waiting forever.
+model AiSuggestRun {
+  id             String          @id @default(uuid()) @db.Uuid
+  userId         String          @db.Uuid
+  // The import that started it; null when started from Suggest categories.
+  importBatchId  String?         @db.Uuid
+  status         AiSuggestStatus @default(RUNNING)
+  // The rows this run means to fill, newest first. Ids only, no content.
+  transactionIds String[]        @db.Uuid
+  merchants      Int             @default(0)
+  suggested      Int             @default(0)
+  fromMemory     Int             @default(0)
+  noFit          Int             @default(0)
+  // Why it stopped early: limited | failed. Null when it ran to the end.
+  stopReason     String?
+  startedAt      DateTime        @default(now())
+  finishedAt     DateTime?
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  importBatch ImportBatch? @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt])
+  @@index([importBatchId])
+}
+
+enum AiSuggestStatus {
+  RUNNING
+  DONE
+  FAILED
+}
+
+// The exact wording a user was shown when they agreed to something, stored
+// once per version so every ConsentRecord can point at it. Written by the app
+// from src/lib/consent/texts.ts, never edited: a new wording is a new row.
+model ConsentText {
+  // "<purpose>@<version>", e.g. "AI_CATEGORY_SUGGESTIONS@2026-12-10".
+  id        String         @id
+  purpose   ConsentPurpose
+  version   String
+  text      String
+  // SHA-256 of `text`, so a copy can be shown to match what was agreed.
+  sha256    String
+  createdAt DateTime       @default(now())
+
+  records ConsentRecord[]
+
+  @@unique([purpose, version])
+}
+
+// Append-only proof of consent (UK GDPR Art. 7(1)): who agreed to which
+// wording, when, and how, and when they withdrew. Never updated except to
+// stamp accountDeletedAt. The switches on UserSettings stay the quick check;
+// this is the evidence behind them.
+//
+// Deliberately NOT a foreign key to User: it outlives the account. On deletion
+// the account's records are kept, stripped to this minimum, for six years as
+// evidence should a claim arise (Art. 17(3)(e)), then purged. `subjectHash`
+// lets a record be matched to a complainant's email without storing the email.
+model ConsentRecord {
+  id               String         @id @default(uuid()) @db.Uuid
+  userId           String         @db.Uuid
+  // SHA-256 of the account's email, trimmed and lower-cased, when recorded.
+  subjectHash      String
+  purpose          ConsentPurpose
+  action           ConsentAction
+  consentTextId    String
+  // Where it was given or withdrawn: sign-up | settings | unsubscribe-link.
+  source           String
+  recordedAt       DateTime       @default(now())
+  // Set when the account is deleted; starts the six-year retention clock.
+  accountDeletedAt DateTime?
+
+  consentText ConsentText @relation(fields: [consentTextId], references: [id], onDelete: Restrict)
+
+  @@index([userId, purpose, recordedAt])
+  @@index([accountDeletedAt])
+  @@index([consentTextId])
+}
+
+enum ConsentPurpose {
+  // Agreeing to the Terms and acknowledging the Privacy Policy at sign-up
+  // (contract, not consent, but recorded the same way).
+  TERMS_AND_PRIVACY
+  AI_CATEGORY_SUGGESTIONS
+  MONTHLY_REMINDER
+}
+
+enum ConsentAction {
+  GRANTED
+  WITHDRAWN
 }
