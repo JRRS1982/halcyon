@@ -91,8 +91,8 @@ ALTER TABLE "ConsentRecord" ADD CONSTRAINT "ConsentRecord_consentTextId_fkey" FO
 --   AiSuggestRun:  a user may read their own runs.
 --   ConsentRecord: a user may read their own records. Proof of consent that
 --                  its subject could edit would prove nothing, so no writes.
---   ConsentText:   no client access. The wording is public in the repo and is
---                  shown to the user from the app, never read from here.
+--   ConsentText:   anyone may read it. It is the wording every user is shown,
+--                  public in the repo, and holds nothing about anyone.
 -- Rollback: DROP TABLE "ConsentRecord", "ConsentText", "AiSuggestRun";
 -- DROP TYPE "ConsentAction", "ConsentPurpose", "AiSuggestStatus";
 -- ALTER TABLE "Transaction" DROP COLUMN "aiNoFitAt".
@@ -101,14 +101,23 @@ DECLARE
   target text;
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_namespace WHERE nspname = 'auth') THEN
+    EXECUTE $body$ALTER TABLE public."AiSuggestRun" ENABLE ROW LEVEL SECURITY$body$;
+    EXECUTE $body$ALTER TABLE public."ConsentRecord" ENABLE ROW LEVEL SECURITY$body$;
+    EXECUTE $body$ALTER TABLE public."ConsentText" ENABLE ROW LEVEL SECURITY$body$;
     FOREACH target IN ARRAY ARRAY['AiSuggestRun', 'ConsentRecord', 'ConsentText'] LOOP
-      EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', target);
       EXECUTE format(
         'REVOKE INSERT, UPDATE, DELETE ON public.%I FROM anon, authenticated',
         target
       );
     END LOOP;
-    EXECUTE $body$REVOKE SELECT ON public."ConsentText" FROM anon, authenticated$body$;
+
+    EXECUTE $body$DROP POLICY IF EXISTS "anyone_reads_consent_texts" ON public."ConsentText"$body$;
+    EXECUTE $body$
+      CREATE POLICY "anyone_reads_consent_texts" ON public."ConsentText"
+        FOR SELECT
+        TO anon, authenticated
+        USING (true)
+    $body$;
 
     EXECUTE $body$DROP POLICY IF EXISTS "users_read_own_ai_suggest_runs" ON public."AiSuggestRun"$body$;
     EXECUTE $body$
