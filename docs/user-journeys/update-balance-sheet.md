@@ -16,7 +16,7 @@ flowchart TD
     D -->|Account missing| H[Click + Add → Add an account drawer\ntype and name required]
     D -->|Stop tracking or delete| R[Click a cell in the row → × Delete row]
     D -->|Copy last month's values| S[Fill this month from… → choose month → Fill]
-    D -->|Wrong month| I[◀ ▶ arrows, Today, or the month picker]
+    D -->|Wrong month| I[Today, the ◀ ▶ arrows, or the month picker]
     E --> J[Net worth total updates immediately]
     F --> J
     G --> J
@@ -53,4 +53,4 @@ Click **Fill this month from…**, choose a month, and confirm with **Fill**. Ev
 
 ### Past periods
 
-Use **◀** and **▶**, **Today**, or the month label to move between months. Past months stay editable; there is no read-only lock. Editing one changes the balance trend on `/dashboard`. A summary table of months (Assets, Liabilities, Net Worth) appears under the sheet once more than one month exists.
+Use **Today**, the **◀** and **▶** either side of the month, or the month label to move between months. Past months stay editable; there is no read-only lock. Editing one changes the balance trend on `/dashboard`. A summary table of months (Assets, Liabilities, Net Worth) appears under the sheet once more than one month exists.
