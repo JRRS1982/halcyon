@@ -452,8 +452,8 @@ model Transaction {
   isCategorySuggestedByAi Boolean   @default(false)
   // When the AI was last asked about this row and found no category that fits
   // (ADR-005). An automatic run after an import skips a merchant with such a
-  // row; pressing Suggest categories asks again. Cleared whenever the row gets
-  // a category.
+  // row; pressing Suggest categories asks again. Cleared when the AI later
+  // pencils a category onto the row.
   aiNoFitAt               DateTime?
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
