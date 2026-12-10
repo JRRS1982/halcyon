@@ -15,6 +15,7 @@ import {
 import styled from "styled-components";
 import { AddAccountDrawer } from "@/app/(app)/balance/AddAccountDrawer";
 import { MonthBriefPanel } from "@/components/insights/MonthBriefPanel";
+import { MonthStepper } from "@/components/sheet/MonthStepper";
 import {
   SummaryHeading,
   SummaryStrip,
@@ -36,7 +37,6 @@ import { sheetGrid } from "@/components/sheet/SheetRow/SheetRow.styled";
 import {
   Toolbar,
   ToolbarGroup,
-  ToolbarPeriodLabel,
   ToolbarSpacer,
   ToolbarTool,
 } from "@/components/sheet/Toolbar";
@@ -44,12 +44,7 @@ import { Button } from "@/components/ui/Button";
 import { CategoryDot } from "@/components/ui/CategoryDot";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { StatusPip, type StatusPipState } from "@/components/ui/StatusPip";
-import {
-  formatYm,
-  MONTH_LABELS_SHORT,
-  nextMonth,
-  previousMonth,
-} from "@/lib/budget/period";
+import { formatYm } from "@/lib/budget/period";
 import {
   type AnchorAccount,
   anchorPickerEmptyReason,
@@ -542,99 +537,6 @@ const InfoBody = styled.div`
   `}
 `;
 
-// Period nav: wraps the prev/label/next triplet so the picker popover can
-// position itself absolutely relative to the label button.
-const PeriodNavWrapper = styled.div`
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: ${({ theme }) => theme.spacing.xs};
-`;
-
-const PickerPopover = styled.div`
-  ${appear}
-  ${({ theme }) => `
-    position: absolute;
-    top: calc(100% + ${theme.spacing.xs});
-    left: 0;
-    z-index: 10;
-    background: ${theme.colors.canvas};
-    border: 1px solid ${theme.colors.hairline};
-    border-radius: ${theme.rounded.sm};
-    box-shadow: rgba(15, 17, 22, 0.08) 0px 4px 12px 0px;
-    padding: ${theme.spacing.md};
-    min-width: 280px;
-  `}
-`;
-
-const PickerHeader = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing.sm};
-  padding-bottom: ${({ theme }) => theme.spacing.sm};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.hairline};
-  margin-bottom: ${({ theme }) => theme.spacing.sm};
-`;
-
-const PickerYearLabel = styled.span`
-  ${({ theme }) => `
-    font-family: ${theme.typography.bodyMdStrong.family};
-    font-size: ${theme.typography.bodyMdStrong.size};
-    font-weight: ${theme.typography.bodyMdStrong.weight};
-    color: ${theme.colors.ink};
-    font-variant-numeric: tabular-nums;
-  `}
-`;
-
-const PickerYearButton = styled.button`
-  ${({ theme }) => `
-    background: ${theme.colors.canvas};
-    border: 1px solid ${theme.colors.fieldBorder};
-    border-radius: ${theme.rounded.sm};
-    width: 24px;
-    height: 24px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    color: ${theme.colors.ink};
-    font-size: 11px;
-
-    &:hover {
-      border-color: ${theme.colors.ink};
-    }
-
-    ${hoverFill}
-  `}
-`;
-
-const PickerGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: ${({ theme }) => theme.spacing.xs};
-`;
-
-const PickerMonth = styled.button<{ $current?: boolean }>`
-  ${({ theme, $current }) => `
-    background: ${$current ? theme.colors.primary : theme.colors.canvas};
-    color: ${$current ? theme.colors.onPrimary : theme.colors.ink};
-    border: 1px solid ${$current ? theme.colors.primary : theme.colors.fieldBorder};
-    border-radius: ${theme.rounded.sm};
-    font-family: ${theme.typography.bodyMd.family};
-    font-size: ${theme.typography.bodyMd.size};
-    padding: ${theme.spacing.sm} 0;
-    cursor: pointer;
-    transition: border-color 100ms;
-
-    &:hover:not(:disabled) {
-      border-color: ${theme.colors.ink};
-    }
-
-    ${$current ? "" : hoverFill}
-  `}
-`;
-
 // Copy-from popover: anchored under its toolbar button like the period picker.
 const CopyWrapper = styled.div`
   position: relative;
@@ -955,19 +857,6 @@ export function BudgetSheet({
   const periodYear = year;
   const periodMonth = month;
 
-  // What the "Today" button targets — recomputed on render so it stays fresh
-  // if the user leaves the tab open across a date boundary.
-  const today = useMemo(() => {
-    const d = new Date();
-    return { year: d.getUTCFullYear(), month: d.getUTCMonth() };
-  }, []);
-  const isOnCurrentMonth =
-    periodYear === today.year && periodMonth === today.month;
-
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [pickerYear, setPickerYear] = useState(periodYear);
-  const pickerWrapperRef = useRef<HTMLDivElement | null>(null);
-
   // ─── Copy-from popover state ──────────────────────────────────────────────
 
   const [copyOpen, setCopyOpen] = useState(false);
@@ -981,21 +870,6 @@ export function BudgetSheet({
   // What a copy left behind. Not an error — the rows were skipped on purpose,
   // because their anchor account is gone — but the user is owed the count.
   const [copyNotice, setCopyNotice] = useState<string | null>(null);
-
-  // Close picker on outside click.
-  useEffect(() => {
-    if (!pickerOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (
-        pickerWrapperRef.current &&
-        !pickerWrapperRef.current.contains(e.target as Node)
-      ) {
-        setPickerOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", onMouseDown);
-    return () => document.removeEventListener("mousedown", onMouseDown);
-  }, [pickerOpen]);
 
   // Close the copy-from popover on outside click.
   useEffect(() => {
@@ -1017,7 +891,6 @@ export function BudgetSheet({
   // becomes a DB row when the user adds an item to it (see onAddRow).
   const navigateToMonth = useCallback(
     (targetYear: number, targetMonth: number) => {
-      setPickerOpen(false);
       startTransition(() => {
         router.push(`/budget?ym=${formatYm(targetYear, targetMonth)}`);
         router.refresh();
@@ -1025,22 +898,6 @@ export function BudgetSheet({
     },
     [router],
   );
-
-  const onPrevMonth = useCallback(() => {
-    const d = new Date(Date.UTC(year, month, 1));
-    const { year: y, month: m } = previousMonth(d);
-    navigateToMonth(y, m);
-  }, [year, month, navigateToMonth]);
-
-  const onNextMonth = useCallback(() => {
-    const d = new Date(Date.UTC(year, month, 1));
-    const { year: y, month: m } = nextMonth(d);
-    navigateToMonth(y, m);
-  }, [year, month, navigateToMonth]);
-
-  const onToday = useCallback(() => {
-    navigateToMonth(today.year, today.month);
-  }, [today, navigateToMonth]);
 
   // Open the copy-from popover and fetch the candidate source months. The
   // current period is filtered out — you can't copy a month onto itself.
@@ -1929,56 +1786,12 @@ export function BudgetSheet({
 
       <Toolbar data-toolbar>
         <ToolbarGroup>
-          <PeriodNavWrapper ref={pickerWrapperRef}>
-            <ToolbarTool onClick={onPrevMonth} aria-label="Previous month">
-              ◀
-            </ToolbarTool>
-            <ToolbarTool onClick={onToday} disabled={isOnCurrentMonth}>
-              Today
-            </ToolbarTool>
-            <ToolbarPeriodLabel
-              onClick={() => {
-                setPickerYear(periodYear);
-                setPickerOpen((o) => !o);
-              }}
-              aria-expanded={pickerOpen}
-            >
-              {periodState.label} ▾
-            </ToolbarPeriodLabel>
-            <ToolbarTool onClick={onNextMonth} aria-label="Next month">
-              ▶
-            </ToolbarTool>
-            {pickerOpen && (
-              <PickerPopover aria-label="Pick period">
-                <PickerHeader>
-                  <PickerYearButton
-                    onClick={() => setPickerYear((y) => y - 1)}
-                    aria-label="Previous year"
-                  >
-                    ◀
-                  </PickerYearButton>
-                  <PickerYearLabel>{pickerYear}</PickerYearLabel>
-                  <PickerYearButton
-                    onClick={() => setPickerYear((y) => y + 1)}
-                    aria-label="Next year"
-                  >
-                    ▶
-                  </PickerYearButton>
-                </PickerHeader>
-                <PickerGrid>
-                  {MONTH_LABELS_SHORT.map((short, i) => (
-                    <PickerMonth
-                      key={short}
-                      $current={pickerYear === periodYear && i === periodMonth}
-                      onClick={() => navigateToMonth(pickerYear, i)}
-                    >
-                      {short}
-                    </PickerMonth>
-                  ))}
-                </PickerGrid>
-              </PickerPopover>
-            )}
-          </PeriodNavWrapper>
+          <MonthStepper
+            year={periodYear}
+            month={periodMonth}
+            label={periodState.label}
+            onNavigate={navigateToMonth}
+          />
         </ToolbarGroup>
         {/* Adding rows comes first because it is what people do most, and the
             leftmost group after the period is the one they read. Filling from
