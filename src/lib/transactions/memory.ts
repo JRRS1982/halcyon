@@ -18,14 +18,29 @@ import { type PickerHint, type PickerHints, RECENT_PICKS } from "./picker";
  */
 export const MEMORY_WINDOW = 2000;
 
+// A card payment's description is a fixed-width record: the merchant, then the
+// town, then a three-letter country code, padded apart by runs of spaces
+// ("PRET A MANGER          Bristol       GBR"). Only the first field names the
+// merchant; the rest would make one shop in two towns look like two shops.
+const CARD_FIELDS = /\s{2,}/;
+const COUNTRY_CODE = /^[A-Z]{3}$/;
+
+const merchantField = (description: string): string => {
+  const fields = description.trim().split(CARD_FIELDS);
+  const last = fields.at(-1) ?? "";
+  return fields.length >= 2 && COUNTRY_CODE.test(last)
+    ? (fields[0] ?? description)
+    : description;
+};
+
 /**
  * Collapses a bank description to the part that identifies the merchant:
- * lowercase letters and single spaces, with digits, punctuation and reference
- * codes stripped. Descriptions with no letters at all yield "" and are never
- * matched.
+ * lowercase letters and single spaces, with digits, punctuation, reference
+ * codes, and a card payment's town and country stripped. Descriptions with no
+ * letters at all yield "" and are never matched.
  */
 export function descriptionKey(description: string): string {
-  return description
+  return merchantField(description)
     .toLowerCase()
     .replace(/[^a-z]+/g, " ")
     .replace(/\s+/g, " ")

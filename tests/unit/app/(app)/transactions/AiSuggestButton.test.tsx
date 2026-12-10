@@ -1,67 +1,145 @@
-// The ledger's Suggest categories button works through a backlog in rounds.
-// If this is wrong, one click spends the user's whole daily allowance, or a
-// limit reads as "no suggestions".
+// The ledger's Suggest categories button and the run it follows. If this is
+// wrong, a click starts a second run on top of the first, the button never
+// comes back, or a limit or failure reads as "no suggestions".
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { AiSuggestButton } from "@/app/(app)/transactions/AiSuggestButton";
-import { suggestCategoriesWithAi } from "@/app/(app)/transactions/aiActions";
+import {
+  readAiSuggestions,
+  startAiSuggestions,
+} from "@/app/(app)/transactions/aiActions";
+import { useAiRun } from "@/app/(app)/transactions/useAiRun";
 import { theme } from "@/lib/theme";
 
+const refresh = jest.fn();
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: jest.fn() }),
+  useRouter: () => ({ refresh }),
 }));
 jest.mock("@/app/(app)/transactions/aiActions", () => ({
-  suggestCategoriesWithAi: jest.fn(),
+  startAiSuggestions: jest.fn(),
+  readAiSuggestions: jest.fn(),
 }));
 
-const suggest = suggestCategoriesWithAi as jest.MockedFunction<
-  typeof suggestCategoriesWithAi
+const start = startAiSuggestions as jest.MockedFunction<
+  typeof startAiSuggestions
 >;
+const read = readAiSuggestions as jest.MockedFunction<typeof readAiSuggestions>;
 
-const click = async () => {
+function Ledger({ runningId = null }: { runningId?: string | null }) {
+  const run = useAiRun(runningId);
+  return <AiSuggestButton run={run} hasUncategorised />;
+}
+
+const renderLedger = (runningId?: string) =>
   render(
     <ThemeProvider theme={theme}>
-      <AiSuggestButton />
+      <Ledger runningId={runningId} />
     </ThemeProvider>,
   );
+
+const button = () => screen.getByRole("button");
+
+const press = async () => {
   await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Suggest categories" }));
+    fireEvent.click(button());
   });
 };
 
-beforeEach(() => jest.resetAllMocks());
+const poll = async () => {
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(1500);
+  });
+};
+
+const running = {
+  isFinished: false,
+  suggested: 0,
+  fromMemory: 0,
+  noFit: 0,
+  stopReason: null,
+};
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  jest.useFakeTimers();
+});
+afterEach(() => jest.useRealTimers());
 
 describe("AiSuggestButton", () => {
-  test("asks for the whole backlog, at most five rounds a click", async () => {
-    suggest.mockResolvedValue({
-      status: "done",
-      asked: [],
-      suggested: 10,
+  test("starts a run over every uncategorised row and waits while it goes", async () => {
+    start.mockResolvedValue({
+      status: "started",
+      runId: "run-1",
       fromMemory: 0,
-      noFit: 0,
-      remaining: 400,
     });
+    read.mockResolvedValue(running);
+    renderLedger();
 
-    await click();
+    await press();
 
-    expect(suggest).toHaveBeenCalledTimes(5);
-    expect(suggest).toHaveBeenCalledWith({ skip: [] });
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "50 rows suggested by AI.",
-    );
+    expect(start).toHaveBeenCalledWith({ batchId: undefined });
+    expect(button()).toHaveTextContent("Suggesting…");
+    expect(button()).toHaveAttribute("aria-disabled", "true");
   });
 
-  test("says when the daily allowance is spent", async () => {
-    suggest.mockResolvedValue({
-      status: "limited",
-      suggested: 0,
+  // Two runs at once would ask the AI the same merchants twice.
+  test("a press while a run is going starts nothing", async () => {
+    start.mockResolvedValue({
+      status: "started",
+      runId: "run-1",
       fromMemory: 0,
     });
+    read.mockResolvedValue(running);
+    renderLedger();
 
-    await click();
+    await press();
+    await press();
+
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  test("refreshes the ledger as answers land, then says how it went", async () => {
+    read
+      .mockResolvedValueOnce({ ...running, suggested: 4 })
+      .mockResolvedValueOnce({ ...running, suggested: 4, isFinished: true });
+    renderLedger("run-1");
+
+    await poll();
+    expect(refresh).toHaveBeenCalledTimes(1);
+
+    await poll();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Suggested categories for 4 rows.",
+    );
+    expect(button()).toHaveTextContent("Suggest categories");
+  });
+
+  test("says when today's allowance is spent, and starts nothing to follow", async () => {
+    start.mockResolvedValue({
+      status: "stopped",
+      reason: "limited",
+      fromMemory: 0,
+    });
+    renderLedger();
+
+    await press();
+    await poll();
 
     expect(screen.getByRole("status")).toHaveTextContent(
-      "You've used today's AI suggestions. Try again tomorrow.",
+      "That's today's AI suggestions used.",
     );
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  test("says a run it can no longer read as a failure, not as nothing", async () => {
+    read.mockRejectedValue(new Error("network"));
+    renderLedger("run-1");
+
+    await poll();
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "We couldn't reach the AI just now.",
+    );
+    expect(button()).toHaveTextContent("Suggest categories");
   });
 });

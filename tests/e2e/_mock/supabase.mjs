@@ -145,8 +145,8 @@ const server = http.createServer(async (req, res) => {
 
     // POST /v1/messages — Anthropic's Messages API, for AI category
     // suggestions (ANTHROPIC_BASE_URL points here). Answers "greggs" with the
-    // category named "Takeaways & Fast Food" and every other merchant with
-    // null, in the structured-output shape the real API returns. Counts calls
+    // category named "Takeaways & Fast Food" and leaves every other merchant
+    // out (no fit), in the structured-output shape the real API returns. Counts calls
     // so a spec can assert that none were made; GET /_ai/calls reads the
     // count and DELETE /_ai/calls resets it.
     if (req.method === "POST" && url.pathname === "/v1/messages") {
@@ -156,17 +156,20 @@ const server = http.createServer(async (req, res) => {
       const takeaway = prompt.categories.find(
         (c) => c.name === "Takeaways & Fast Food",
       );
-      const suggestions = prompt.merchants.map((m) => ({
-        id: m.id,
-        ref: m.merchant === "greggs" && takeaway ? takeaway.ref : null,
-      }));
-      log(`ai suggestions for ${suggestions.length} merchants`);
+      const greggs = prompt.merchants
+        .filter((m) => m.merchant === "greggs")
+        .map((m) => m.id);
+      const picks =
+        takeaway && greggs.length > 0
+          ? [{ ref: takeaway.ref, merchants: greggs }]
+          : [];
+      log(`ai picks for ${prompt.merchants.length} merchants`);
       return json(res, 200, {
         id: `msg_mock_${aiCalls}`,
         type: "message",
         role: "assistant",
         model: body.model,
-        content: [{ type: "text", text: JSON.stringify({ suggestions }) }],
+        content: [{ type: "text", text: JSON.stringify({ picks }) }],
         stop_reason: "end_turn",
         stop_sequence: null,
         usage: { input_tokens: 1, output_tokens: 1 },

@@ -4,6 +4,7 @@ import {
   getCurrentUserSettings,
   requireTransactionsEnabled,
 } from "@/lib/settings/server";
+import { waitingRows } from "@/lib/transactions/aiRun";
 import { pickerHints } from "@/lib/transactions/memory";
 import {
   PAGE_SIZE,
@@ -21,6 +22,11 @@ import {
   loadCategoryHistory,
 } from "@/lib/transactions/server";
 import { TransactionsView } from "./TransactionsView";
+
+// AI suggestions carry on after the import or button press has replied
+// (aiActions.ts), and a server action's time limit is its page's. Room for
+// one request's 30-second attempt and its retry, with margin.
+export const maxDuration = 90;
 
 // Gated route. requireTransactionsEnabled redirects to /sign-in when signed
 // out and to /dashboard when the transactions feature is disabled, so a stale
@@ -108,6 +114,12 @@ export default async function TransactionsPage({
     loadCategoryHistory(userId),
   ]);
 
+  // Rows on this page the AI is still to fill, shown with waiting dots.
+  const aiRun = await waitingRows(
+    userId,
+    ledgerPage.items.map((tx) => tx.id),
+  );
+
   return (
     <TransactionsView
       accounts={accounts}
@@ -120,6 +132,8 @@ export default async function TransactionsPage({
       quickFilterCounts={quickFilterCounts}
       transfersEnabled={transfersEnabled}
       isAiOn={aiCategorySuggestionsEnabled && isAiConfigured()}
+      aiRunId={aiRun.runId}
+      aiWaitingIds={aiRun.waitingIds}
       currency={currency}
       numberFormat={numberFormat}
       filterNames={filterNames}

@@ -30,13 +30,14 @@ const actionOf = (key: string): string => key.split(":")[1] ?? "";
 export const incrementWindow = (async (
   key: string,
   _windowSeconds: number,
+  cost = 1,
 ): Promise<number | null> => {
   if (isAbsent) return null;
   if (isDown) throw new Error("fake store unavailable");
   if (exhausted.has(actionOf(key) as RateLimitedAction)) {
     return Number.MAX_SAFE_INTEGER;
   }
-  const next = (counts.get(key) ?? 0) + 1;
+  const next = (counts.get(key) ?? 0) + cost;
   counts.set(key, next);
   return next;
 }) satisfies typeof import("@/lib/rateLimit/redis")["incrementWindow"];

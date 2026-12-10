@@ -1,9 +1,12 @@
 import {
   answerSchema,
+  batchMerchants,
   buildPrompt,
+  FIRST_BATCH_MERCHANTS,
   groupMerchants,
   looksLikePersonalPayment,
   MAX_AI_MERCHANTS_PER_CALL,
+  type MerchantGroup,
   readAnswer,
 } from "@/lib/transactions/aiSuggest";
 import type { LedgerCategory } from "@/lib/transactions/server";
@@ -14,8 +17,14 @@ const categories: LedgerCategory[] = [
   { id: "id-shop", label: "Groceries", type: "EXPENSE", section: "Variable" },
 ];
 
-const row = (id: string, description: string, amount = -5) => ({
+const row = (
+  id: string,
+  description: string,
+  amount = -5,
+  date = "2026-12-01",
+) => ({
   id,
+  date: new Date(`${date}T00:00:00.000Z`),
   description,
   amount,
   extra: null,
@@ -128,11 +137,11 @@ describe("groupMerchants", () => {
     ]);
 
     expect(groups).toEqual([
-      {
+      expect.objectContaining({
         merchant: "tesco stores",
         direction: "out",
         transactionIds: ["a", "b"],
-      },
+      }),
     ]);
   });
 
@@ -157,7 +166,18 @@ describe("groupMerchants", () => {
     expect(groups.map((g) => g.merchant)).toEqual(["greggs"]);
   });
 
-  test("puts the merchants covering most rows first, so the cap keeps them", () => {
+  // The newest rows are the ones on screen, so they must fill in first.
+  test("puts the most recently seen merchants first", () => {
+    const groups = groupMerchants([
+      row("a", "ALDI", -5, "2026-11-01"),
+      row("b", "ALDI", -5, "2026-11-02"),
+      row("c", "GREGGS 1", -5, "2026-12-01"),
+    ]);
+
+    expect(groups.map((g) => g.merchant)).toEqual(["greggs", "aldi"]);
+  });
+
+  test("among merchants last seen the same day, puts the one covering most rows first", () => {
     const groups = groupMerchants([
       row("a", "ALDI"),
       row("b", "GREGGS 1"),
@@ -165,6 +185,35 @@ describe("groupMerchants", () => {
     ]);
 
     expect(groups.map((g) => g.merchant)).toEqual(["greggs", "aldi"]);
+  });
+});
+
+describe("batchMerchants", () => {
+  const groups = (n: number): MerchantGroup[] =>
+    Array.from({ length: n }, (_, i) => ({
+      merchant: `m${i}`,
+      direction: "out",
+      transactionIds: [`t${i}`],
+      latest: new Date(0),
+    }));
+
+  // A small first batch is what makes the top of the page fill in quickly.
+  test("sends a small first batch, then full ones, keeping the order", () => {
+    const batches = batchMerchants(groups(250));
+
+    expect(batches.map((b) => b.length)).toEqual([
+      FIRST_BATCH_MERCHANTS,
+      MAX_AI_MERCHANTS_PER_CALL,
+      MAX_AI_MERCHANTS_PER_CALL,
+      250 - FIRST_BATCH_MERCHANTS - 2 * MAX_AI_MERCHANTS_PER_CALL,
+    ]);
+    expect(batches.flat().map((g) => g.merchant)).toEqual(
+      groups(250).map((g) => g.merchant),
+    );
+  });
+
+  test("sends nothing for no merchants", () => {
+    expect(batchMerchants([])).toEqual([]);
   });
 });
 
@@ -223,76 +272,56 @@ describe("readAnswer", () => {
   const refOf = (id: string) =>
     [...refs.entries()].find(([, categoryId]) => categoryId === id)?.[0] ?? "";
   const idOf = (merchant: string) =>
-    String(groups.findIndex((g) => g.merchant === merchant) + 1);
-  const answer = (suggestions: { id: string; ref: string | null }[]) =>
-    answerSchema.parse({ suggestions });
+    groups.findIndex((g) => g.merchant === merchant) + 1;
+  const answer = (picks: { ref: string; merchants: number[] }[]) =>
+    answerSchema.parse({ picks });
+  const read = (picks: { ref: string; merchants: number[] }[]) =>
+    readAnswer(answer(picks), groups, refs, categories);
 
   test("applies a fitting category to every row of the merchant", () => {
-    const result = readAnswer(
-      answer([{ id: `m${idOf("greggs")}`, ref: refOf("id-food") }]),
-      groups,
-      refs,
-      categories,
-    );
-
-    expect(result).toEqual([
-      { transactionIds: ["tx-out"], categoryId: "id-food" },
-    ]);
+    expect(
+      read([{ ref: refOf("id-food"), merchants: [idOf("greggs")] }]).picks,
+    ).toEqual([{ transactionIds: ["tx-out"], categoryId: "id-food" }]);
   });
 
-  test("drops a ref it never sent, a merchant it never asked about, and null", () => {
-    const result = readAnswer(
-      answer([
-        { id: `m${idOf("greggs")}`, ref: "c99" },
-        { id: "m42", ref: refOf("id-food") },
-        { id: `m${idOf("tesco refund")}`, ref: null },
-      ]),
-      groups,
-      refs,
-      categories,
-    );
+  // No fit is remembered, so a merchant left out must be reported as such.
+  test("reports every merchant it left out as no fit", () => {
+    const { noFit } = read([
+      { ref: refOf("id-food"), merchants: [idOf("greggs")] },
+    ]);
 
-    expect(result).toEqual([]);
+    expect(noFit.map((g) => g.merchant)).toEqual(["tesco refund"]);
+  });
+
+  test("drops a ref it never sent and a merchant it never asked about", () => {
+    const { picks, noFit } = read([
+      { ref: "c99", merchants: [idOf("greggs")] },
+      { ref: refOf("id-food"), merchants: [42] },
+    ]);
+
+    expect(picks).toEqual([]);
+    expect(noFit).toHaveLength(2);
   });
 
   test("drops an income category on money going out", () => {
-    const result = readAnswer(
-      answer([{ id: `m${idOf("greggs")}`, ref: refOf("id-salary") }]),
-      groups,
-      refs,
-      categories,
-    );
-
-    expect(result).toEqual([]);
+    expect(
+      read([{ ref: refOf("id-salary"), merchants: [idOf("greggs")] }]).picks,
+    ).toEqual([]);
   });
 
   test("keeps an expense category on money coming in, since refunds are common", () => {
-    const result = readAnswer(
-      answer([{ id: `m${idOf("tesco refund")}`, ref: refOf("id-shop") }]),
-      groups,
-      refs,
-      categories,
-    );
-
-    expect(result).toEqual([
-      { transactionIds: ["tx-in"], categoryId: "id-shop" },
-    ]);
+    expect(
+      read([{ ref: refOf("id-shop"), merchants: [idOf("tesco refund")] }])
+        .picks,
+    ).toEqual([{ transactionIds: ["tx-in"], categoryId: "id-shop" }]);
   });
 
   test("uses the first answer when a merchant is answered twice", () => {
-    const id = `m${idOf("greggs")}`;
-    const result = readAnswer(
-      answer([
-        { id, ref: refOf("id-food") },
-        { id, ref: refOf("id-shop") },
-      ]),
-      groups,
-      refs,
-      categories,
-    );
-
-    expect(result).toEqual([
-      { transactionIds: ["tx-out"], categoryId: "id-food" },
-    ]);
+    expect(
+      read([
+        { ref: refOf("id-food"), merchants: [idOf("greggs")] },
+        { ref: refOf("id-shop"), merchants: [idOf("greggs")] },
+      ]).picks,
+    ).toEqual([{ transactionIds: ["tx-out"], categoryId: "id-food" }]);
   });
 });

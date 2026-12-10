@@ -47,7 +47,7 @@ Pipeline: parse the file in the browser, `previewImport`, user reviews left-out 
 
 Choosing a category or a transfer, singly or in bulk, also approves the row.
 
-- **AI suggestions:** if the user has switched them on, merchants that memory cannot place can be sent to Anthropic for a suggestion. This happens after an import, or when the user presses **Suggest categories**. The answer is pencilled and marked **AI**, and memory ignores it until the user approves it. See [AI category suggestions](ai-category-suggestions.md).
+- **AI suggestions:** if the user has switched them on, merchants that memory cannot place can be sent to Anthropic for a suggestion. This happens after an import, or when the user presses **Suggest categories**. The import finishes at once and the answers fill in afterwards, newest first. Each is pencilled, its Approve button says it came from the AI, and memory ignores it until the user approves it. See [AI category suggestions](ai-category-suggestions.md).
 
 ### The picker
 

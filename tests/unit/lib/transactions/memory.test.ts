@@ -22,6 +22,22 @@ describe("descriptionKey", () => {
     );
   });
 
+  // Card payments name the town and country too, so without this one shop
+  // seen in two towns needs filing twice and counts as two AI merchants.
+  test("a card payment's town and country don't split a merchant", () => {
+    expect(descriptionKey("PRET A MANGER          Bristol       GBR")).toBe(
+      "pret a manger",
+    );
+    expect(descriptionKey("PRET A MANGER          LONDON        GBR")).toBe(
+      "pret a manger",
+    );
+  });
+
+  test("a description that is not a card record keeps every word", () => {
+    expect(descriptionKey("Doe Brothers  & Co")).toBe("doe brothers co");
+    expect(descriptionKey("AMAZON  UK")).toBe("amazon uk");
+  });
+
   test("a description with no letters yields no key", () => {
     expect(descriptionKey("12345")).toBe("");
     expect(descriptionKey("  --- ")).toBe("");

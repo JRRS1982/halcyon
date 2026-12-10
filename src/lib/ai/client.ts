@@ -1,5 +1,5 @@
 import "server-only";
-import Anthropic from "@anthropic-ai/sdk";
+import Anthropic, { APIError } from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { aiEnv } from "@/lib/env";
@@ -11,14 +11,32 @@ import { log } from "@/lib/log";
 
 export const AI_MODEL = "claude-haiku-5-5";
 
-// Short, because a person is waiting on the result, and retried once by the
-// SDK, so the worst case is about forty seconds before the user is told.
-const TIMEOUT_MS = 20_000;
+// Up to 30 seconds an attempt and one retry by the SDK, so a request gives up
+// within about a minute. Runs in the background after the import has replied,
+// inside the page's maxDuration.
+const TIMEOUT_MS = 30_000;
 const MAX_RETRIES = 1;
+
+// "unavailable" is a problem with the account rather than the request: no
+// credit, or a key that is wrong or revoked. Retrying will not fix it, and the
+// owner must be told, because a user cannot.
+export type AskFailure = "refused" | "failed" | "unavailable";
 
 export type AskResult<T> =
   | { ok: true; value: T }
-  | { ok: false; reason: "refused" | "failed" };
+  | { ok: false; reason: AskFailure };
+
+// Anthropic reports an empty balance as a 400 invalid_request_error with this
+// wording (seen in dev, Dec 2026), not only as a 402 billing_error, so the
+// message is the one signal that covers both.
+const LOW_CREDIT = /credit balance is too low/i;
+
+const isAccountProblem = (err: unknown): boolean => {
+  if (!(err instanceof APIError)) return false;
+  if (err.status === 401 || err.status === 402 || err.status === 403)
+    return true;
+  return err.status === 400 && LOW_CREDIT.test(err.message);
+};
 
 /** Whether a key is set. With none, the feature does not exist for users. */
 export function isAiConfigured(): boolean {
@@ -59,6 +77,9 @@ export async function askClaude<T>(input: {
       max_tokens: input.maxTokens,
       system: input.system,
       messages: [{ role: "user", content: input.user }],
+      // Picking a category from a list needs no reasoning, and thinking is
+      // most of the wait. Haiku 5.5 accepts it off at effort "high" or below.
+      thinking: { type: "disabled" },
       output_config: { format: zodOutputFormat(input.schema), effort: "low" },
     });
 
@@ -78,6 +99,9 @@ export async function askClaude<T>(input: {
     return { ok: true, value: parsed.data };
   } catch (err) {
     log.error("AI request failed", { err });
-    return { ok: false, reason: "failed" };
+    return {
+      ok: false,
+      reason: isAccountProblem(err) ? "unavailable" : "failed",
+    };
   }
 }

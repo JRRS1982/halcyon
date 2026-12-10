@@ -193,10 +193,11 @@ export function PrivacyPolicy() {
           still be sent.
         </LegalBody>
         <LegalBody>
-          Either way, a suggestion is shown in pencil, AI suggestions are marked
-          as AI, and nothing is final until you approve or change it. The
-          sentences that open your budget, balance sheet and dashboard are
-          written with fixed rules applied to your own figures, not by AI.
+          Either way, a suggestion is shown in pencil, its Approve button says
+          whether it came from your history or from AI, and nothing is final
+          until you approve or change it. The sentences that open your budget,
+          balance sheet and dashboard are written with fixed rules applied to
+          your own figures, not by AI.
         </LegalBody>
       </LegalSection>
 

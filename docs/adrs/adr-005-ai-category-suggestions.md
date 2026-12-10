@@ -6,7 +6,7 @@
 - Decision maker: @jrrs1982
 - Technical Story: [PR #302](https://github.com/JRRS1982/halcyon/pull/302) (schema) and the feature PR that follows it
 
-**Decision:** When the user switches it on, merchants that their own category memory cannot place are sent to Anthropic's Claude Haiku 5.5. The model suggests a category from the user's own list. The suggestion is pencilled and marked as AI, and it is not final until the user approves it. The feature is off by default, sends no amounts, dates, accounts or identity, skips rows that look like payments between people, and is capped per user and across the app.
+**Decision:** When the user switches it on, merchants that their own category memory cannot place are sent to Anthropic's Claude Haiku 5.5. The model suggests a category from the user's own list. The suggestion is pencilled, its Approve button says it came from the AI, and it is not final until the user approves it. The feature is off by default, sends no amounts, dates, accounts or identity, skips rows that look like payments between people, and is capped per user and across the app.
 
 ## Context
 
@@ -17,23 +17,23 @@ Imports are categorised from the user's own history (`src/lib/transactions/memor
 ### Provider
 
 - **Anthropic API, `claude-haiku-5-5`** (`src/lib/ai/client.ts`, `AI_MODEL`). Classifying a short merchant name is a small task, and Haiku is the cheapest current model that does it reliably.
-- **Structured output.** The request uses `output_config.format` from the answer's zod schema at `effort: "low"`. The reply is still parsed and validated with `answerSchema.safeParse`, so a reply that fails validation is a failure and is never pencilled.
-- **Calls.** Timeout 20 s, one retry. The server key is `ANTHROPIC_API_KEY` and is optional everywhere. Without it the Settings switch is hidden and the action answers `off` (`isAiConfigured`).
+- **Structured output.** The request uses `output_config.format` from the answer's zod schema at `effort: "low"` with thinking disabled: picking from a list needs none, and it was most of the answer's tokens. The reply is still parsed and validated with `answerSchema.safeParse`, so a reply that fails validation is a failure and is never pencilled.
+- **Calls.** Timeout 30 s, one retry. Refused credit (402, or a 400 saying the credit balance is too low) and a bad key (401, 403) are the owner's account, not the request: the run stops and the owner is emailed, at most once a day. The server key is `ANTHROPIC_API_KEY` and is optional everywhere. Without it the Settings switch is hidden and the action answers `off` (`isAiConfigured`).
 
 ### Opt-in, off by default
 
 - `UserSettings.aiCategorySuggestionsEnabled` defaults to `false`. The switch sits in Settings → Transactions, and its hint states plainly what is sent and to whom.
 - The legal basis is **consent**. The user gives it by turning the switch on and withdraws it by turning it off, which stops anything further being sent.
-- Only an explicit gesture sends anything:
-  - an import, which asks once the import has committed;
-  - the ledger's **Suggest categories** button, which works through the backlog.
-- Nothing runs in the background.
+- Only the user's own actions start a run, and only while the switch is on:
+  - an import, once it has committed;
+  - the ledger's **Suggest categories** button.
+- The calls themselves happen just after the response, through Next's `after()` within the page's 90-second `maxDuration`, so the import is never held up and the rows fill in while the user watches. No scheduled job or queue sends anything.
 
 ### Exactly what is sent
 
 The whole request is built by `buildPrompt` in `src/lib/transactions/aiSuggest.ts`. It sends:
 
-- **Merchant names as `descriptionKey` makes them**: lowercased, with every digit and punctuation mark removed. That strips card numbers, references and dates embedded in a description. Rows are grouped by merchant and direction, so each name is sent once.
+- **Merchant names as `descriptionKey` makes them**: lowercased, with every digit and punctuation mark removed. That strips card numbers, references and dates embedded in a description. A card payment's town and country, which banks pad onto the end in their own columns, are dropped too, so "PRET A MANGER  BRISTOL  GBR" is sent as "pret a manger". Rows are grouped by merchant and direction, so each name is sent once.
 - **Direction**, `in` or `out`.
 - **The user's category names**, with their kind (`income` or `expense`) and budget section. Each carries a short ref (`c1`, `c2`, …) in place of its database id.
 - A fixed system prompt.
@@ -63,17 +63,16 @@ The action also leaves out rows that are part of a possible transfer pair (`poss
 
 ### Limits and the spend cap
 
-- **At most 100 merchants per call** (`MAX_AI_MERCHANTS_PER_CALL`).
-  - The client asks again up to five times, which is `MAX_AI_ROUNDS` in `src/lib/transactions/aiNotice.ts`.
-  - Each round is a separate call, and each is counted.
-- **At most 5,000 candidate rows read** per call. These are the newest uncategorised rows.
-- **Per user:** 20 calls a day. This is the `ai-suggest` rate-limit action.
-- **Whole app:** 1,200 calls per 30 days. This is the `ai-suggest-global` action, and it is the spend cap.
+- **Batches:** 20 merchants first, then at most 100 per call (`FIRST_BATCH_MERCHANTS`, `MAX_AI_MERCHANTS_PER_CALL`), three in flight at once.
+- **At most 5,000 candidate rows read** per run. These are the newest uncategorised rows.
+- **Limits count merchants, not presses.** A run is charged its merchant count up front, so one large import cannot outspend a small one by the same click.
+- **Per user:** 1,500 merchants a day. This is the `ai-suggest` rate-limit action.
+- **Whole app:** 150,000 merchants per 30 days. This is the `ai-suggest-global` action, and it is the spend cap.
   - Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens.
-  - **A typical call** costs about $0.001. With the 41 default categories and 100 merchants, the prompt is about 9,800 characters, which is roughly 4,000 input tokens. The answer, including the model's thinking at low effort, is about 1,500 output tokens.
+  - **A typical call** costs about $0.001. With the 41 default categories and 100 merchants, the prompt is about 9,800 characters, which is roughly 4,000 input tokens. With thinking off and the answer grouped by category, the answer is a few hundred output tokens.
   - **The most a call can cost** is about $0.004. A user at the 500-category maximum sends about 20,000 input tokens ($0.002). The answer is capped at 4,096 output tokens ($0.002).
-  - So the cap holds spend to at most about $4.80 a month, and typical use is nearer $1.40. A user without an account cannot make a call at all.
-- **Both limits fail closed** (`whenStoreFails: "block"`). If Upstash is unreachable, the action answers `failed` and makes no call.
+  - 150,000 merchants is 1,500 full calls, so the cap holds spend to at most about $6 a month, and typical use is well under that. A user without an account cannot make a call at all.
+- **Both limits fail closed** (`whenStoreFails: "block"`). If Upstash is unreachable, no run starts and the user is told the AI could not be reached.
 - **No store means no calls in production.** With no Upstash configured at all, the limiter normally allows everything. For these two buckets in production (`NODE_ENV=production`, which includes Vercel previews), it answers `unavailable` instead (`isRefusedWithoutStoreInProduction`), so a deploy that has the key but no Upstash makes no calls. Local dev and the e2e suite, which have no store, are unaffected.
 - **Backstop:** the owner also sets a monthly spend limit on the Anthropic workspace that the key belongs to.
 
@@ -81,11 +80,12 @@ The action also leaves out rows that are part of a possible transfer pair (`poss
 
 - **An AI suggestion is a pencilled category** (`isCategoryConfirmed = false`) with `isCategorySuggestedByAi = true`.
 - **It counts in the budget at once**, like a memory suggestion.
-- **The ledger marks it "AI".** The picker's suggestion reads "Suggested by AI".
+- **The Approve button's hover text says "Suggested by AI"**, as does the picker's suggestion. There is no separate tag in the row: it added noise to every AI row without changing what the user does.
 - **Approving keeps the mark.** Any category the user sets, including the same one, clears it. Every write path in `transactions/actions.ts` sets the flag to `false`.
 - **Undo restores the flag** with the rest of the row (`RowTag`).
 - **Memory ignores an AI row until it is approved.** `loadCategoryHistory` excludes rows that are both unconfirmed and AI-suggested, so a wrong guess cannot teach itself to the next import.
 - **Memory goes first.** It is re-run just before the call, and only what it cannot answer is sent.
+- **No fit is remembered.** A merchant the AI leaves out gets `Transaction.aiNoFitAt`. A run after an import skips such merchants, so the next import does not pay to ask again; **Suggest categories** asks again on purpose.
 
 ### Prompt injection
 
@@ -107,8 +107,9 @@ So the worst a hostile name can do is get a wrong category pencilled on its own 
 
 ## Considered Alternatives
 
-- **Calling the model inside `commitImport`.** Rejected because it holds the import's transaction open across a network call of up to 20 seconds, and it makes a failed AI call fail the import. The import now commits first and the client asks afterwards. If the AI call fails, the user gets a notice and nothing else changes.
-- **A background job after each import.** Rejected because nothing in the app runs one, and the user would have no clear moment at which data leaves. An explicit gesture is easier to consent to and easier to reason about.
+- **Calling the model inside `commitImport`.** Rejected because it holds the import's transaction open across network calls of up to 30 seconds each, and it makes a failed AI call fail the import. The import commits first and the run follows.
+- **Calls driven from the open page**, a round per request until the backlog is done. Built first, and replaced: the user watched a single slow call, the whole import waited on it, and closing the tab stopped the work.
+- **A queue or scheduled worker.** Rejected because nothing in the app runs one and it would be new infrastructure. `after()` gives the same "answer now, work after" within the request's own time limit, and a run that outlives it is read as failed after three minutes.
 - **A separate `suggestedCategoryId` column**, keeping AI guesses out of the budget until approved. Rejected because the budget would read differently from the ledger, which shows the category, and because a second category field doubles every write path that options B and C would have needed. Option A reuses the existing pencil, and its only cost is one boolean.
 - **Other providers or a self-hosted model.** Rejected because they would add a second vendor relationship or infrastructure the app does not have. Anthropic's API terms already give 30-day deletion and no training by default.
 - **A merchant list or rules shipped with the app.** Rejected because it goes stale, it is UK-bank-specific, and it would still miss the long tail that is the actual problem.

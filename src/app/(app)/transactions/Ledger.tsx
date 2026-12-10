@@ -6,6 +6,7 @@ import {
   Fragment,
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useTransition,
@@ -13,6 +14,7 @@ import {
 import styled, { css, keyframes } from "styled-components";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { WaitingDots } from "@/components/ui/WaitingDots";
 import { shortDate } from "@/lib/date/humanDate";
 import { useDebouncedCallback } from "@/lib/hooks/useDebouncedCallback";
 import { appear, LEAVE_MS, leaving } from "@/lib/motion";
@@ -251,22 +253,6 @@ const CategoryCell = styled.div<{ $pencilled: boolean; $isSettled?: boolean }>`
 // Approving is the one thing a suggested row asks for. Unapproved, it is an
 // outlined button in the action colour; approved, it reads "✓ Approved" in the
 // sign green and stays a button, so a mis-click can be undone.
-// Beside a pencilled category the AI suggested (ADR-005), so the user knows
-// whose guess they are approving.
-const AiTag = styled.span`
-  ${({ theme }) => css`
-    flex: none;
-    padding: 0 ${theme.spacing.xs};
-    border: 1px solid ${theme.colors.hairlineStrong};
-    border-radius: ${theme.rounded.sm};
-    font-family: ${theme.typography.control.family};
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 18px;
-    color: ${theme.colors.bodyMuted};
-  `}
-`;
-
 const Approval = styled.button<{ $approved: boolean }>`
   ${({ theme, $approved }) => css`
     flex: none;
@@ -937,7 +923,11 @@ type LedgerProps = {
   /** What the category picker offers first: each merchant's last category
    *  (keyed by descriptionKey) and the user's recent picks. */
   pickerHints?: PickerHints;
+  /** Rows an AI suggestion run is still to fill: shown with waiting dots. */
+  aiWaitingIds?: string[];
 };
+
+const NO_WAITING: string[] = [];
 
 const NO_HINTS: PickerHints = { suggestions: {}, recentIds: [] };
 
@@ -953,7 +943,9 @@ export function Ledger({
   filterNames = { accounts: [], categories: [] },
   quickFilterCounts,
   pickerHints = NO_HINTS,
+  aiWaitingIds = NO_WAITING,
 }: LedgerProps) {
+  const aiWaiting = useMemo(() => new Set(aiWaitingIds), [aiWaitingIds]);
   const router = useRouter();
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
@@ -1839,7 +1831,15 @@ export function Ledger({
               transferAccounts={transferAccounts}
               value={tx.categoryId}
               transferAccountId={tx.transferAccountId}
-              placeholder={suggestion ?? undefined}
+              placeholder={
+                aiWaiting.has(tx.id) &&
+                tx.categoryId === null &&
+                tx.transferAccountId === null ? (
+                  <WaitingDots label="Suggesting a category" />
+                ) : (
+                  (suggestion ?? undefined)
+                )
+              }
               ownAccountId={tx.accountId}
               defaultType={tx.amount < 0 ? "EXPENSE" : "INCOME"}
               transfersEnabled={transfersEnabled}
@@ -1878,11 +1878,6 @@ export function Ledger({
                   : onCreateAccountAndTransfer(tx.id, name)
               }
             />
-            {isAiPencil(tx) && (
-              <AiTag title="Suggested by AI. Nothing is final until you approve it.">
-                AI
-              </AiTag>
-            )}
             {tx.categoryId !== null && (
               <Approval
                 type="button"

@@ -1,16 +1,10 @@
-// After an import, AI suggestions run only for a user who switched them on,
-// and only over that import's rows. If this is wrong, merchants are sent for
-// someone who never opted in, or a user who did sees nothing happen.
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+// After an import, AI suggestions start only when the ledger asks for them
+// (the switch is on) and only over that import's rows. If this is wrong,
+// merchants are sent for someone who never opted in, or a user who did sees
+// nothing happen.
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { commitImport, previewImport } from "@/app/(app)/transactions/actions";
-import { suggestCategoriesWithAi } from "@/app/(app)/transactions/aiActions";
 import { ImportPanel } from "@/app/(app)/transactions/ImportPanel";
 import { theme } from "@/lib/theme";
 
@@ -21,15 +15,10 @@ jest.mock("@/app/(app)/transactions/actions", () => ({
   commitImport: jest.fn(),
   previewImport: jest.fn(),
 }));
-jest.mock("@/app/(app)/transactions/aiActions", () => ({
-  suggestCategoriesWithAi: jest.fn(),
-}));
 
 const commit = commitImport as jest.MockedFunction<typeof commitImport>;
 const preview = previewImport as jest.MockedFunction<typeof previewImport>;
-const suggest = suggestCategoriesWithAi as jest.MockedFunction<
-  typeof suggestCategoriesWithAi
->;
+const onImported = jest.fn<Promise<void>, [string]>();
 
 const CSV = "Date,Description,Amount\n02/11/2026,GREGGS 1234,-3.20\n";
 
@@ -38,7 +27,7 @@ const importStatement = async (isAiOn: boolean) => {
     <ThemeProvider theme={theme}>
       <ImportPanel
         accounts={[{ id: "acc", name: "Current" }]}
-        isAiOn={isAiOn}
+        onImported={isAiOn ? onImported : undefined}
       />
     </ThemeProvider>,
   );
@@ -71,32 +60,22 @@ beforeEach(() => {
     batchId: "batch-1",
     accountName: "Current",
   });
-  suggest.mockResolvedValue({
-    status: "done",
-    asked: [],
-    suggested: 1,
-    fromMemory: 0,
-    noFit: 0,
-    remaining: 0,
-  });
+  onImported.mockResolvedValue();
 });
 
 describe("ImportPanel AI suggestions", () => {
-  test("with the switch off, never asks the AI", async () => {
+  test("with the switch off, the import finishes and nothing else starts", async () => {
     await importStatement(false);
 
     await screen.findByText(/Imported 1 into Current/);
-    expect(suggest).not.toHaveBeenCalled();
   });
 
-  test("with the switch on, asks once about the new import and says what happened", async () => {
+  test("with the switch on, starts suggestions once, for the new import", async () => {
     await importStatement(true);
 
-    await waitFor(() =>
-      expect(screen.getByText("1 row suggested by AI.")).toBeInTheDocument(),
-    );
-    expect(suggest).toHaveBeenCalledTimes(1);
-    expect(suggest).toHaveBeenCalledWith({ batchId: "batch-1" });
+    await screen.findByText(/Imported 1 into Current/);
+    expect(onImported).toHaveBeenCalledTimes(1);
+    expect(onImported).toHaveBeenCalledWith("batch-1");
   });
 
   test("does not ask when the import left nothing uncategorised", async () => {
@@ -113,14 +92,6 @@ describe("ImportPanel AI suggestions", () => {
     await importStatement(true);
 
     await screen.findByText(/Imported 1 into Current/);
-    expect(suggest).not.toHaveBeenCalled();
-  });
-
-  test("says so when the AI call throws", async () => {
-    suggest.mockRejectedValue(new Error("network"));
-
-    await importStatement(true);
-
-    await screen.findByText("Couldn't get AI suggestions just now.");
+    expect(onImported).not.toHaveBeenCalled();
   });
 });

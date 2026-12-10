@@ -52,6 +52,9 @@ const emailSchema = z.object({
     blankAsAbsent,
     requiredOnVercelProduction(z.string().url()),
   ),
+  // Where the owner is told that AI suggestions have stopped (no credit, bad
+  // key). Unset = no alert, only the error log.
+  OWNER_ALERT_EMAIL: z.preprocess(blankAsAbsent, z.string().email().optional()),
   // Vercel sends this as a bearer on scheduled invocations. Without it the cron
   // route refuses to run at all rather than standing open — see the route.
   CRON_SECRET: z.preprocess(blankAsAbsent, z.string().min(1).optional()),
@@ -150,6 +153,7 @@ export const emailEnv: Partial<z.infer<typeof emailSchema>> = isServer
       EMAIL_FROM: process.env.EMAIL_FROM,
       SITE_URL: process.env.SITE_URL,
       CRON_SECRET: process.env.CRON_SECRET,
+      OWNER_ALERT_EMAIL: process.env.OWNER_ALERT_EMAIL,
     })
   : {};
 

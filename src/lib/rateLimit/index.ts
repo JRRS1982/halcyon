@@ -31,8 +31,9 @@ export type RateLimitedAction =
   | "oauth-initiate" // per client IP: OAuth flow initiation
   | "auth-callback" // per client IP: unauthenticated, makes an outbound token call
   | "csp-report" // per client IP: unauthenticated, each report writes to Redis
-  | "ai-suggest" // per userId: each call is a paid Anthropic request
+  | "ai-suggest" // per userId, charged per merchant sent to Anthropic
   | "ai-suggest-global" // one subject for the whole app: the AI spend cap
+  | "ai-owner-alert" // one subject: at most one "AI is down" email a day
   | "health";
 
 export type RateLimitVerdict = "allowed" | "limited" | "unavailable";
@@ -193,26 +194,35 @@ const POLICIES: Record<RateLimitedAction, Policy> = {
     maxAttempts: 20,
     whenStoreFails: "allow",
   },
-  // AI category suggestions (ADR-005). Each call is a paid Anthropic request
-  // of at most 100 merchants, so twenty a day covers a first import's backlog
-  // with room to spare. Fails closed: an outage must not open the tap on spend.
+  // AI category suggestions (ADR-005), charged one per merchant sent, since
+  // spend follows merchants, not calls. 1,500 a day covers a first import of
+  // years of statements. Fails closed: an outage must not open the tap on
+  // spend.
   "ai-suggest": {
     windowSeconds: DAY,
-    maxAttempts: 20,
+    maxAttempts: 1500,
     whenStoreFails: "block",
     isRefusedWithoutStoreInProduction: true,
   },
-  // The app-wide spend cap, keyed on one fixed subject. A call costs at most
-  // about $0.004 on Haiku 5.5 ($0.10/$0.50 per million tokens): ~20,000 tokens
-  // in with the 500-category maximum, and the 4,096-token answer ceiling out.
-  // 1,200 calls is therefore at most ~$4.80 a month; a typical call (~4,000 in,
-  // ~1,500 out) is ~$0.001. Fails closed for the same reason as the per-user
-  // bucket.
+  // The app-wide spend cap, keyed on one fixed subject and charged per
+  // merchant. A merchant costs about $0.00003 on Haiku 5.5 ($0.10/$0.50 per
+  // million tokens): ~12 tokens of it in, ~3 out, plus its share of the
+  // category list each batch repeats (~1,500 tokens over up to 100 merchants).
+  // 150,000 merchants is therefore about $5 a month. Fails closed for the same
+  // reason as the per-user bucket.
   "ai-suggest-global": {
     windowSeconds: 30 * DAY,
-    maxAttempts: 1200,
+    maxAttempts: 150_000,
     whenStoreFails: "block",
     isRefusedWithoutStoreInProduction: true,
+  },
+  // The owner's "AI suggestions have stopped" email: once a day at most, so a
+  // dead key or an empty balance is reported without flooding the inbox.
+  // Fails closed: a lost alert beats an email per failed import.
+  "ai-owner-alert": {
+    windowSeconds: DAY,
+    maxAttempts: 1,
+    whenStoreFails: "block",
   },
   health: { windowSeconds: MINUTE, maxAttempts: 10, whenStoreFails: "allow" },
 };
@@ -235,6 +245,7 @@ const hashSubject = (subject: string): string =>
 export const checkRateLimit = async (
   action: RateLimitedAction,
   subject: string | null,
+  cost = 1,
 ): Promise<RateLimitVerdict> => {
   if (!subject) return "allowed";
   const policy = POLICIES[action];
@@ -243,6 +254,7 @@ export const checkRateLimit = async (
     const count = await incrementWindow(
       `rl:${action}:${hashSubject(subject)}`,
       policy.windowSeconds,
+      cost,
     );
     if (count === null) {
       const isRefused =

@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import styled, { css } from "styled-components";
 import { CategoryDot } from "@/components/ui/CategoryDot";
 import {
@@ -259,8 +266,9 @@ type Props = {
   // The categories the user picked most recently, newest first.
   recentIds?: string[];
   disabled?: boolean;
-  // Trigger text when nothing is chosen; defaults to "— Uncategorised —".
-  placeholder?: string;
+  // Shown in the trigger when nothing is chosen; defaults to
+  // "— Uncategorised —".
+  placeholder?: ReactNode;
   // Full width at form-field size, rather than compact for a table cell.
   fill?: boolean;
   // Offer the "— Uncategorised —" clear option even when value is null (the

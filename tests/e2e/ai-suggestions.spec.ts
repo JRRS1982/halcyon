@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import {
   ensureTransactionsEnabled,
   expect,
@@ -10,14 +10,17 @@ import {
 
 // AI category suggestions against the mock server's /v1/messages, which files
 // "greggs" under Takeaways & Fast Food and finds no fit for anything else.
-// The journeys: an opted-in import pencils an AI suggestion; once approved,
-// memory answers the next import without asking the AI; switched off, nothing
-// is sent.
+// The journeys: an opted-in import finishes at once and the AI's suggestion
+// is pencilled in afterwards; once approved, memory answers the next import
+// without asking the AI; switched off, nothing is sent.
 
 const MOCK = "http://localhost:54321";
 
 const aiCalls = async (page: Page): Promise<number> =>
   (await (await page.request.get(`${MOCK}/_ai/calls`)).json()).calls;
+
+const approve = (row: Locator, description: string) =>
+  row.getByRole("button", { name: `Approve the category for ${description}` });
 
 async function switchAi(page: Page, on: boolean): Promise<void> {
   await page.goto("/settings");
@@ -67,18 +70,19 @@ test.describe("AI category suggestions", () => {
     );
 
     await expect(
-      page.getByText("1 row suggested by AI. No fit for 1 merchant."),
+      page.getByText(
+        "Suggested categories for 1 row. Check the pencilled ones and approve them. 1 merchant had no good fit and is left for you.",
+      ),
     ).toBeVisible();
     const greggs = page.locator("tr", { hasText: "GREGGS 1234" });
-    await expect(greggs.getByText("AI", { exact: true })).toBeVisible();
     await expect(greggs).toContainText("Takeaways & Fast Food");
+    await expect(approve(greggs, "GREGGS 1234")).toHaveAttribute(
+      "title",
+      "Suggested by AI. Approve it if it's right.",
+    );
     expect(await aiCalls(page)).toBe(1);
 
-    await withServerAction(page, () =>
-      greggs
-        .getByRole("button", { name: "Approve the category for GREGGS 1234" })
-        .click(),
-    );
+    await withServerAction(page, () => approve(greggs, "GREGGS 1234").click());
 
     await importRows(
       page,
@@ -88,7 +92,10 @@ test.describe("AI category suggestions", () => {
 
     const second = page.locator("tr", { hasText: "GREGGS 5678" });
     await expect(second).toContainText("Takeaways & Fast Food");
-    await expect(second.getByText("AI", { exact: true })).toHaveCount(0);
+    await expect(approve(second, "GREGGS 5678")).toHaveAttribute(
+      "title",
+      "Suggested from your history. Approve it if it's right.",
+    );
     expect(await aiCalls(page)).toBe(1);
   });
 
@@ -103,9 +110,7 @@ test.describe("AI category suggestions", () => {
       "AI current",
     );
 
-    const greggs = page.locator("tr", { hasText: "GREGGS 1234" });
-    await expect(greggs).toBeVisible();
-    await expect(greggs.getByText("AI", { exact: true })).toHaveCount(0);
+    await expect(page.locator("tr", { hasText: "GREGGS 1234" })).toBeVisible();
     expect(await aiCalls(page)).toBe(0);
   });
 });

@@ -1,152 +1,130 @@
-// What the user is told after asking the AI. If this is wrong, a failed call
-// or a spent allowance reads as "no suggestions", which the owner ruled out.
+// What the user is told when they ask the AI and when it finishes. If this is
+// wrong, a failed call or a spent allowance reads as "no suggestions", which
+// the owner ruled out, or the user is asked to fix what only the owner can.
 
 import {
-  aiNotice,
-  MAX_AI_ROUNDS,
-  suggestInRounds,
+  asStopReason,
+  type RunSummary,
+  runNotice,
+  startNotice,
 } from "@/lib/transactions/aiNotice";
-import type {
-  AiRoundResult,
-  AiSuggestResult,
-} from "@/lib/transactions/aiSuggest";
 
-const done = (
-  over: Partial<Extract<AiSuggestResult, { status: "done" }>> = {},
-): AiSuggestResult => ({
-  status: "done",
+const finished = (over: Partial<RunSummary> = {}): RunSummary => ({
+  isFinished: true,
   suggested: 0,
   fromMemory: 0,
   noFit: 0,
-  remaining: 0,
+  stopReason: null,
   ...over,
 });
 
-const round = (
-  over: Partial<Extract<AiRoundResult, { status: "done" }>> = {},
-): AiRoundResult => ({
-  status: "done",
-  suggested: 0,
-  fromMemory: 0,
-  noFit: 0,
-  remaining: 0,
-  asked: [],
-  ...over,
+describe("startNotice", () => {
+  test("says nothing once a run has started, since the dots show it", () => {
+    expect(
+      startNotice({ status: "started", runId: "r", fromMemory: 3 }),
+    ).toBeNull();
+  });
+
+  test("points to Settings when the switch is off", () => {
+    expect(startNotice({ status: "off" })).toBe(
+      "AI suggestions are switched off. You can turn them on in Settings.",
+    );
+  });
+
+  test("says a run is already going rather than starting another", () => {
+    expect(startNotice({ status: "running", runId: "r" })).toBe(
+      "Suggestions are already on their way.",
+    );
+  });
+
+  test("reports rows memory filled when the AI had nothing left to do", () => {
+    expect(startNotice({ status: "nothing", fromMemory: 2 })).toBe(
+      "Filled 2 rows from your history.",
+    );
+  });
+
+  test("says there was nothing to suggest when memory filled nothing either", () => {
+    expect(startNotice({ status: "nothing", fromMemory: 0 })).toBe(
+      "There's nothing new for the AI to suggest.",
+    );
+  });
+
+  test("says when today's allowance is spent, after what memory filled", () => {
+    expect(
+      startNotice({ status: "stopped", reason: "limited", fromMemory: 1 }),
+    ).toBe(
+      "Filled 1 row from your history. That's today's AI suggestions used. You can ask again tomorrow.",
+    );
+  });
+
+  test.each([
+    ["paused", "AI suggestions are paused for now."],
+    ["failed", "We couldn't reach the AI just now."],
+    ["unavailable", "AI suggestions aren't working right now."],
+  ] as const)(
+    "says a %s stop as one, never as nothing to suggest",
+    (reason, text) => {
+      const notice = startNotice({ status: "stopped", reason, fromMemory: 0 });
+
+      expect(notice).toContain(text);
+      expect(notice).not.toContain("nothing new");
+    },
+  );
 });
 
-describe("aiNotice", () => {
-  test("says when today's allowance is spent", () => {
-    expect(aiNotice({ status: "limited", suggested: 0, fromMemory: 0 })).toBe(
-      "You've used today's AI suggestions. Try again tomorrow.",
+describe("runNotice", () => {
+  test("asks the user to check the pencilled suggestions", () => {
+    expect(runNotice(finished({ suggested: 1 }))).toBe(
+      "Suggested categories for 1 row. Check the pencilled ones and approve them.",
     );
   });
 
-  test("says when the call failed", () => {
-    expect(aiNotice({ status: "failed", suggested: 0, fromMemory: 0 })).toBe(
-      "Couldn't get AI suggestions just now.",
+  test("reports AI picks, memory and no fit together", () => {
+    expect(
+      runNotice(finished({ suggested: 1200, fromMemory: 3, noFit: 2 })),
+    ).toBe(
+      "Suggested categories for 1,200 rows. Check the pencilled ones and approve them. Filled 3 rows from your history. 2 merchants had no good fit and are left for you.",
     );
   });
 
-  test("says when the switch is off", () => {
-    expect(aiNotice({ status: "off" })).toBe(
-      "AI suggestions are switched off in Settings.",
+  test("explains no fit on its own without counting merchants", () => {
+    expect(runNotice(finished({ noFit: 4 }))).toBe(
+      "The AI couldn't find a good fit for these, so they're left for you to choose.",
     );
   });
 
-  test("counts rows suggested and merchants with no fit", () => {
-    expect(aiNotice(done({ suggested: 12, noFit: 3 }))).toBe(
-      "12 rows suggested by AI. No fit for 3 merchants.",
-    );
-    expect(aiNotice(done({ suggested: 1, noFit: 1 }))).toBe(
-      "1 row suggested by AI. No fit for 1 merchant.",
-    );
-  });
-
-  test("names the rows memory filed instead", () => {
-    expect(aiNotice(done({ fromMemory: 2 }))).toBe(
-      "2 rows filed from your history.",
+  // A run that placed some rows then failed must say how to finish the rest.
+  test("offers to finish a run that stopped part way", () => {
+    expect(
+      runNotice(finished({ suggested: 5, stopReason: "failed" })),
+    ).toContain(
+      "The AI stopped responding part way. Press Suggest categories to finish.",
     );
   });
 
-  // Rows already filed before a limit or failure are on the ledger; saying
-  // only "limit reached" would hide them.
-  test("names what was filed before a limit or failure", () => {
-    expect(aiNotice({ status: "limited", suggested: 0, fromMemory: 2 })).toBe(
-      "2 rows filed from your history. You've used today's AI suggestions. Try again tomorrow.",
-    );
-    expect(aiNotice({ status: "failed", suggested: 3, fromMemory: 0 })).toBe(
-      "3 rows suggested by AI. Couldn't get AI suggestions just now.",
+  test("says a run that failed outright as a failure", () => {
+    expect(runNotice(finished({ stopReason: "failed" }))).toBe(
+      "We couldn't reach the AI just now. Try again in a minute.",
     );
   });
 
-  // The import asks once; the rest of a big statement waits for the button.
-  test("says how many merchants are left for another go", () => {
-    expect(aiNotice(done({ suggested: 5, remaining: 20 }))).toBe(
-      "5 rows suggested by AI. 20 merchants left: press Suggest categories for more.",
+  test("never asks the user to fix the owner's account", () => {
+    const notice = runNotice(finished({ stopReason: "unavailable" }));
+
+    expect(notice).toBe(
+      "AI suggestions aren't working right now. Your own history still fills in what it knows.",
     );
   });
 
-  test("says so when there was nothing to suggest", () => {
-    expect(aiNotice(done())).toBe("No new suggestions.");
+  test("says no new suggestions when nothing happened", () => {
+    expect(runNotice(finished())).toBe("No new suggestions.");
   });
 });
 
-describe("suggestInRounds", () => {
-  test("asks again while merchants remain, and adds the rounds up", async () => {
-    const call = jest
-      .fn<Promise<AiRoundResult>, [string[]]>()
-      .mockResolvedValueOnce(round({ suggested: 5, noFit: 1, remaining: 30 }))
-      .mockResolvedValueOnce(round({ suggested: 4, fromMemory: 1 }));
-
-    await expect(suggestInRounds(call)).resolves.toEqual(
-      done({ suggested: 9, noFit: 1, fromMemory: 1, remaining: 0 }),
-    );
-    expect(call).toHaveBeenCalledTimes(2);
-  });
-
-  // Each call spends from a daily allowance and the app's monthly cap.
-  test("stops after five rounds even with merchants left", async () => {
-    const call = jest
-      .fn<Promise<AiRoundResult>, [string[]]>()
-      .mockResolvedValue(round({ suggested: 1, remaining: 500 }));
-
-    await expect(suggestInRounds(call)).resolves.toMatchObject({
-      suggested: 5,
-      remaining: 500,
-    });
-    expect(call).toHaveBeenCalledTimes(MAX_AI_ROUNDS);
-    expect(MAX_AI_ROUNDS).toBe(5);
-  });
-
-  // Merchants with no fit stay uncategorised; unskipped, every round of one
-  // press would send the same ones again.
-  test("tells each round which merchants earlier rounds asked about", async () => {
-    const call = jest
-      .fn<Promise<AiRoundResult>, [string[]]>()
-      .mockResolvedValueOnce(round({ asked: ["out:a"], remaining: 2 }))
-      .mockResolvedValueOnce(round({ asked: ["out:b"], remaining: 1 }))
-      .mockResolvedValueOnce(round({ asked: ["out:c"] }));
-
-    await suggestInRounds(call);
-
-    expect(call.mock.calls).toEqual([[[]], [["out:a"]], [["out:a", "out:b"]]]);
-  });
-
-  test("stops at the first limit or failure and reports it", async () => {
-    const call = jest
-      .fn<Promise<AiRoundResult>, [string[]]>()
-      .mockResolvedValueOnce(round({ suggested: 3, remaining: 10 }))
-      .mockResolvedValueOnce({
-        status: "limited",
-        suggested: 0,
-        fromMemory: 1,
-      });
-
-    await expect(suggestInRounds(call)).resolves.toEqual({
-      status: "limited",
-      suggested: 3,
-      fromMemory: 1,
-    });
-    expect(call).toHaveBeenCalledTimes(2);
+describe("asStopReason", () => {
+  test("reads a stored reason and rejects anything else", () => {
+    expect(asStopReason("paused")).toBe("paused");
+    expect(asStopReason("exploded")).toBeNull();
+    expect(asStopReason(null)).toBeNull();
   });
 });

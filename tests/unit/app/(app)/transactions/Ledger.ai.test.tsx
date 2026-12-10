@@ -1,5 +1,6 @@
 // If this is wrong, a user approves an AI guess believing it came from their
-// own history: the ledger must say which pencilled categories are the AI's.
+// own history, or cannot tell a row the AI is still working on from one it
+// left for them.
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
@@ -16,12 +17,17 @@ jest.mock("next/navigation", () => ({
 }));
 jest.mock("@/app/(app)/transactions/actions", () => ({}));
 
-const tx = (id: string, description: string, isAi: boolean) => ({
+const tx = (
+  id: string,
+  description: string,
+  isAi: boolean,
+  categoryId: string | null = "fuel",
+) => ({
   id,
   date: "2026-11-20",
   amount: -40,
   description,
-  categoryId: "fuel",
+  categoryId,
   transferAccountId: null,
   isCategoryConfirmed: false,
   isCategorySuggestedByAi: isAi,
@@ -41,8 +47,13 @@ const renderLedger = () =>
           possibleTransfers: null,
         }}
         page={{
-          items: [tx("t1", "SHELL GARAGE", true), tx("t2", "BP GARAGE", false)],
-          total: 2,
+          items: [
+            tx("t1", "SHELL GARAGE", true),
+            tx("t2", "BP GARAGE", false),
+            tx("t3", "GREGGS", false, null),
+            tx("t4", "UNKNOWN LTD", false, null),
+          ],
+          total: 4,
           pairs: null,
         }}
         query={parseLedgerSearchParams({})}
@@ -52,6 +63,7 @@ const renderLedger = () =>
         transferAccounts={[]}
         transfersEnabled={false}
         pickerHints={{ suggestions: {}, recentIds: [] }}
+        aiWaitingIds={["t1", "t3"]}
       />
     </ThemeProvider>,
   );
@@ -60,13 +72,17 @@ const rowOf = (description: string) =>
   screen.getByRole("row", { name: new RegExp(description) });
 
 describe("Ledger AI suggestions", () => {
-  test("marks an AI suggestion as the AI's, and only that row", () => {
+  test("shows the AI still working only on empty rows the run is waiting on", () => {
     renderLedger();
 
-    expect(within(rowOf("SHELL GARAGE")).getByText("AI")).toBeInTheDocument();
     expect(
-      within(rowOf("BP GARAGE")).queryByText("AI"),
-    ).not.toBeInTheDocument();
+      within(rowOf("GREGGS")).getByText("Suggesting a category"),
+    ).toBeInTheDocument();
+    for (const other of ["SHELL GARAGE", "UNKNOWN LTD"]) {
+      expect(
+        within(rowOf(other)).queryByText("Suggesting a category"),
+      ).not.toBeInTheDocument();
+    }
   });
 
   test("the approve button says the suggestion is the AI's", () => {

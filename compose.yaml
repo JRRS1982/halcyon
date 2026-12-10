@@ -23,6 +23,9 @@ services:
       - NEXT_PUBLIC_SUPABASE_URL=${NEXT_PUBLIC_SUPABASE_URL}
       - NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
       - SUPABASE_SECRET_KEY=${SUPABASE_SECRET_KEY}
+      # AI category suggestions (ADR-005). Optional: blank hides the Settings
+      # switch, exactly as an unset key does in production.
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       # Marketing capture only (scripts/capture-shots.mjs): `PIN_TODAY=2026-11-15
       # make up` starts the app, and the `make db-seed` that runs inside it, on
       # that day. Both are empty, and change nothing, without it.
