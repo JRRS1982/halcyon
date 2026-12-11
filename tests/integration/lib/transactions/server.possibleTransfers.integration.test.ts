@@ -224,19 +224,27 @@ describe("possibleTransferCandidates (integration)", () => {
   });
 });
 
-// As the page calls it: the page's own total passed in for a lit pill.
-const stripCounts = (
+// As the page calls it: the page's own total passed in for a lit pill, and
+// the page awaited too, as page.tsx awaits it. Left running, the read outlives
+// the test, and the next test's reset can empty Account between its two
+// queries: a ledger row with no account, failing whichever test is running.
+const stripCounts = async (
   userId: string,
   params: Record<string, string>,
   transfersEnabled: boolean,
 ) => {
   const query = parseLedgerSearchParams(params);
-  return countQuickFilters(
-    userId,
-    query,
-    transfersEnabled,
-    getTransactionsPage(userId, query).then(({ total }) => total),
-  );
+  const page = getTransactionsPage(userId, query);
+  const [counts] = await Promise.all([
+    countQuickFilters(
+      userId,
+      query,
+      transfersEnabled,
+      page.then(({ total }) => total),
+    ),
+    page,
+  ]);
+  return counts;
 };
 
 const pillCount = async (
