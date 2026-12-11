@@ -537,6 +537,20 @@ const sections: Section[] = [
           </>
         ),
       },
+      {
+        what: "AI only fills the gaps, and only if you ask",
+        why: "Memory cannot categorise a merchant you have never filed, and a new account starts with no history at all. An AI model can, but sending financial data away has to be your choice.",
+        how: (
+          <>
+            Off by default. When you switch it on, only merchants your memory
+            cannot place are sent to Anthropic — the name with its numbers
+            removed and whether money went in or out, never an amount or a date,
+            and anything that looks like a payment to a person is held back. Its
+            answers arrive in pencil marked AI, and the memory ignores them
+            until you approve one, so a wrong guess never teaches itself.
+          </>
+        ),
+      },
     ],
   },
   {

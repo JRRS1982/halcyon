@@ -49,9 +49,10 @@ See [accounts.md](accounts.md). `AccountManager.tsx` renames an account, toggles
 |--------|----------------------|--------------|
 | Track transactions | `transactionsEnabled` | Hides the Transactions nav item and page; budget actuals are then typed by hand instead of summed from transactions |
 | Transfers and saving | `transfersEnabled` | Shows the Transfers option in the ledger's category picker and filter drawer. The switch is disabled while Transactions is off |
+| Suggest categories with AI | `aiCategorySuggestionsEnabled` | Off by default. Lets the ledger ask Anthropic for categories memory cannot suggest; the line under it says exactly what is sent. Shown only when the server has an `ANTHROPIC_API_KEY`, and disabled while Transactions is off. See [AI category suggestions](ai-category-suggestions.md) |
 | Show Plan | `planEnabled` | The Plan nav item, and `/plan` itself, which redirects to `/dashboard` while it is off. On by default. Nothing is deleted: switched back on, the plan is as it was |
 
-Track transactions opens a confirm dialog that says what the change does; the switch moves at once, Confirm persists it and Cancel moves it back. Transfers and saving and Show Plan persist the moment they are switched. Only the `/plan` page is gated, not the plan's server actions: hiding Plan is a preference about what the menus show, not a permission, and the plan's data is the user's own either way.
+Track transactions opens a confirm dialog that says what the change does; the switch moves at once, Confirm persists it and Cancel moves it back. Transfers and saving, Suggest categories with AI and Show Plan persist the moment they are switched. Only the `/plan` page is gated, not the plan's server actions: hiding Plan is a preference about what the menus show, not a permission, and the plan's data is the user's own either way.
 
 The budget page does not read `transfersEnabled`. TRANSFER and REPAYMENT budget rows show regardless; see [budget-transfers.md](budget-transfers.md).
 

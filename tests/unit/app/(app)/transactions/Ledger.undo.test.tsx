@@ -58,6 +58,7 @@ const row = (
   categoryId: null,
   transferAccountId: null,
   isCategoryConfirmed: true,
+  isCategorySuggestedByAi: false,
   accountId: ACCOUNT,
   accountName: "Current",
   note: null,
@@ -68,6 +69,7 @@ const row = (
 const GREGGS = row("tx1", "Greggs", {
   categoryId: EATING,
   isCategoryConfirmed: false,
+  isCategorySuggestedByAi: false,
 });
 const TESCO = row("tx2", "Tesco");
 
@@ -205,11 +207,13 @@ describe("the corner message after a category change", () => {
             categoryId: EATING,
             transferAccountId: null,
             isCategoryConfirmed: false,
+            isCategorySuggestedByAi: false,
           },
           after: {
             categoryId: FOOD,
             transferAccountId: null,
             isCategoryConfirmed: true,
+            isCategorySuggestedByAi: false,
           },
         },
       ],

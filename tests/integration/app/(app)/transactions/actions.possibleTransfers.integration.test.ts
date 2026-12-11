@@ -51,6 +51,7 @@ const tagOf = async (id: string) => {
     categoryId: row.categoryId,
     transferAccountId: row.transferAccountId,
     isCategoryConfirmed: row.isCategoryConfirmed,
+    isCategorySuggestedByAi: row.isCategorySuggestedByAi,
   };
 };
 
@@ -212,6 +213,7 @@ describe("markPairsAsTransfer then unmarkPairsAsTransfer (integration)", () => {
           categoryId: salary.id,
           transferAccountId: null,
           isCategoryConfirmed: false,
+          isCategorySuggestedByAi: false,
         },
       },
     ]);
@@ -247,6 +249,7 @@ describe("markPairsAsTransfer then unmarkPairsAsTransfer (integration)", () => {
       categoryId: salary.id,
       transferAccountId: null,
       isCategoryConfirmed: false,
+      isCategorySuggestedByAi: false,
     });
     expect(await tagOf(out.id)).toEqual(UNTAGGED);
   });
@@ -494,6 +497,7 @@ describe("markPairsAsTransfer then unmarkPairsAsTransfer (integration)", () => {
             categoryId: salary.id,
             transferAccountId: isa.id,
             isCategoryConfirmed: true,
+            isCategorySuggestedByAi: false,
           },
         })),
       }),

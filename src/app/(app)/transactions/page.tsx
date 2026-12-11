@@ -1,8 +1,10 @@
+import { isAiConfigured } from "@/lib/ai/client";
 import { prisma } from "@/lib/prisma";
 import {
   getCurrentUserSettings,
   requireTransactionsEnabled,
 } from "@/lib/settings/server";
+import { waitingRows } from "@/lib/transactions/aiRun";
 import { pickerHints } from "@/lib/transactions/memory";
 import {
   PAGE_SIZE,
@@ -21,6 +23,11 @@ import {
 } from "@/lib/transactions/server";
 import { TransactionsView } from "./TransactionsView";
 
+// AI suggestions carry on after the import or button press has replied
+// (aiActions.ts), and a server action's time limit is its page's. Room for
+// one request's 30-second attempt and its retry, with margin.
+export const maxDuration = 90;
+
 // Gated route. requireTransactionsEnabled redirects to /sign-in when signed
 // out and to /dashboard when the transactions feature is disabled, so a stale
 // bookmark or direct URL never exposes the page. The nav link is likewise
@@ -34,8 +41,12 @@ export default async function TransactionsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const userId = await requireTransactionsEnabled();
-  const { transfersEnabled, currency, numberFormat } =
-    await getCurrentUserSettings();
+  const {
+    transfersEnabled,
+    currency,
+    numberFormat,
+    aiCategorySuggestionsEnabled,
+  } = await getCurrentUserSettings();
   const parsed = parseLedgerSearchParams(await searchParams);
   // Possible transfers are for tagging transfers, so with transfers off the
   // view is gone, as its drawer toggle is — a saved link included.
@@ -103,6 +114,12 @@ export default async function TransactionsPage({
     loadCategoryHistory(userId),
   ]);
 
+  // Rows on this page the AI is still to fill, shown with waiting dots.
+  const aiRun = await waitingRows(
+    userId,
+    ledgerPage.items.map((tx) => tx.id),
+  );
+
   return (
     <TransactionsView
       accounts={accounts}
@@ -114,6 +131,9 @@ export default async function TransactionsPage({
       suggestedCount={suggestedCount}
       quickFilterCounts={quickFilterCounts}
       transfersEnabled={transfersEnabled}
+      isAiOn={aiCategorySuggestionsEnabled && isAiConfigured()}
+      aiRunId={aiRun.runId}
+      aiWaitingIds={aiRun.waitingIds}
       currency={currency}
       numberFormat={numberFormat}
       filterNames={filterNames}

@@ -52,6 +52,9 @@ const emailSchema = z.object({
     blankAsAbsent,
     requiredOnVercelProduction(z.string().url()),
   ),
+  // Where the owner is told that AI suggestions have stopped (no credit, bad
+  // key). Unset = no alert, only the error log.
+  OWNER_ALERT_EMAIL: z.preprocess(blankAsAbsent, z.string().email().optional()),
   // Vercel sends this as a bearer on scheduled invocations. Without it the cron
   // route refuses to run at all rather than standing open — see the route.
   CRON_SECRET: z.preprocess(blankAsAbsent, z.string().min(1).optional()),
@@ -80,6 +83,15 @@ const rateLimitSchema = z.object({
     blankAsAbsent,
     requiredOnVercelProduction(z.string().min(1)),
   ),
+});
+
+// AI category suggestions (ADR-005). Optional everywhere, production included:
+// an absent key is the rollout gate. With no key the Settings switch is hidden
+// and the suggestion action refuses, so the feature does not exist for users.
+// Callers check isAiConfigured() (src/lib/ai/client.ts). Blank counts as absent
+// for the same Docker Compose reason as the mail vars.
+const aiSchema = z.object({
+  ANTHROPIC_API_KEY: z.preprocess(blankAsAbsent, z.string().min(1).optional()),
 });
 
 const parse = <T extends z.ZodType>(
@@ -141,6 +153,7 @@ export const emailEnv: Partial<z.infer<typeof emailSchema>> = isServer
       EMAIL_FROM: process.env.EMAIL_FROM,
       SITE_URL: process.env.SITE_URL,
       CRON_SECRET: process.env.CRON_SECRET,
+      OWNER_ALERT_EMAIL: process.env.OWNER_ALERT_EMAIL,
     })
   : {};
 
@@ -152,4 +165,9 @@ export const rateLimitEnv: Partial<z.infer<typeof rateLimitSchema>> = isServer
       UPSTASH_REDIS_REST_URL: process.env.UPSTASH_REDIS_REST_URL,
       UPSTASH_REDIS_REST_TOKEN: process.env.UPSTASH_REDIS_REST_TOKEN,
     })
+  : {};
+
+// Separate from `env` for the same reason as emailEnv above.
+export const aiEnv: Partial<z.infer<typeof aiSchema>> = isServer
+  ? parse(aiSchema, { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY })
   : {};

@@ -11,11 +11,13 @@ import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
 import type { PickerHints } from "@/lib/transactions/picker";
 import type { QuickFilterCounts } from "@/lib/transactions/quickFilters";
 import type { LedgerCategory, LedgerPage } from "@/lib/transactions/server";
+import { AiSuggestButton } from "./AiSuggestButton";
 import { setCategoryApproval } from "./actions";
 import { ImportPanel } from "./ImportPanel";
 import { Ledger } from "./Ledger";
 import { QuickAdd } from "./QuickAdd";
 import { ReverseImport } from "./ReverseImport";
+import { useAiRun } from "./useAiRun";
 
 type Account = { id: string; name: string };
 type TransferAccount = {
@@ -104,6 +106,9 @@ export function TransactionsView({
   suggestedCount,
   quickFilterCounts,
   transfersEnabled,
+  isAiOn = false,
+  aiRunId = null,
+  aiWaitingIds = [],
   currency,
   numberFormat,
   filterNames,
@@ -126,12 +131,19 @@ export function TransactionsView({
   /** The Show strip's pills, counted over the user's whole ledger. */
   quickFilterCounts: QuickFilterCounts;
   transfersEnabled: boolean;
+  /** AI suggestions switched on by the user, with a key on the server. */
+  isAiOn?: boolean;
+  /** The user's AI run still going, if any. */
+  aiRunId?: string | null;
+  /** Rows on this page that run is still to fill. */
+  aiWaitingIds?: string[];
   currency: string;
   numberFormat: NumberFormat;
   filterNames?: FilterLookup;
   pickerHints?: PickerHints;
 }) {
   const [isApproving, startApproving] = useTransition();
+  const aiRun = useAiRun(aiRunId);
   const toCheck = uncategorizedCount + suggestedCount;
   // Approving is reviewing, not adding, so it sits with the ledger's search
   // rather than with the import buttons.
@@ -151,6 +163,15 @@ export function TransactionsView({
           : `Approve all ${suggestedCount.toLocaleString("en-GB")} suggested`}
       </Button>
     ) : null;
+  // Asking the AI is reviewing too, so it sits beside Approve all.
+  const reviewActions = isAiOn ? (
+    <>
+      <AiSuggestButton run={aiRun} hasUncategorised={uncategorizedCount > 0} />
+      {approveAll}
+    </>
+  ) : (
+    approveAll
+  );
   return (
     <Shell>
       <PageHeader
@@ -164,6 +185,7 @@ export function TransactionsView({
                 accounts={accounts}
                 currency={currency}
                 numberFormat={numberFormat}
+                onImported={isAiOn ? aiRun.start : undefined}
               />
               <QuickAdd accounts={accounts} categories={categories} />
               <ReverseImport />
@@ -180,7 +202,8 @@ export function TransactionsView({
         transfersEnabled={transfersEnabled}
         currency={currency}
         numberFormat={numberFormat}
-        reviewAction={approveAll}
+        reviewAction={reviewActions}
+        aiWaitingIds={aiWaitingIds}
         filterNames={filterNames}
         pickerHints={pickerHints}
         quickFilterCounts={quickFilterCounts}

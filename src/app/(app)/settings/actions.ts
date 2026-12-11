@@ -109,6 +109,20 @@ export async function toggleTransfers(enabled: boolean) {
   revalidatePath("/settings");
 }
 
+// AI category suggestions (ADR-005). Turning it on is the user's consent to
+// merchant names going to Anthropic, so it is only ever set from here, by the
+// user. Off stops new calls; suggestions already on rows stay as suggestions.
+export async function toggleAiCategorySuggestions(enabled: boolean) {
+  const userId = await requireUserId("/settings");
+  await prisma.userSettings.upsert({
+    where: { userId },
+    update: { aiCategorySuggestionsEnabled: enabled },
+    create: { userId, aiCategorySuggestionsEnabled: enabled },
+  });
+  revalidatePath("/transactions");
+  revalidatePath("/settings");
+}
+
 // The colour scheme lives on <html>, which the root layout renders — so the
 // whole layout has to revalidate, not just /settings, or the page would save
 // the choice and keep showing the old scheme until a hard refresh.

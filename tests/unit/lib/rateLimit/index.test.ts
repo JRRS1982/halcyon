@@ -126,4 +126,86 @@ describe("checkRateLimit", () => {
       "unavailable",
     );
   });
+
+  // AI category suggestions (ADR-005). Both buckets fail closed: each call is
+  // money spent with Anthropic, and the global bucket is the app's spend cap.
+  it("allows 1,500 AI-suggested merchants per user per day", async () => {
+    incrementWindow.mockResolvedValueOnce(1500).mockResolvedValueOnce(1501);
+    await expect(checkRateLimit("ai-suggest", "user-1", 3)).resolves.toBe(
+      "allowed",
+    );
+    await expect(checkRateLimit("ai-suggest", "user-1")).resolves.toBe(
+      "limited",
+    );
+    expect(windowOf(0)).toBe(24 * 3600);
+  });
+
+  // A run is charged its merchant count, so one call can spend many units.
+  it("charges a bucket the cost it is given", async () => {
+    incrementWindow.mockResolvedValueOnce(40);
+    await checkRateLimit("ai-suggest", "user-1", 40);
+    expect(incrementWindow.mock.calls[0]?.[2]).toBe(40);
+  });
+
+  // 150,000 merchants at ~100 a call (~$0.004 a call on Haiku 5.5) is ~$6 a
+  // month at the very most; batches are usually far smaller.
+  it("caps AI-suggested merchants app-wide at 150,000 per 30 days", async () => {
+    incrementWindow
+      .mockResolvedValueOnce(150_000)
+      .mockResolvedValueOnce(150_001);
+    await expect(checkRateLimit("ai-suggest-global", "all")).resolves.toBe(
+      "allowed",
+    );
+    await expect(checkRateLimit("ai-suggest-global", "all")).resolves.toBe(
+      "limited",
+    );
+    expect(windowOf(0)).toBe(30 * 24 * 3600);
+  });
+
+  describe("with no store configured", () => {
+    const env = process.env as Record<string, string | undefined>;
+    const originalNodeEnv = env.NODE_ENV;
+    afterEach(() => {
+      env.NODE_ENV = originalNodeEnv;
+    });
+
+    // A deploy given an Anthropic key but no Upstash (a preview, say) would
+    // otherwise have no per-user limit and no spend cap at all.
+    it("refuses both AI buckets in production", async () => {
+      env.NODE_ENV = "production";
+      incrementWindow.mockResolvedValue(null);
+      await expect(checkRateLimit("ai-suggest", "user-1")).resolves.toBe(
+        "unavailable",
+      );
+      await expect(checkRateLimit("ai-suggest-global", "all")).resolves.toBe(
+        "unavailable",
+      );
+    });
+
+    it("still allows every other action in production", async () => {
+      env.NODE_ENV = "production";
+      incrementWindow.mockResolvedValue(null);
+      await expect(checkRateLimit("sign-up", "1.2.3.4")).resolves.toBe(
+        "allowed",
+      );
+    });
+
+    it("allows the AI buckets outside production, where the e2e suite runs", async () => {
+      env.NODE_ENV = "development";
+      incrementWindow.mockResolvedValue(null);
+      await expect(checkRateLimit("ai-suggest", "user-1")).resolves.toBe(
+        "allowed",
+      );
+    });
+  });
+
+  it("fails closed for both AI buckets when the store throws", async () => {
+    incrementWindow.mockRejectedValue(new Error("redis down"));
+    await expect(checkRateLimit("ai-suggest", "user-1")).resolves.toBe(
+      "unavailable",
+    );
+    await expect(checkRateLimit("ai-suggest-global", "all")).resolves.toBe(
+      "unavailable",
+    );
+  });
 });

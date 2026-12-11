@@ -25,17 +25,18 @@ const client = (): Redis | null => {
   return cached;
 };
 
-// Increments the counter at `key`, setting the window TTL on the first hit so
-// the key self-expires (nothing persists past the window). Returns the new
+// Adds `cost` to the counter at `key`, setting the window TTL on the first hit
+// so the key self-expires (nothing persists past the window). Returns the new
 // count, or null when no store is configured.
 export const incrementWindow = async (
   key: string,
   windowSeconds: number,
+  cost = 1,
 ): Promise<number | null> => {
   const redis = client();
   if (!redis) return null;
 
-  const count = await redis.incr(key);
-  if (count === 1) await redis.expire(key, windowSeconds);
+  const count = await redis.incrby(key, cost);
+  if (count === cost) await redis.expire(key, windowSeconds);
   return count;
 };

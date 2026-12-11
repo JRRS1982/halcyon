@@ -6,6 +6,7 @@ import {
   Fragment,
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useTransition,
@@ -13,6 +14,7 @@ import {
 import styled, { css, keyframes } from "styled-components";
 import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { WaitingDots } from "@/components/ui/WaitingDots";
 import { shortDate } from "@/lib/date/humanDate";
 import { useDebouncedCallback } from "@/lib/hooks/useDebouncedCallback";
 import { appear, LEAVE_MS, leaving } from "@/lib/motion";
@@ -286,6 +288,14 @@ const Approval = styled.button<{ $approved: boolean }>`
  * The layout stays fixed, so opening a row still moves nothing; a fixed 96px
  * just could not hold "−£123,456.78", which ran into the category picker.
  */
+// A category the AI pencilled in that the user has not approved yet.
+const isAiPencil = (
+  tx: LedgerTransaction,
+): tx is LedgerTransaction & { categoryId: string } =>
+  tx.categoryId !== null &&
+  !tx.isCategoryConfirmed &&
+  tx.isCategorySuggestedByAi;
+
 function columnWidths(amounts: string[]): [column: string, width: string][] {
   const longest = Math.max(0, ...amounts.map((amount) => amount.length));
   return [
@@ -913,7 +923,11 @@ type LedgerProps = {
   /** What the category picker offers first: each merchant's last category
    *  (keyed by descriptionKey) and the user's recent picks. */
   pickerHints?: PickerHints;
+  /** Rows an AI suggestion run is still to fill: shown with waiting dots. */
+  aiWaitingIds?: string[];
 };
+
+const NO_WAITING: string[] = [];
 
 const NO_HINTS: PickerHints = { suggestions: {}, recentIds: [] };
 
@@ -929,7 +943,9 @@ export function Ledger({
   filterNames = { accounts: [], categories: [] },
   quickFilterCounts,
   pickerHints = NO_HINTS,
+  aiWaitingIds = NO_WAITING,
 }: LedgerProps) {
+  const aiWaiting = useMemo(() => new Set(aiWaitingIds), [aiWaitingIds]);
   const router = useRouter();
   const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
@@ -1815,7 +1831,15 @@ export function Ledger({
               transferAccounts={transferAccounts}
               value={tx.categoryId}
               transferAccountId={tx.transferAccountId}
-              placeholder={suggestion ?? undefined}
+              placeholder={
+                aiWaiting.has(tx.id) &&
+                tx.categoryId === null &&
+                tx.transferAccountId === null ? (
+                  <WaitingDots label="Suggesting a category" />
+                ) : (
+                  (suggestion ?? undefined)
+                )
+              }
               ownAccountId={tx.accountId}
               defaultType={tx.amount < 0 ? "EXPENSE" : "INCOME"}
               transfersEnabled={transfersEnabled}
@@ -1826,7 +1850,9 @@ export function Ledger({
                 tx.categoryId === null && tx.transferAccountId === null
                   ? (pickerHints.suggestions[descriptionKey(tx.description)] ??
                     null)
-                  : null
+                  : isAiPencil(tx)
+                    ? { categoryId: tx.categoryId, isSuggestedByAi: true }
+                    : null
               }
               recentIds={pickerHints.recentIds}
               // A ticked row speaks for the whole selection: its
@@ -1861,7 +1887,9 @@ export function Ledger({
                 title={
                   tx.isCategoryConfirmed
                     ? "Approved. Click to undo."
-                    : "Suggested from your history. Approve it if it's right."
+                    : tx.isCategorySuggestedByAi
+                      ? "Suggested by AI. Approve it if it's right."
+                      : "Suggested from your history. Approve it if it's right."
                 }
                 onClick={() => onApprove(tx.id, !tx.isCategoryConfirmed)}
               >

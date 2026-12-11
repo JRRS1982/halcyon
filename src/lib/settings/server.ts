@@ -160,6 +160,7 @@ export const getCurrentUserSettings = cache(
     themePreference: ThemePreference;
     monthlyReminderEnabled: boolean;
     monthlyReminderDay: number;
+    aiCategorySuggestionsEnabled: boolean;
   }> => {
     const user = await getCurrentUser();
     if (!user) redirect("/sign-in");
@@ -186,6 +187,7 @@ export const getCurrentUserSettings = cache(
         : "SYSTEM",
       monthlyReminderEnabled: row.monthlyReminderEnabled,
       monthlyReminderDay: row.monthlyReminderDay,
+      aiCategorySuggestionsEnabled: row.aiCategorySuggestionsEnabled,
     };
   },
 );

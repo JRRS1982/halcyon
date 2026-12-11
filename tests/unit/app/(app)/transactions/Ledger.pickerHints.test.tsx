@@ -31,6 +31,7 @@ const tx = (id: string, description: string, categoryId: string | null) => ({
   categoryId,
   transferAccountId: null,
   isCategoryConfirmed: categoryId === null,
+  isCategorySuggestedByAi: false,
   accountId: "acc",
   accountName: "Current",
   note: null,

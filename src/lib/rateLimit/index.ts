@@ -31,6 +31,9 @@ export type RateLimitedAction =
   | "oauth-initiate" // per client IP: OAuth flow initiation
   | "auth-callback" // per client IP: unauthenticated, makes an outbound token call
   | "csp-report" // per client IP: unauthenticated, each report writes to Redis
+  | "ai-suggest" // per userId, charged per merchant sent to Anthropic
+  | "ai-suggest-global" // one subject for the whole app: the AI spend cap
+  | "ai-owner-alert" // one subject: at most one "AI is down" email a day
   | "health";
 
 export type RateLimitVerdict = "allowed" | "limited" | "unavailable";
@@ -44,10 +47,15 @@ type Policy = {
   // unbounded window there costs sender reputation and the project's mail
   // quota, and a brief pause on new sign-ups is the cheaper failure.
   whenStoreFails: "allow" | "block";
+  // Refuse in production when no store is configured at all, rather than
+  // switching the limit off. Only for limits that cap money spent: with no
+  // store there would be no cap.
+  isRefusedWithoutStoreInProduction?: boolean;
 };
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
 
 const POLICIES: Record<RateLimitedAction, Policy> = {
   "sign-in": {
@@ -186,6 +194,36 @@ const POLICIES: Record<RateLimitedAction, Policy> = {
     maxAttempts: 20,
     whenStoreFails: "allow",
   },
+  // AI category suggestions (ADR-005), charged one per merchant sent, since
+  // spend follows merchants, not calls. 1,500 a day covers a first import of
+  // years of statements. Fails closed: an outage must not open the tap on
+  // spend.
+  "ai-suggest": {
+    windowSeconds: DAY,
+    maxAttempts: 1500,
+    whenStoreFails: "block",
+    isRefusedWithoutStoreInProduction: true,
+  },
+  // The app-wide spend cap, keyed on one fixed subject and charged per
+  // merchant. A merchant costs about $0.00003 on Haiku 5.5 ($0.10/$0.50 per
+  // million tokens): ~12 tokens of it in, ~3 out, plus its share of the
+  // category list each batch repeats (~1,500 tokens over up to 100 merchants).
+  // 150,000 merchants is therefore about $5 a month. Fails closed for the same
+  // reason as the per-user bucket.
+  "ai-suggest-global": {
+    windowSeconds: 30 * DAY,
+    maxAttempts: 150_000,
+    whenStoreFails: "block",
+    isRefusedWithoutStoreInProduction: true,
+  },
+  // The owner's "AI suggestions have stopped" email: once a day at most, so a
+  // dead key or an empty balance is reported without flooding the inbox.
+  // Fails closed: a lost alert beats an email per failed import.
+  "ai-owner-alert": {
+    windowSeconds: DAY,
+    maxAttempts: 1,
+    whenStoreFails: "block",
+  },
   health: { windowSeconds: MINUTE, maxAttempts: 10, whenStoreFails: "allow" },
 };
 
@@ -201,12 +239,13 @@ const hashSubject = (subject: string): string =>
 //
 // No store configured at all (local, CI, preview — see src/lib/env.ts) means
 // the limiter is switched off by deployment choice and every request is
-// allowed. A store that is configured but throws is an outage, logged at error
+// allowed — except, in production, a limit that caps spend. A store that is configured but throws is an outage, logged at error
 // level so it is noticed rather than silently degrading, and the policy
 // decides. A request with no subject cannot be keyed, so it is allowed.
 export const checkRateLimit = async (
   action: RateLimitedAction,
   subject: string | null,
+  cost = 1,
 ): Promise<RateLimitVerdict> => {
   if (!subject) return "allowed";
   const policy = POLICIES[action];
@@ -215,8 +254,14 @@ export const checkRateLimit = async (
     const count = await incrementWindow(
       `rl:${action}:${hashSubject(subject)}`,
       policy.windowSeconds,
+      cost,
     );
-    if (count === null) return "allowed";
+    if (count === null) {
+      const isRefused =
+        policy.isRefusedWithoutStoreInProduction &&
+        process.env.NODE_ENV === "production";
+      return isRefused ? "unavailable" : "allowed";
+    }
     return count <= policy.maxAttempts ? "allowed" : "limited";
   } catch (err) {
     log.error("Rate limiter store unavailable", {

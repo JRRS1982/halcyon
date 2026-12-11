@@ -67,6 +67,7 @@ which enforce the per-user caps.
 |---|---|
 | `ImportBatch` | one CSV import into one account, so it can be reversed as a unit |
 | `Transaction` | an imported or manual line: date, signed amount, description, optional category, and an optional counterparty account when it is a transfer. `isCategoryConfirmed` (default `true`) is `false` while an import's suggested category waits for the user to approve it; see [features/transactions.md](../features/transactions.md#approval) |
+| `AiSuggestRun` | one background AI category suggestion run: which rows it is to fill, its counts so far, and how it ended. The ledger reads it to show which rows are still waiting. `Transaction.aiNoFitAt` marks a row the AI found no fit for, so the next import skips its merchant. See [features/ai-category-suggestions.md](../features/ai-category-suggestions.md) |
 | `DismissedTransferPair` | two transactions the user said are *not* a transfer, from the ledger's Possible transfers filter, with a snapshot of each row's amount, date and account. It hides the pair only while both rows still match the snapshot; deleting either row removes it. Included in the data export. See [features/ledger-filters.md](../features/ledger-filters.md#possible-transfers) |
 
 ### Plan
@@ -100,6 +101,15 @@ and the warning about the starter month in
 |---|---|
 | `SentMessage` | one row per message sent to a user — today only the monthly reminder email — with its result. Included in the data export. See [features/reminders.md](../features/reminders.md) |
 
+### Consent
+
+Tables only. Not yet built: nothing writes them yet.
+
+| Table | What it's for |
+|---|---|
+| `ConsentText` | each version of a consent's wording, with its SHA-256, so a record can show exactly what was agreed to |
+| `ConsentRecord` | append-only proof that a user granted or withdrew a consent, and when. It has no foreign key to `User` on purpose: it outlives the account (stamped `accountDeletedAt`) for six years as evidence, then is purged |
+
 ## Ownership and access
 
 ```mermaid
@@ -113,6 +123,8 @@ erDiagram
     USER ||--o{ TRANSACTION : owns
     USER ||--o{ PLAN : owns
     USER ||--o{ SENT_MESSAGE : "was sent"
+    USER ||--o{ AI_SUGGEST_RUN : "started"
+    IMPORT_BATCH ||--o{ AI_SUGGEST_RUN : "suggested for"
     FINANCIAL_PERIOD ||--o{ BUDGET_ITEM : "budget rows"
     FINANCIAL_PERIOD ||--o{ BALANCE_ITEM : "balance rows"
     CATEGORY ||--o{ BUDGET_ITEM : "income/expense rows"

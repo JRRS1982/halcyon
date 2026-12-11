@@ -43,6 +43,7 @@ const row = (id: string, amount: number) => ({
   categoryId: null,
   transferAccountId: null,
   isCategoryConfirmed: true,
+  isCategorySuggestedByAi: false,
   accountId: ACCOUNT,
   accountName: "Current",
   note: null,

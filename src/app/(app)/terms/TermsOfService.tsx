@@ -11,7 +11,7 @@ import {
 
 export function TermsOfService() {
   return (
-    <LegalPage title="Terms of Service" effectiveDate="18 August 2026">
+    <LegalPage title="Terms of Service" effectiveDate="10 December 2026">
       <LegalBody>
         These terms govern your use of Balanced Money (&ldquo;the
         Service&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;). By creating an
@@ -64,6 +64,19 @@ export function TermsOfService() {
           contain errors. Verify any figure independently before making
           financial decisions, and consult a qualified adviser where
           appropriate.
+        </LegalBody>
+      </LegalSection>
+
+      <LegalSection>
+        <LegalHeading>AI suggestions</LegalHeading>
+        <LegalBody>
+          If you switch on AI suggestions in Settings, the Service may suggest a
+          category for a transaction using an AI model. A suggestion is a guess:
+          it can be wrong, it is shown in pencil, and it is yours to approve or
+          change. You are responsible for the categories you keep. What is sent,
+          and to whom, is set out in the{" "}
+          <LegalLink href="/privacy">Privacy Policy</LegalLink>. You can switch
+          AI suggestions off at any time.
         </LegalBody>
       </LegalSection>
 

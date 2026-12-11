@@ -1,3 +1,4 @@
+import { isAiConfigured } from "@/lib/ai/client";
 import { reauthMethodFor } from "@/lib/auth/reauth";
 import { sectionLabel } from "@/lib/categories/sections";
 import { prisma } from "@/lib/prisma";
@@ -56,6 +57,7 @@ export default async function SettingsPage() {
     themePreference,
     monthlyReminderEnabled,
     monthlyReminderDay,
+    aiCategorySuggestionsEnabled,
   } = await getCurrentUserSettings();
 
   // Which proof the data panel asks for depends on how this account signs in,
@@ -196,6 +198,8 @@ export default async function SettingsPage() {
         themePreference={themePreference}
         monthlyReminderEnabled={monthlyReminderEnabled}
         monthlyReminderDay={monthlyReminderDay}
+        isAiAvailable={isAiConfigured()}
+        aiCategorySuggestionsEnabled={aiCategorySuggestionsEnabled}
       />
       <DashboardSettings hiddenCharts={hiddenCharts} />
       <CategoryManager categories={managedCategories} />

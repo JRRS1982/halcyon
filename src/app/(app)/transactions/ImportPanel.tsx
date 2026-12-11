@@ -310,6 +310,13 @@ const Toast = styled.div`
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
   font-size: ${({ theme }) => theme.typography.bodyMd.size};
   color: ${({ theme }) => theme.colors.ink};
+
+  p {
+    margin: 0;
+  }
+  p + p {
+    margin-top: ${({ theme }) => theme.spacing.xs};
+  }
 `;
 
 const DialogTitle = styled.h2`
@@ -585,10 +592,16 @@ export function ImportPanel({
   accounts,
   currency = "GBP",
   numberFormat = DEFAULT_NUMBER_FORMAT,
+  onImported,
 }: {
   accounts: Account[];
   currency?: string;
   numberFormat?: NumberFormat;
+  /**
+   * Called with the batch when an import leaves rows without a category; set
+   * only when AI suggestions are on. The dialog does not wait on it.
+   */
+  onImported?: (batchId: string) => Promise<void>;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -767,6 +780,9 @@ export function ImportPanel({
     closeModal();
     setResult(res);
     router.refresh();
+    if (onImported && res.batchId && res.uncategorised > 0) {
+      void onImported(res.batchId);
+    }
   };
 
   const onImport = () => {
@@ -1226,12 +1242,14 @@ export function ImportPanel({
 
       {result && (
         <Toast aria-live="polite">
-          Imported {result.imported} into {result.accountName}
-          {result.autoCategorised > 0
-            ? `, ${result.autoCategorised} auto-categorised`
-            : ""}
-          {result.skipped > 0 ? `, skipped ${result.skipped}` : ""}
-          {result.invalid > 0 ? `, ${result.invalid} invalid` : ""}.
+          <p>
+            Imported {result.imported} into {result.accountName}
+            {result.autoCategorised > 0
+              ? `, ${result.autoCategorised} auto-categorised`
+              : ""}
+            {result.skipped > 0 ? `, skipped ${result.skipped}` : ""}
+            {result.invalid > 0 ? `, ${result.invalid} invalid` : ""}.
+          </p>
         </Toast>
       )}
 

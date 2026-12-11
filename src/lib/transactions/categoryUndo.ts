@@ -12,6 +12,7 @@ export const categoryTag = (categoryId: string | null): RowTag => ({
   categoryId,
   transferAccountId: null,
   isCategoryConfirmed: true,
+  isCategorySuggestedByAi: false,
 });
 
 /** What marking a row as a transfer to `accountId` leaves on it. */
@@ -19,6 +20,7 @@ export const transferTag = (accountId: string): RowTag => ({
   categoryId: null,
   transferAccountId: accountId,
   isCategoryConfirmed: true,
+  isCategorySuggestedByAi: false,
 });
 
 // A row with no category has nothing to confirm, and restoreRows refuses an
@@ -27,6 +29,8 @@ const tagOf = (row: RowTag): RowTag => ({
   categoryId: row.categoryId,
   transferAccountId: row.transferAccountId,
   isCategoryConfirmed: row.isCategoryConfirmed || row.categoryId === null,
+  isCategorySuggestedByAi:
+    row.isCategorySuggestedByAi && row.categoryId !== null,
 });
 
 /** The undo record for giving every row `after`. */

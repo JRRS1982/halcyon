@@ -15,10 +15,11 @@ import {
 // Plain-language, maximally explicit privacy notice. The drafting principle:
 // name every category of data, every processor, every lawful basis, and every
 // right — and say plainly what we do NOT do. Keep the claims in sync with the
-// code (dataActions.ts, sessionTimeout.ts, the reminder in src/lib/email/).
+// code (dataActions.ts, sessionTimeout.ts, the reminder in src/lib/email/,
+// and for AI suggestions src/lib/transactions/aiSuggest.ts and ADR-005).
 export function PrivacyPolicy() {
   return (
-    <LegalPage title="Privacy Policy" effectiveDate="5 November 2026">
+    <LegalPage title="Privacy Policy" effectiveDate="9 December 2026">
       <LegalBody>
         Balanced Money exists to help you understand your own money — not to
         monetise your data. This notice explains, as plainly and completely as
@@ -40,8 +41,9 @@ export function PrivacyPolicy() {
             marketing.
           </li>
           <li>
-            Five service providers process data on our behalf — Supabase,
-            Vercel, Resend, Upstash, and ImprovMX — and only to run the service.
+            Six service providers process data on our behalf — Supabase, Vercel,
+            Resend, Upstash, ImprovMX and, only if you turn on AI category
+            suggestions, Anthropic — and only to run the service.
           </li>
           <li>
             You can export, clear, or permanently delete everything yourself, at
@@ -85,7 +87,9 @@ export function PrivacyPolicy() {
           this also includes the details you give it — your date of birth,
           planned retirement age, and the incomes, expenses, assets, and
           liabilities you model. All of it is private to your account and is
-          stored for one purpose only: showing it back to you.
+          stored to show it back to you. If you turn on AI category suggestions,
+          the names of merchants on your imported transactions are also used to
+          suggest categories, as described below.
         </LegalBody>
         <LegalBody>
           <strong>Imported files.</strong> When you import a CSV, the file is
@@ -139,6 +143,16 @@ export function PrivacyPolicy() {
             Settings &rarr; Reminders. The reminder contains no financial
             information — no balances, no totals, no category or account names.
           </li>
+          <li>
+            <strong>AI category suggestions</strong> — if, and only if, you
+            switch them on in Settings &rarr; Transactions, we send Anthropic
+            the merchant names of transactions your own history cannot
+            categorise, so it can suggest a category. Basis: your consent, which
+            you give by turning the switch on and can withdraw at any time by
+            turning it off. Turning it off stops anything further being sent;
+            suggestions already made stay on your transactions for you to keep
+            or change. It is off unless you turn it on.
+          </li>
         </LegalList>
         <LegalBody>
           That is the complete list. We do not use your data for marketing or
@@ -162,10 +176,28 @@ export function PrivacyPolicy() {
         <LegalBody>
           When you import a statement or write a line, the service may suggest a
           category by matching the description against how you filed the same
-          one before. The suggestion is shown as a suggestion until you approve
-          or change it, and nothing outside your own account is used to make it.
-          The sentences that open your budget, balance sheet and dashboard are
-          written the same way: fixed rules applied to your own figures.
+          one before. That suggestion comes only from your own account.
+        </LegalBody>
+        <LegalBody>
+          If you turn on AI category suggestions, merchants your own history
+          cannot place are sent to Anthropic, whose AI model suggests a category
+          from your list. We send only the merchant name with every number
+          removed, whether money went in or out, and the names of your
+          categories and their budget sections. We never send amounts, dates,
+          account names, your email address, or anything that identifies you. We
+          skip any transaction that looks like a payment to or from a person —
+          Faster Payments, transfers, standing orders, or a description that
+          reads as someone&rsquo;s name — so those are only ever suggested from
+          your own history. That is a pattern check, not a guarantee: a name it
+          does not recognise, or a sole trader trading under their own name, can
+          still be sent.
+        </LegalBody>
+        <LegalBody>
+          Either way, a suggestion is shown in pencil, its Approve button says
+          whether it came from your history or from AI, and nothing is final
+          until you approve or change it. The sentences that open your budget,
+          balance sheet and dashboard are written with fixed rules applied to
+          your own figures, not by AI.
         </LegalBody>
       </LegalSection>
 
@@ -223,6 +255,20 @@ export function PrivacyPolicy() {
                 </td>
               </tr>
               <tr>
+                <td>Anthropic</td>
+                <td>
+                  Suggests categories for transactions, only if you turn AI
+                  category suggestions on
+                </td>
+                <td>
+                  Merchant names with numbers removed, whether money went in or
+                  out, and your category names — never amounts, dates, account
+                  names or your email. Transactions that look like payments to
+                  or from people are skipped. Anthropic does not use it to train
+                  its models.
+                </td>
+              </tr>
+              <tr>
                 <td>ImprovMX</td>
                 <td>Forwards email sent to our contact address</td>
                 <td>
@@ -249,6 +295,15 @@ export function PrivacyPolicy() {
           Agreement or Addendum, or adequacy regulations — under each
           provider&rsquo;s data processing agreement.
         </LegalBody>
+        <LegalBody>
+          If you turn on AI category suggestions, Anthropic processes them in
+          the United States. That transfer is covered by the UK International
+          Data Transfer Addendum to the EU Standard Contractual Clauses, in
+          Anthropic&rsquo;s data processing addendum. Under its current terms
+          for API customers, Anthropic deletes what we send, and its answer,
+          within 30 days, unless it has to keep them longer to enforce its usage
+          policy (up to two years, if a request is flagged) or by law.
+        </LegalBody>
       </LegalSection>
 
       <LegalSection>
@@ -270,9 +325,11 @@ export function PrivacyPolicy() {
           data or delete your account, the records are hard-deleted from the
           live database immediately — not flagged, not archived, not retained
           &ldquo;for analytics&rdquo;. This includes imported transactions and
-          import history, and everything the Plan feature holds. Residual copies
-          may persist in our providers&rsquo; encrypted backups for a short
-          period before being purged on their standard cycle.
+          import history, and everything the Plan feature holds. What was sent
+          for AI suggestions is held by Anthropic only as long as described
+          above. Residual copies may persist in our providers&rsquo; encrypted
+          backups for a short period before being purged on their standard
+          cycle.
         </LegalBody>
       </LegalSection>
 
@@ -300,8 +357,8 @@ export function PrivacyPolicy() {
         <LegalBody>
           Under UK data protection law you also have the rights of access,
           rectification, erasure, restriction, portability, objection, and — for
-          the reminder email — withdrawal of consent. For anything the
-          self-service tools don&rsquo;t cover, email{" "}
+          the reminder email and AI category suggestions — withdrawal of
+          consent. For anything the self-service tools don&rsquo;t cover, email{" "}
           <LegalAnchor href="mailto:hello@balanced.money">
             hello@balanced.money
           </LegalAnchor>{" "}

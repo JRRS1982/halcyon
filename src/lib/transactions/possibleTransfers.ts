@@ -51,6 +51,9 @@ export type RowTag = {
   categoryId: string | null;
   transferAccountId: string | null;
   isCategoryConfirmed: boolean;
+  // The category is an AI suggestion (ADR-005). Travels with the rest of the
+  // tag so Undo puts an AI pencil back as the AI's.
+  isCategorySuggestedByAi: boolean;
 };
 
 export type TaggedRow = RowTag & { id: string };
@@ -68,6 +71,7 @@ export const UNTAGGED: RowTag = {
   categoryId: null,
   transferAccountId: null,
   isCategoryConfirmed: true,
+  isCategorySuggestedByAi: false,
 };
 
 type Side = { id: string; accountId: string };
@@ -288,6 +292,7 @@ export function transferTags(out: Side, into: Side): TaggedRow[] {
     transferAccountId: other.accountId,
     categoryId: null,
     isCategoryConfirmed: true,
+    isCategorySuggestedByAi: false,
   });
   return [pointAt(out, into), pointAt(into, out)];
 }
