@@ -109,6 +109,7 @@ I have done my best, with the support of AI to put a comprehensive set of docume
 - [Tech Stack](docs/adrs/adr-001-tech-stack-selection.md)
 - [Playbook](docs/playbook.md)
 - [Data Models](docs/data-models/data-models.md)
+- [Glossary](GLOSSARY.md) — what the domain's words mean, starting with a transaction's categorisation
 - [Architecture Decision Records (ADRs)](docs/adrs/)
 - [Security Architecture](docs/adrs/adr-002-security-architecture.md)
 - [Row Level Security](docs/engineering/row-level-security.md) — the two doors into the data, and the hand-written step Prisma can't generate

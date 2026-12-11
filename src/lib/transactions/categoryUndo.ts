@@ -2,40 +2,28 @@
 // each row held before and what it was set to; Undo hands both back to
 // `restoreRows`, which puts a row back only while it still holds the change.
 
+import {
+  type Categorisation,
+  fromTag,
+  toTag,
+} from "@/lib/transactions/categorisation";
 import type { RowTag, TaggedRow } from "@/lib/transactions/possibleTransfers";
 
 /** One row a category change touched: what it held, and what it was given. */
 export type RowChange = { id: string; before: RowTag; after: RowTag };
 
-/** What choosing a category (or clearing one, with null) leaves on a row. */
-export const categoryTag = (categoryId: string | null): RowTag => ({
-  categoryId,
-  transferAccountId: null,
-  isCategoryConfirmed: true,
-  isCategorySuggestedByAi: false,
-});
-
-/** What marking a row as a transfer to `accountId` leaves on it. */
-export const transferTag = (accountId: string): RowTag => ({
-  categoryId: null,
-  transferAccountId: accountId,
-  isCategoryConfirmed: true,
-  isCategorySuggestedByAi: false,
-});
-
-// A row with no category has nothing to confirm, and restoreRows refuses an
-// unconfirmed row without one, so it is remembered as confirmed.
-const tagOf = (row: RowTag): RowTag => ({
-  categoryId: row.categoryId,
-  transferAccountId: row.transferAccountId,
-  isCategoryConfirmed: row.isCategoryConfirmed || row.categoryId === null,
-  isCategorySuggestedByAi:
-    row.isCategorySuggestedByAi && row.categoryId !== null,
-});
-
 /** The undo record for giving every row `after`. */
-export function recordChanges(rows: TaggedRow[], after: RowTag): RowChange[] {
-  return rows.map((row) => ({ id: row.id, before: tagOf(row), after }));
+export function recordChanges(
+  rows: TaggedRow[],
+  after: Categorisation,
+): RowChange[] {
+  return rows.map((row) => ({
+    id: row.id,
+    // Read as what it means, so an odd stored mix comes back as one
+    // restoreRows accepts.
+    before: toTag(fromTag(row)),
+    after: toTag(after),
+  }));
 }
 
 /** What Undo puts back on screen: the rows the server restored. */
