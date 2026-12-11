@@ -461,19 +461,27 @@ describe("ledger filters (integration)", () => {
 // The Show strip: each pill counts what pressing it would show, with every
 // other filter kept. If the count drifts from the ledger, a user taps "3" and
 // sees two rows, or a pill reads 0 over rows that are there.
-// As the page calls it: the page's own total passed in for a lit pill.
-const stripCounts = (
+// As the page calls it: the page's own total passed in for a lit pill, and
+// the page awaited too, as page.tsx awaits it. Left running, the read outlives
+// the test, and the next test's reset can empty Account between its two
+// queries: a ledger row with no account, failing whichever test is running.
+const stripCounts = async (
   userId: string,
   params: Record<string, string>,
   transfersEnabled: boolean,
 ) => {
   const query = parseLedgerSearchParams(params);
-  return countQuickFilters(
-    userId,
-    query,
-    transfersEnabled,
-    getTransactionsPage(userId, query).then(({ total }) => total),
-  );
+  const page = getTransactionsPage(userId, query);
+  const [counts] = await Promise.all([
+    countQuickFilters(
+      userId,
+      query,
+      transfersEnabled,
+      page.then(({ total }) => total),
+    ),
+    page,
+  ]);
+  return counts;
 };
 
 describe("countQuickFilters (integration)", () => {
