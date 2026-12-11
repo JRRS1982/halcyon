@@ -473,7 +473,7 @@ export async function setTransactionCategory(
         where: { id: transactionId, userId, deletedAt: null },
         // Category and transfer are mutually exclusive — assigning (or clearing) a
         // category always clears any transfer counterparty.
-        data: toColumns(choose(categoryId)),
+        data: toTag(choose(categoryId)),
       });
       if (result.count === 0) throw new Error("Transaction not found");
     },
@@ -579,7 +579,7 @@ export async function bulkSetTransactionCategory(
     run: async ({ userId, input: { transactionIds, categoryId } }) => {
       const result = await prisma.transaction.updateMany({
         where: { id: { in: transactionIds }, userId, deletedAt: null },
-        data: toColumns(choose(categoryId)),
+        data: toTag(choose(categoryId)),
       });
 
       return { updated: result.count };
@@ -677,7 +677,7 @@ export async function bulkSetTransactionTransfer(
           accountId: { not: accountId },
         },
         // Transfer and category are mutually exclusive — see setTransactionTransfer.
-        data: toColumns(markTransfer(accountId)),
+        data: toTag(markTransfer(accountId)),
       });
 
       return { updated: result.count };
@@ -719,7 +719,7 @@ export async function setTransactionTransfer(
 
       await prisma.transaction.updateMany({
         where: { id: transactionId, userId, deletedAt: null },
-        data: toColumns(markTransfer(accountId)),
+        data: toTag(markTransfer(accountId)),
       });
     },
   });
@@ -762,7 +762,7 @@ export async function createAccountAndTransfer(
       const result = await tx.transaction.updateMany({
         where: { id: { in: transactionIds }, userId, deletedAt: null },
         // Transfer and category are mutually exclusive — see setTransactionTransfer.
-        data: toColumns(markTransfer(account.id)),
+        data: toTag(markTransfer(account.id)),
       });
       if (result.count === 0) throw new Error("Transaction not found");
 
@@ -816,7 +816,7 @@ export async function createAndAssignCategory(
       const result = await tx.transaction.updateMany({
         where: { id: { in: transactionIds }, userId, deletedAt: null },
         // Category and transfer are mutually exclusive — see setTransactionCategory.
-        data: toColumns(choose(newCategory.id)),
+        data: toTag(choose(newCategory.id)),
       });
       if (result.count === 0) throw new Error("Transaction not found");
 
@@ -938,7 +938,7 @@ async function writePair(
         transferAccountId: was.transferAccountId,
         isCategoryConfirmed: was.isCategoryConfirmed,
       },
-      data: toColumns(fromTag(tag)),
+      data: toTag(fromTag(tag)),
     });
     landed += count;
   }
@@ -1211,7 +1211,7 @@ export async function restoreRows(
             isCategoryConfirmed: after.isCategoryConfirmed,
             isCategorySuggestedByAi: after.isCategorySuggestedByAi,
           },
-          data: toColumns(fromTag(before)),
+          data: toTag(fromTag(before)),
         });
         if (count === 1) written.push(id);
       }

@@ -13,4 +13,4 @@ What a transaction's category cell holds. It is always in one of four states:
 
 A categorisation belongs to one transaction. The `Category` it may point at is shared by every transaction filed under it, and choosing or approving a categorisation never changes it.
 
-It is stored across five `Transaction` columns. Only `src/lib/transactions/categorisation.ts` turns a state into those columns, or columns back into a state.
+It is stored across five `Transaction` columns, and `src/lib/transactions/categorisation.ts` turns a state into those columns and back. The user's writes set four of them and leave `aiNoFitAt` to the AI. Three writes change one column directly instead: approving (`approvalWrite`), merging or deleting an account (which repoints or clears `transferAccountId`), and merging categories (which repoints `categoryId`).
