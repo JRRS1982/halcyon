@@ -2,7 +2,7 @@
 
 **What:** GitHub Actions runs lint/tests/migration; Vercel deploys independently; production only promotes when both agree.  
 **Key points:**
-- Seven CI jobs: `lint-and-test`, `integration-tests`, `e2e-tests`, `mixed-schema-check`, `security-audit`, `lighthouse`, `migrate-prod`
+- Eight CI jobs: `lint-and-test`, `integration-tests`, `e2e` (one leg per browser, side by side), `e2e-tests` (passes only when every `e2e` leg did), `mixed-schema-check`, `security-audit`, `lighthouse`, `migrate-prod`
 - `migrate-prod` runs `prisma migrate deploy` against production Supabase before Vercel promotes — this is what prevents code reaching an un-migrated schema
 - `mixed-schema-check` rejects PRs that bundle migration files with application code changes
 - Required checks live in the Vercel dashboard (not this repo) — changing that list changes the release guarantee
@@ -101,14 +101,16 @@ fixes that, and nothing here can verify you followed it.
 
 ### It must be a required check (and has been since 23 Sep 2026)
 
-`integration-tests` and `e2e-tests` declare `needs: [mixed-schema-check]`, so a
+`integration-tests` and the `e2e` legs declare `needs: [mixed-schema-check]`, so a
 violating PR is rejected in ~30s rather than after ~5 and ~14 minutes.
 `lint-and-test` stays unchained — fastest job, likeliest to fail, should always
 report.
 
-When the check fails those two are **skipped**, and GitHub counts a skipped
-required check as *satisfied*. So without `mixed-schema-check` in the required
-list, a violating PR is mergeable having run only lint — worse than not chaining.
+When the check fails, `integration-tests` and the `e2e` legs are **skipped**,
+and GitHub counts a skipped required check as *satisfied*. (`e2e-tests` goes red
+instead, since it fails unless every leg passed, but `integration-tests` would
+still read as satisfied.) So without `mixed-schema-check` in the required list,
+a violating PR could merge without its integration tests ever running.
 
 Both chained jobs carry:
 
