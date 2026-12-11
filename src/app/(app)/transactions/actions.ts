@@ -1,7 +1,6 @@
+"use server";
+
 import { isDeepStrictEqual } from "node:util";
-
-("use server");
-
 import type { AccountKind, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { kindOf } from "@/lib/accounts/accountDraft";
