@@ -2,7 +2,6 @@
 
 import { isDeepStrictEqual } from "node:util";
 import type { AccountKind, Prisma } from "@prisma/client";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { kindOf } from "@/lib/accounts/accountDraft";
 import { createAccountWithinCap } from "@/lib/accounts/createWithinCap";
@@ -15,7 +14,7 @@ import { cleanLabel } from "@/lib/categories/normalize";
 import { sectionFor, sectionLabel } from "@/lib/categories/sections";
 import { money14 } from "@/lib/money/bounds";
 import { prisma } from "@/lib/prisma";
-import { requireTransactionsEnabled } from "@/lib/settings/server";
+import { transactionsAction } from "@/lib/transactions/action";
 import {
   approvalWrite,
   choose,
@@ -169,75 +168,81 @@ function splitRows(rows: string[][], mapping: ColumnMapping) {
 export async function previewImport(
   input: ImportInput,
 ): Promise<ImportPreview> {
-  const userId = await requireTransactionsEnabled();
-  const { accountId, newAccountName, rows, mapping } =
-    importSchema.parse(input);
-  const { valid, invalidCount } = splitRows(rows, mapping as ColumnMapping);
+  return transactionsAction(input, {
+    schema: importSchema,
+    affects: [],
+    run: async ({
+      userId,
+      input: { accountId, newAccountName, rows, mapping },
+    }) => {
+      const { valid, invalidCount } = splitRows(rows, mapping as ColumnMapping);
 
-  const duplicates: DuplicateRow[] = [];
-  // A typed new-account name that matches an existing account resolves to it
-  // at commit, so the preview checks that account too.
-  const account = accountId
-    ? await prisma.account.findFirst({
-        where: { id: accountId, userId, deletedAt: null },
-        select: { id: true },
-      })
-    : newAccountName
-      ? await findAccountNamed(prisma.account, userId, newAccountName)
-      : null;
-  if (account && valid.length > 0) {
-    // Look only at the dates the CSV actually names, not the span between
-    // its earliest and latest. A duplicate has to share a date with one of
-    // these rows — the fingerprint includes the date — so the span was never
-    // doing work the `in` list does not, and it loaded every transaction in
-    // between. With a wide-enough CSV that is the whole ledger, in a route
-    // that writes nothing and so is bounded by no cap.
-    //
-    // `take` is the second fence: distinct dates are bounded by
-    // MAX_IMPORT_ROWS, but a single date can hold many transactions, and the
-    // only thing this read feeds is a fingerprint set.
-    const dates = [
-      ...new Set(valid.map((row) => (row.date as Date).getTime())),
-    ].map((time) => new Date(time));
-    const existing = await prisma.transaction.findMany({
-      where: {
-        userId,
-        accountId: account.id,
-        deletedAt: null,
-        date: { in: dates },
-      },
-      select: { date: true, amount: true, description: true },
-      take: MAX_IMPORT_ROWS * 2,
-    });
-    const seen = new Set(
-      existing.map((tx) =>
-        transactionFingerprint({
-          accountId: account.id,
-          date: tx.date,
-          amount: Number(tx.amount),
-          description: tx.description,
-        }),
-      ),
-    );
-    for (const row of valid) {
-      const fp = transactionFingerprint({
-        accountId: account.id,
-        date: row.date as Date,
-        amount: row.amount as number,
-        description: row.description,
-      });
-      if (seen.has(fp)) {
-        duplicates.push({
-          index: row.index,
-          date: (row.date as Date).toISOString(),
-          description: row.description,
-          amount: row.amount as number,
+      const duplicates: DuplicateRow[] = [];
+      // A typed new-account name that matches an existing account resolves to it
+      // at commit, so the preview checks that account too.
+      const account = accountId
+        ? await prisma.account.findFirst({
+            where: { id: accountId, userId, deletedAt: null },
+            select: { id: true },
+          })
+        : newAccountName
+          ? await findAccountNamed(prisma.account, userId, newAccountName)
+          : null;
+      if (account && valid.length > 0) {
+        // Look only at the dates the CSV actually names, not the span between
+        // its earliest and latest. A duplicate has to share a date with one of
+        // these rows — the fingerprint includes the date — so the span was never
+        // doing work the `in` list does not, and it loaded every transaction in
+        // between. With a wide-enough CSV that is the whole ledger, in a route
+        // that writes nothing and so is bounded by no cap.
+        //
+        // `take` is the second fence: distinct dates are bounded by
+        // MAX_IMPORT_ROWS, but a single date can hold many transactions, and the
+        // only thing this read feeds is a fingerprint set.
+        const dates = [
+          ...new Set(valid.map((row) => (row.date as Date).getTime())),
+        ].map((time) => new Date(time));
+        const existing = await prisma.transaction.findMany({
+          where: {
+            userId,
+            accountId: account.id,
+            deletedAt: null,
+            date: { in: dates },
+          },
+          select: { date: true, amount: true, description: true },
+          take: MAX_IMPORT_ROWS * 2,
         });
+        const seen = new Set(
+          existing.map((tx) =>
+            transactionFingerprint({
+              accountId: account.id,
+              date: tx.date,
+              amount: Number(tx.amount),
+              description: tx.description,
+            }),
+          ),
+        );
+        for (const row of valid) {
+          const fp = transactionFingerprint({
+            accountId: account.id,
+            date: row.date as Date,
+            amount: row.amount as number,
+            description: row.description,
+          });
+          if (seen.has(fp)) {
+            duplicates.push({
+              index: row.index,
+              date: (row.date as Date).toISOString(),
+              description: row.description,
+              amount: row.amount as number,
+            });
+          }
+        }
       }
-    }
-  }
 
-  return { duplicates, validCount: valid.length, invalidCount };
+      return { duplicates, validCount: valid.length, invalidCount };
+    },
+  });
 }
 
 // Step 2 of import: resolves/creates the account and inserts every valid row
@@ -258,91 +263,103 @@ const suggestSchema = z.object({
 export async function suggestCategory(
   input: z.input<typeof suggestSchema>,
 ): Promise<{ categoryId: string | null }> {
-  const userId = await requireTransactionsEnabled();
-  const { description } = suggestSchema.parse(input);
-  const memory = await loadCategoryMemory(userId);
-  return { categoryId: memory.get(descriptionKey(description)) ?? null };
+  return transactionsAction(input, {
+    schema: suggestSchema,
+    affects: [],
+    run: async ({ userId, input: { description } }) => {
+      const memory = await loadCategoryMemory(userId);
+      return { categoryId: memory.get(descriptionKey(description)) ?? null };
+    },
+  });
 }
 
 export async function commitImport(input: CommitInput): Promise<ImportResult> {
-  const userId = await requireTransactionsEnabled();
-  const { accountId, newAccountName, rows, mapping, skipIndexes, fileName } =
-    commitSchema.parse(input);
+  return transactionsAction(input, {
+    schema: commitSchema,
+    // Imported transactions change category actuals on the budget + dashboard,
+    // and the ledger on this page.
+    affects: ["ledger", "budgetActuals"],
+    run: async ({
+      userId,
+      input: {
+        accountId,
+        newAccountName,
+        rows,
+        mapping,
+        skipIndexes,
+        fileName,
+      },
+    }) => {
+      const account = await resolveAccount(userId, accountId, newAccountName);
+      const { valid, invalidCount } = splitRows(rows, mapping as ColumnMapping);
 
-  const account = await resolveAccount(userId, accountId, newAccountName);
-  const { valid, invalidCount } = splitRows(rows, mapping as ColumnMapping);
+      const skip = new Set(skipIndexes);
+      const toInsert = valid.filter((row) => !skip.has(row.index));
 
-  const skip = new Set(skipIndexes);
-  const toInsert = valid.filter((row) => !skip.has(row.index));
+      let autoCategorised = 0;
+      let batchId: string | null = null;
+      if (toInsert.length > 0) {
+        // Bound the total a single user can accumulate across all imports.
+        // countedByCap counts every row, tombstones included, so reversing or
+        // deleting an import does NOT free room here — that is the point, since
+        // both delete paths are soft and a live count let commit → reverse →
+        // repeat write forever. Fails closed: if the count query throws, the
+        // import does not proceed.
+        const existing = await countedByCap(prisma.transaction, userId);
+        if (existing + toInsert.length > MAX_TRANSACTIONS_PER_USER) {
+          throw new Error(
+            `Import would exceed the ${MAX_TRANSACTIONS_PER_USER.toLocaleString()} transaction limit`,
+          );
+        }
 
-  let autoCategorised = 0;
-  let batchId: string | null = null;
-  if (toInsert.length > 0) {
-    // Bound the total a single user can accumulate across all imports.
-    // countedByCap counts every row, tombstones included, so reversing or
-    // deleting an import does NOT free room here — that is the point, since
-    // both delete paths are soft and a live count let commit → reverse →
-    // repeat write forever. Fails closed: if the count query throws, the
-    // import does not proceed.
-    const existing = await countedByCap(prisma.transaction, userId);
-    if (existing + toInsert.length > MAX_TRANSACTIONS_PER_USER) {
-      throw new Error(
-        `Import would exceed the ${MAX_TRANSACTIONS_PER_USER.toLocaleString()} transaction limit`,
-      );
-    }
+        // Categorisation memory: how the user filed each merchant last time.
+        const memory = await loadCategoryMemory(userId);
 
-    // Categorisation memory: how the user filed each merchant last time.
-    const memory = await loadCategoryMemory(userId);
+        // The batch groups this run's rows so the whole import can be reversed —
+        // and is created in the same transaction as them, so a rejected row set
+        // leaves no batch behind. Separately, it would appear in the reverse
+        // picker as an import the user could undo with nothing in it.
+        await prisma.$transaction(async (tx) => {
+          const batch = await tx.importBatch.create({
+            data: { userId, accountId: account.id, fileName: fileName ?? null },
+            select: { id: true },
+          });
+          batchId = batch.id;
+          await tx.transaction.createMany({
+            data: toInsert.map((row) => {
+              const categoryId =
+                memory.get(descriptionKey(row.description)) ?? null;
+              if (categoryId) autoCategorised += 1;
+              return {
+                userId,
+                accountId: account.id,
+                importBatchId: batch.id,
+                date: row.date as Date,
+                amount: row.amount as number,
+                description: row.description,
+                // A category from memory is a suggestion: pencilled until ticked.
+                ...toColumns(
+                  categoryId === null ? clear() : pencil(categoryId, "memory"),
+                ),
+                // Kept CSV columns, keyed by header label (undefined leaves NULL).
+                extra: row.extra ?? undefined,
+              };
+            }),
+          });
+        });
+      }
 
-    // The batch groups this run's rows so the whole import can be reversed —
-    // and is created in the same transaction as them, so a rejected row set
-    // leaves no batch behind. Separately, it would appear in the reverse
-    // picker as an import the user could undo with nothing in it.
-    await prisma.$transaction(async (tx) => {
-      const batch = await tx.importBatch.create({
-        data: { userId, accountId: account.id, fileName: fileName ?? null },
-        select: { id: true },
-      });
-      batchId = batch.id;
-      await tx.transaction.createMany({
-        data: toInsert.map((row) => {
-          const categoryId =
-            memory.get(descriptionKey(row.description)) ?? null;
-          if (categoryId) autoCategorised += 1;
-          return {
-            userId,
-            accountId: account.id,
-            importBatchId: batch.id,
-            date: row.date as Date,
-            amount: row.amount as number,
-            description: row.description,
-            // A category from memory is a suggestion: pencilled until ticked.
-            ...toColumns(
-              categoryId === null ? clear() : pencil(categoryId, "memory"),
-            ),
-            // Kept CSV columns, keyed by header label (undefined leaves NULL).
-            extra: row.extra ?? undefined,
-          };
-        }),
-      });
-    });
-  }
-
-  // Imported transactions change category actuals on the budget + dashboard,
-  // and the ledger on this page.
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-
-  return {
-    imported: toInsert.length,
-    skipped: valid.length - toInsert.length,
-    invalid: invalidCount,
-    autoCategorised,
-    uncategorised: toInsert.length - autoCategorised,
-    batchId,
-    accountName: account.name,
-  };
+      return {
+        imported: toInsert.length,
+        skipped: valid.length - toInsert.length,
+        invalid: invalidCount,
+        autoCategorised,
+        uncategorised: toInsert.length - autoCategorised,
+        batchId,
+        accountName: account.name,
+      };
+    },
+  });
 }
 
 // A reversible import run, for the reverse-import picker.
@@ -358,41 +375,47 @@ export type ImportBatchSummary = {
 // Recent imports that can still be reversed: not already reversed, and with at
 // least one live transaction left to remove.
 export async function listImportBatches(): Promise<ImportBatchSummary[]> {
-  const userId = await requireTransactionsEnabled();
+  return transactionsAction(undefined, {
+    schema: z.undefined(),
+    affects: [],
+    run: async ({ userId }) => {
+      const batches = await prisma.importBatch.findMany({
+        where: { userId, reversedAt: null },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: {
+          id: true,
+          createdAt: true,
+          fileName: true,
+          account: { select: { name: true } },
+        },
+      });
+      if (batches.length === 0) return [];
 
-  const batches = await prisma.importBatch.findMany({
-    where: { userId, reversedAt: null },
-    orderBy: { createdAt: "desc" },
-    take: 20,
-    select: {
-      id: true,
-      createdAt: true,
-      fileName: true,
-      account: { select: { name: true } },
+      const counts = await prisma.transaction.groupBy({
+        by: ["importBatchId"],
+        where: {
+          userId,
+          deletedAt: null,
+          importBatchId: { in: batches.map((b) => b.id) },
+        },
+        _count: { _all: true },
+      });
+      const countFor = new Map(
+        counts.map((c) => [c.importBatchId, c._count._all]),
+      );
+
+      return batches
+        .map((b) => ({
+          id: b.id,
+          createdAt: b.createdAt.toISOString(),
+          fileName: b.fileName,
+          accountName: b.account.name,
+          count: countFor.get(b.id) ?? 0,
+        }))
+        .filter((b) => b.count > 0);
     },
   });
-  if (batches.length === 0) return [];
-
-  const counts = await prisma.transaction.groupBy({
-    by: ["importBatchId"],
-    where: {
-      userId,
-      deletedAt: null,
-      importBatchId: { in: batches.map((b) => b.id) },
-    },
-    _count: { _all: true },
-  });
-  const countFor = new Map(counts.map((c) => [c.importBatchId, c._count._all]));
-
-  return batches
-    .map((b) => ({
-      id: b.id,
-      createdAt: b.createdAt.toISOString(),
-      fileName: b.fileName,
-      accountName: b.account.name,
-      count: countFor.get(b.id) ?? 0,
-    }))
-    .filter((b) => b.count > 0);
 }
 
 const reverseSchema = z.object({ batchId: z.string().uuid() });
@@ -402,32 +425,31 @@ const reverseSchema = z.object({ batchId: z.string().uuid() });
 export async function reverseImport(
   input: z.input<typeof reverseSchema>,
 ): Promise<{ reversed: number; accountName: string }> {
-  const userId = await requireTransactionsEnabled();
-  const { batchId } = reverseSchema.parse(input);
+  return transactionsAction(input, {
+    schema: reverseSchema,
+    affects: ["ledger", "budgetActuals"],
+    run: async ({ userId, input: { batchId } }) => {
+      const batch = await prisma.importBatch.findFirst({
+        where: { id: batchId, userId, reversedAt: null },
+        select: { id: true, account: { select: { name: true } } },
+      });
+      if (!batch) throw new Error("Import not found");
 
-  const batch = await prisma.importBatch.findFirst({
-    where: { id: batchId, userId, reversedAt: null },
-    select: { id: true, account: { select: { name: true } } },
+      const [result] = await prisma.$transaction([
+        prisma.transaction.updateMany({
+          where: { importBatchId: batchId, userId, deletedAt: null },
+          data: { deletedAt: new Date() },
+        }),
+        dropDismissalsNaming(userId, { importBatchId: batchId }),
+        prisma.importBatch.update({
+          where: { id: batchId },
+          data: { reversedAt: new Date() },
+        }),
+      ]);
+
+      return { reversed: result.count, accountName: batch.account.name };
+    },
   });
-  if (!batch) throw new Error("Import not found");
-
-  const [result] = await prisma.$transaction([
-    prisma.transaction.updateMany({
-      where: { importBatchId: batchId, userId, deletedAt: null },
-      data: { deletedAt: new Date() },
-    }),
-    dropDismissalsNaming(userId, { importBatchId: batchId }),
-    prisma.importBatch.update({
-      where: { id: batchId },
-      data: { reversedAt: new Date() },
-    }),
-  ]);
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-
-  return { reversed: result.count, accountName: batch.account.name };
 }
 
 const setCategorySchema = z.object({
@@ -441,28 +463,20 @@ const setCategorySchema = z.object({
 export async function setTransactionCategory(
   input: z.input<typeof setCategorySchema>,
 ): Promise<void> {
-  const userId = await requireTransactionsEnabled();
-  const { transactionId, categoryId } = setCategorySchema.parse(input);
-
-  if (categoryId) {
-    const category = await prisma.category.findFirst({
-      where: { id: categoryId, userId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!category) throw new Error("Category not found");
-  }
-
-  const result = await prisma.transaction.updateMany({
-    where: { id: transactionId, userId, deletedAt: null },
-    // Category and transfer are mutually exclusive — assigning (or clearing) a
-    // category always clears any transfer counterparty.
-    data: toTag(choose(categoryId)),
+  return transactionsAction(input, {
+    schema: setCategorySchema,
+    affects: ["ledger", "budgetActuals"],
+    owns: ({ categoryId }) => ({ category: categoryId }),
+    run: async ({ userId, input: { transactionId, categoryId } }) => {
+      const result = await prisma.transaction.updateMany({
+        where: { id: transactionId, userId, deletedAt: null },
+        // Category and transfer are mutually exclusive — assigning (or clearing) a
+        // category always clears any transfer counterparty.
+        data: toTag(choose(categoryId)),
+      });
+      if (result.count === 0) throw new Error("Transaction not found");
+    },
   });
-  if (result.count === 0) throw new Error("Transaction not found");
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
 }
 
 const createTransactionSchema = z.object({
@@ -487,51 +501,40 @@ export type CreateTransactionInput = z.input<typeof createTransactionSchema>;
 export async function createTransaction(
   input: CreateTransactionInput,
 ): Promise<{ id: string }> {
-  const userId = await requireTransactionsEnabled();
-  const parsed = createTransactionSchema.parse(input);
+  return transactionsAction(input, {
+    schema: createTransactionSchema,
+    affects: ["ledger", "budgetActuals"],
+    owns: ({ accountId, categoryId }) => ({
+      account: accountId,
+      category: categoryId,
+    }),
+    run: async ({ userId, input: parsed }) => {
+      // The same per-user ceiling commitImport enforces. Quick-add is a second
+      // write path into the same table, and a loop over it grows that table just
+      // as effectively as a loop over the import — a cap on one route only is not
+      // a cap.
+      const existing = await countedByCap(prisma.transaction, userId);
+      if (existing + 1 > MAX_TRANSACTIONS_PER_USER) {
+        throw new Error(
+          `You have reached the ${MAX_TRANSACTIONS_PER_USER.toLocaleString()} transaction limit`,
+        );
+      }
 
-  const account = await prisma.account.findFirst({
-    where: { id: parsed.accountId, userId, deletedAt: null },
-    select: { id: true },
-  });
-  if (!account) throw new Error("Account not found");
+      const created = await prisma.transaction.create({
+        data: {
+          userId,
+          accountId: parsed.accountId,
+          date: new Date(`${parsed.date}T00:00:00.000Z`),
+          amount: parsed.amount,
+          description: parsed.description,
+          ...toColumns(choose(parsed.categoryId)),
+        },
+        select: { id: true },
+      });
 
-  if (parsed.categoryId) {
-    const category = await prisma.category.findFirst({
-      where: { id: parsed.categoryId, userId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!category) throw new Error("Category not found");
-  }
-
-  // The same per-user ceiling commitImport enforces. Quick-add is a second
-  // write path into the same table, and a loop over it grows that table just
-  // as effectively as a loop over the import — a cap on one route only is not
-  // a cap.
-  const existing = await countedByCap(prisma.transaction, userId);
-  if (existing + 1 > MAX_TRANSACTIONS_PER_USER) {
-    throw new Error(
-      `You have reached the ${MAX_TRANSACTIONS_PER_USER.toLocaleString()} transaction limit`,
-    );
-  }
-
-  const created = await prisma.transaction.create({
-    data: {
-      userId,
-      accountId: account.id,
-      date: new Date(`${parsed.date}T00:00:00.000Z`),
-      amount: parsed.amount,
-      description: parsed.description,
-      ...toColumns(choose(parsed.categoryId)),
+      return created;
     },
-    select: { id: true },
   });
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-
-  return created;
 }
 
 const setNoteSchema = z.object({
@@ -544,16 +547,17 @@ const setNoteSchema = z.object({
 export async function setTransactionNote(
   input: z.input<typeof setNoteSchema>,
 ): Promise<void> {
-  const userId = await requireTransactionsEnabled();
-  const { transactionId, note } = setNoteSchema.parse(input);
-
-  const result = await prisma.transaction.updateMany({
-    where: { id: transactionId, userId, deletedAt: null },
-    data: { note: note === "" ? null : note },
+  return transactionsAction(input, {
+    schema: setNoteSchema,
+    affects: ["ledger"],
+    run: async ({ userId, input: { transactionId, note } }) => {
+      const result = await prisma.transaction.updateMany({
+        where: { id: transactionId, userId, deletedAt: null },
+        data: { note: note === "" ? null : note },
+      });
+      if (result.count === 0) throw new Error("Transaction not found");
+    },
   });
-  if (result.count === 0) throw new Error("Transaction not found");
-
-  revalidatePath("/transactions");
 }
 
 const bulkSetCategorySchema = z.object({
@@ -567,26 +571,19 @@ const bulkSetCategorySchema = z.object({
 export async function bulkSetTransactionCategory(
   input: z.input<typeof bulkSetCategorySchema>,
 ): Promise<{ updated: number }> {
-  const userId = await requireTransactionsEnabled();
-  const { transactionIds, categoryId } = bulkSetCategorySchema.parse(input);
+  return transactionsAction(input, {
+    schema: bulkSetCategorySchema,
+    affects: ["ledger", "budgetActuals"],
+    owns: ({ categoryId }) => ({ category: categoryId }),
+    run: async ({ userId, input: { transactionIds, categoryId } }) => {
+      const result = await prisma.transaction.updateMany({
+        where: { id: { in: transactionIds }, userId, deletedAt: null },
+        data: toTag(choose(categoryId)),
+      });
 
-  if (categoryId) {
-    const category = await prisma.category.findFirst({
-      where: { id: categoryId, userId, deletedAt: null },
-      select: { id: true },
-    });
-    if (!category) throw new Error("Category not found");
-  }
-
-  const result = await prisma.transaction.updateMany({
-    where: { id: { in: transactionIds }, userId, deletedAt: null },
-    data: toTag(choose(categoryId)),
+      return { updated: result.count };
+    },
   });
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-  return { updated: result.count };
 }
 
 const approvalSchema = z
@@ -607,22 +604,24 @@ const approvalSchema = z
 export async function setCategoryApproval(
   input: z.input<typeof approvalSchema>,
 ): Promise<{ updated: number }> {
-  const userId = await requireTransactionsEnabled();
-  const { transactionIds, approved } = approvalSchema.parse(input);
+  return transactionsAction(input, {
+    schema: approvalSchema,
+    affects: ["ledger"],
+    run: async ({ userId, input: { transactionIds, approved } }) => {
+      const { where, data } = approvalWrite(approved);
+      const result = await prisma.transaction.updateMany({
+        where: {
+          userId,
+          deletedAt: null,
+          ...where,
+          ...(transactionIds ? { id: { in: transactionIds } } : {}),
+        },
+        data,
+      });
 
-  const { where, data } = approvalWrite(approved);
-  const result = await prisma.transaction.updateMany({
-    where: {
-      userId,
-      deletedAt: null,
-      ...where,
-      ...(transactionIds ? { id: { in: transactionIds } } : {}),
+      return { updated: result.count };
     },
-    data,
   });
-
-  revalidatePath("/transactions");
-  return { updated: result.count };
 }
 
 const bulkDeleteSchema = z.object({
@@ -634,21 +633,21 @@ const bulkDeleteSchema = z.object({
 export async function bulkDeleteTransactions(
   input: z.input<typeof bulkDeleteSchema>,
 ): Promise<{ deleted: number }> {
-  const userId = await requireTransactionsEnabled();
-  const { transactionIds } = bulkDeleteSchema.parse(input);
+  return transactionsAction(input, {
+    schema: bulkDeleteSchema,
+    affects: ["ledger", "budgetActuals"],
+    run: async ({ userId, input: { transactionIds } }) => {
+      const [result] = await prisma.$transaction([
+        prisma.transaction.updateMany({
+          where: { id: { in: transactionIds }, userId, deletedAt: null },
+          data: { deletedAt: new Date() },
+        }),
+        dropDismissalsNaming(userId, { id: { in: transactionIds } }),
+      ]);
 
-  const [result] = await prisma.$transaction([
-    prisma.transaction.updateMany({
-      where: { id: { in: transactionIds }, userId, deletedAt: null },
-      data: { deletedAt: new Date() },
-    }),
-    dropDismissalsNaming(userId, { id: { in: transactionIds } }),
-  ]);
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-  return { deleted: result.count };
+      return { deleted: result.count };
+    },
+  });
 }
 
 const bulkSetTransferSchema = z.object({
@@ -664,30 +663,25 @@ const bulkSetTransferSchema = z.object({
 export async function bulkSetTransactionTransfer(
   input: z.input<typeof bulkSetTransferSchema>,
 ): Promise<{ updated: number }> {
-  const userId = await requireTransactionsEnabled();
-  const { transactionIds, accountId } = bulkSetTransferSchema.parse(input);
+  return transactionsAction(input, {
+    schema: bulkSetTransferSchema,
+    affects: ["ledger", "budgetActuals"],
+    owns: ({ accountId }) => ({ account: accountId }),
+    run: async ({ userId, input: { transactionIds, accountId } }) => {
+      const result = await prisma.transaction.updateMany({
+        where: {
+          id: { in: transactionIds },
+          userId,
+          deletedAt: null,
+          accountId: { not: accountId },
+        },
+        // Transfer and category are mutually exclusive — see setTransactionTransfer.
+        data: toTag(markTransfer(accountId)),
+      });
 
-  const account = await prisma.account.findFirst({
-    where: { id: accountId, userId, deletedAt: null },
-    select: { id: true },
-  });
-  if (!account) throw new Error("Account not found");
-
-  const result = await prisma.transaction.updateMany({
-    where: {
-      id: { in: transactionIds },
-      userId,
-      deletedAt: null,
-      accountId: { not: accountId },
+      return { updated: result.count };
     },
-    // Transfer and category are mutually exclusive — see setTransactionTransfer.
-    data: toTag(markTransfer(accountId)),
   });
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-  return { updated: result.count };
 }
 
 const setTransferSchema = z.object({
@@ -702,33 +696,32 @@ const setTransferSchema = z.object({
 export async function setTransactionTransfer(
   input: z.input<typeof setTransferSchema>,
 ): Promise<void> {
-  const userId = await requireTransactionsEnabled();
-  const { transactionId, accountId } = setTransferSchema.parse(input);
+  return transactionsAction(input, {
+    schema: setTransferSchema,
+    affects: ["ledger", "budgetActuals"],
+    run: async ({ userId, input: { transactionId, accountId } }) => {
+      const [account, transaction] = await Promise.all([
+        prisma.account.findFirst({
+          where: { id: accountId, userId, deletedAt: null },
+          select: { id: true },
+        }),
+        prisma.transaction.findFirst({
+          where: { id: transactionId, userId, deletedAt: null },
+          select: { accountId: true },
+        }),
+      ]);
+      if (!account) throw new Error("Account not found");
+      if (!transaction) throw new Error("Transaction not found");
+      if (transaction.accountId === accountId) {
+        throw new Error("A transfer must be to a different account");
+      }
 
-  const [account, transaction] = await Promise.all([
-    prisma.account.findFirst({
-      where: { id: accountId, userId, deletedAt: null },
-      select: { id: true },
-    }),
-    prisma.transaction.findFirst({
-      where: { id: transactionId, userId, deletedAt: null },
-      select: { accountId: true },
-    }),
-  ]);
-  if (!account) throw new Error("Account not found");
-  if (!transaction) throw new Error("Transaction not found");
-  if (transaction.accountId === accountId) {
-    throw new Error("A transfer must be to a different account");
-  }
-
-  await prisma.transaction.updateMany({
-    where: { id: transactionId, userId, deletedAt: null },
-    data: toTag(markTransfer(accountId)),
+      await prisma.transaction.updateMany({
+        where: { id: transactionId, userId, deletedAt: null },
+        data: toTag(markTransfer(accountId)),
+      });
+    },
   });
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
 }
 
 const createAccountAndTransferSchema = z.object({
@@ -748,41 +741,37 @@ const createAccountAndTransferSchema = z.object({
 export async function createAccountAndTransfer(
   input: z.input<typeof createAccountAndTransferSchema>,
 ): Promise<{ id: string; name: string; kind: AccountKind }> {
-  const userId = await requireTransactionsEnabled();
-  const { transactionIds, name } = createAccountAndTransferSchema.parse(input);
+  return transactionsAction(input, {
+    schema: createAccountAndTransferSchema,
+    affects: ["ledger", "accountList", "budgetActuals"],
+    atomic: true,
+    run: async ({ userId, input: { transactionIds, name }, tx }) => {
+      // No type is picked by this flow — it's a plain "add a transfer target"
+      // gesture, not the balance drawer — so it defaults to SAVINGS: a plain
+      // asset, same bucket most transfer counterparties actually are. It still
+      // lands in the ledger picker's Transfers group regardless of type.
+      const account = await createAccountWithinCap(tx.account, {
+        userId,
+        name: cleanLabel(name),
+        ...buildAccountData({ type: "SAVINGS" }),
+      });
 
-  const created = await prisma.$transaction(async (tx) => {
-    // No type is picked by this flow — it's a plain "add a transfer target"
-    // gesture, not the balance drawer — so it defaults to SAVINGS: a plain
-    // asset, same bucket most transfer counterparties actually are. It still
-    // lands in the ledger picker's Transfers group regardless of type.
-    const account = await createAccountWithinCap(tx.account, {
-      userId,
-      name: cleanLabel(name),
-      ...buildAccountData({ type: "SAVINGS" }),
-    });
+      // A freshly-created account can't own any existing transaction, so no
+      // self-transfer check is needed here (unlike setTransactionTransfer).
+      const result = await tx.transaction.updateMany({
+        where: { id: { in: transactionIds }, userId, deletedAt: null },
+        // Transfer and category are mutually exclusive — see setTransactionTransfer.
+        data: toTag(markTransfer(account.id)),
+      });
+      if (result.count === 0) throw new Error("Transaction not found");
 
-    // A freshly-created account can't own any existing transaction, so no
-    // self-transfer check is needed here (unlike setTransactionTransfer).
-    const result = await tx.transaction.updateMany({
-      where: { id: { in: transactionIds }, userId, deletedAt: null },
-      // Transfer and category are mutually exclusive — see setTransactionTransfer.
-      data: toTag(markTransfer(account.id)),
-    });
-    if (result.count === 0) throw new Error("Transaction not found");
-
-    return account;
+      return {
+        id: account.id,
+        name: account.name,
+        kind: kindOf(account.type),
+      };
+    },
   });
-
-  revalidatePath("/transactions");
-  revalidatePath("/settings");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-  return {
-    id: created.id,
-    name: created.name,
-    kind: kindOf(created.type),
-  };
 }
 
 const createAndAssignCategorySchema = z.object({
@@ -805,42 +794,44 @@ const createAndAssignCategorySchema = z.object({
 export async function createAndAssignCategory(
   input: z.input<typeof createAndAssignCategorySchema>,
 ): Promise<LedgerCategory> {
-  const userId = await requireTransactionsEnabled();
-  const { transactionIds, label, type, section } =
-    createAndAssignCategorySchema.parse(input);
-  const resolvedSection = sectionFor(type, section);
-
-  const created = await prisma.$transaction(async (tx) => {
-    const newCategory = await createCategoryWithinCap(tx.category, {
+  return transactionsAction(input, {
+    schema: createAndAssignCategorySchema,
+    affects: ["ledger", "budgetActuals"],
+    atomic: true,
+    run: async ({
       userId,
-      label: cleanLabel(label),
-      type,
-      section: resolvedSection,
-    });
+      input: { transactionIds, label, type, section },
+      tx,
+    }) => {
+      const resolvedSection = sectionFor(type, section);
 
-    const result = await tx.transaction.updateMany({
-      where: { id: { in: transactionIds }, userId, deletedAt: null },
-      // Category and transfer are mutually exclusive — see setTransactionCategory.
-      data: toTag(choose(newCategory.id)),
-    });
-    if (result.count === 0) throw new Error("Transaction not found");
+      const newCategory = await createCategoryWithinCap(tx.category, {
+        userId,
+        label: cleanLabel(label),
+        type,
+        section: resolvedSection,
+      });
 
-    return newCategory;
+      const result = await tx.transaction.updateMany({
+        where: { id: { in: transactionIds }, userId, deletedAt: null },
+        // Category and transfer are mutually exclusive — see setTransactionCategory.
+        data: toTag(choose(newCategory.id)),
+      });
+      if (result.count === 0) throw new Error("Transaction not found");
+
+      return {
+        id: newCategory.id,
+        label: newCategory.label,
+        // type (not newCategory.type): the value we asked Prisma to write
+        // is already the schema-narrowed "INCOME" | "EXPENSE";
+        // newCategory.type comes back typed as the full ItemType because
+        // that's the Category model's column type, regardless of what was
+        // written.
+        type,
+        section: sectionLabel(resolvedSection),
+      };
+    },
   });
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-  return {
-    id: created.id,
-    label: created.label,
-    // type (not created.type): the value we asked Prisma to write is
-    // already the schema-narrowed "INCOME" | "EXPENSE"; created.type comes
-    // back typed as the full ItemType because that's the Category model's
-    // column type, regardless of what was written.
-    type,
-    section: sectionLabel(resolvedSection),
-  };
 }
 
 // ─── Possible transfers ─────────────────────────────────────────────────────
@@ -968,57 +959,61 @@ async function writePair(
 export async function markPairsAsTransfer(
   input: PairsInput,
 ): Promise<{ updated: number; skipped: number; marked: MarkedPair[] }> {
-  const userId = await requireTransactionsEnabled();
-  const { pairs } = pairsSchema.parse(input);
-
-  const { updated, marked } = await prisma.$transaction(async (tx) => {
-    const rows = await lockedPairRows(tx, userId, pairs);
-    const liveAccounts = new Set(
-      (
-        await tx.account.findMany({
-          where: {
-            id: { in: [...rows.values()].map((row) => row.accountId) },
-            userId,
-            deletedAt: null,
-          },
-          select: { id: true },
-        })
-      ).map((account) => account.id),
-    );
-
-    const written: MarkedPair[] = [];
-    let landed = 0;
-    for (const { outId, inId } of pairs) {
-      const out = rows.get(outId);
-      const into = rows.get(inId);
-      if (!out || !into || !isMatch(out, into)) continue;
-      if (!liveAccounts.has(out.accountId) || !liveAccounts.has(into.accountId))
-        continue;
-      // Transfer and category are mutually exclusive — see setTransactionTransfer.
-      const count = await writePair(
-        tx,
-        userId,
-        [out, into],
-        transferTags(out, into),
+  return transactionsAction(input, {
+    schema: pairsSchema,
+    affects: ["ledger", "budgetActuals"],
+    atomic: true,
+    run: async ({ userId, input: { pairs }, tx }) => {
+      const rows = await lockedPairRows(tx, userId, pairs);
+      const liveAccounts = new Set(
+        (
+          await tx.account.findMany({
+            where: {
+              id: { in: [...rows.values()].map((row) => row.accountId) },
+              userId,
+              deletedAt: null,
+            },
+            select: { id: true },
+          })
+        ).map((account) => account.id),
       );
-      landed += count;
-      if (count !== 2) continue;
-      written.push({
-        outId: out.id,
-        inId: into.id,
-        // What each row held, read as what it means, so an odd stored mix
-        // comes back as one unmarkPairsAsTransfer accepts.
-        outBefore: toTag(fromTag(out)),
-        inBefore: toTag(fromTag(into)),
-      });
-    }
-    return { updated: landed, marked: written };
-  });
 
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-  return { updated, skipped: pairs.length - marked.length, marked };
+      const written: MarkedPair[] = [];
+      let landed = 0;
+      for (const { outId, inId } of pairs) {
+        const out = rows.get(outId);
+        const into = rows.get(inId);
+        if (!out || !into || !isMatch(out, into)) continue;
+        if (
+          !liveAccounts.has(out.accountId) ||
+          !liveAccounts.has(into.accountId)
+        )
+          continue;
+        // Transfer and category are mutually exclusive — see setTransactionTransfer.
+        const count = await writePair(
+          tx,
+          userId,
+          [out, into],
+          transferTags(out, into),
+        );
+        landed += count;
+        if (count !== 2) continue;
+        written.push({
+          outId: out.id,
+          inId: into.id,
+          // What each row held, read as what it means, so an odd stored mix
+          // comes back as one unmarkPairsAsTransfer accepts.
+          outBefore: toTag(fromTag(out)),
+          inBefore: toTag(fromTag(into)),
+        });
+      }
+      return {
+        updated: landed,
+        skipped: pairs.length - written.length,
+        marked: written,
+      };
+    },
+  });
 }
 
 const rowTagSchema = z
@@ -1066,59 +1061,64 @@ const markedPairsSchema = z.object({
 export async function unmarkPairsAsTransfer(
   input: z.input<typeof markedPairsSchema>,
 ): Promise<{ restored: number; skipped: { outId: string; inId: string }[] }> {
-  const userId = await requireTransactionsEnabled();
-  const { pairs } = markedPairsSchema.parse(input);
+  return transactionsAction(input, {
+    schema: markedPairsSchema,
+    affects: ["ledger", "budgetActuals"],
+    atomic: true,
+    run: async ({ userId, input: { pairs }, tx }) => {
+      const befores = pairs.flatMap((pair) => [pair.outBefore, pair.inBefore]);
+      const named = (ids: (string | null)[]) =>
+        ids.filter((id): id is string => id !== null);
 
-  const befores = pairs.flatMap((pair) => [pair.outBefore, pair.inBefore]);
-  const named = (ids: (string | null)[]) =>
-    ids.filter((id): id is string => id !== null);
+      const rows = await lockedPairRows(tx, userId, pairs);
+      const [categories, accounts] = await Promise.all([
+        tx.category.findMany({
+          where: {
+            userId,
+            id: { in: named(befores.map((b) => b.categoryId)) },
+          },
+          select: { id: true },
+        }),
+        tx.account.findMany({
+          where: {
+            userId,
+            deletedAt: null,
+            id: { in: named(befores.map((b) => b.transferAccountId)) },
+          },
+          select: { id: true },
+        }),
+      ]);
+      const ownCategories = new Set(categories.map((category) => category.id));
+      const liveAccounts = new Set(accounts.map((account) => account.id));
+      const canGoBack = (row: { accountId: string }, before: RowTag) =>
+        (before.categoryId === null || ownCategories.has(before.categoryId)) &&
+        (before.transferAccountId === null ||
+          (liveAccounts.has(before.transferAccountId) &&
+            before.transferAccountId !== row.accountId));
 
-  const restored = await prisma.$transaction(async (tx) => {
-    const rows = await lockedPairRows(tx, userId, pairs);
-    const [categories, accounts] = await Promise.all([
-      tx.category.findMany({
-        where: { userId, id: { in: named(befores.map((b) => b.categoryId)) } },
-        select: { id: true },
-      }),
-      tx.account.findMany({
-        where: {
+      const written: typeof pairs = [];
+      for (const pair of pairs) {
+        const out = rows.get(pair.outId);
+        const into = rows.get(pair.inId);
+        if (!out || !into || !isMarkedAsTransfer(out, into)) continue;
+        if (!canGoBack(out, pair.outBefore) || !canGoBack(into, pair.inBefore))
+          continue;
+        const count = await writePair(
+          tx,
           userId,
-          deletedAt: null,
-          id: { in: named(befores.map((b) => b.transferAccountId)) },
-        },
-        select: { id: true },
-      }),
-    ]);
-    const ownCategories = new Set(categories.map((category) => category.id));
-    const liveAccounts = new Set(accounts.map((account) => account.id));
-    const canGoBack = (row: { accountId: string }, before: RowTag) =>
-      (before.categoryId === null || ownCategories.has(before.categoryId)) &&
-      (before.transferAccountId === null ||
-        (liveAccounts.has(before.transferAccountId) &&
-          before.transferAccountId !== row.accountId));
-
-    const written: typeof pairs = [];
-    for (const pair of pairs) {
-      const out = rows.get(pair.outId);
-      const into = rows.get(pair.inId);
-      if (!out || !into || !isMarkedAsTransfer(out, into)) continue;
-      if (!canGoBack(out, pair.outBefore) || !canGoBack(into, pair.inBefore))
-        continue;
-      const count = await writePair(tx, userId, [out, into], beforeTags(pair));
-      if (count === 2) written.push(pair);
-    }
-    return written;
+          [out, into],
+          beforeTags(pair),
+        );
+        if (count === 2) written.push(pair);
+      }
+      return {
+        restored: written.length,
+        skipped: pairs
+          .filter((pair) => !written.includes(pair))
+          .map(({ outId, inId }) => ({ outId, inId })),
+      };
+    },
   });
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-  return {
-    restored: restored.length,
-    skipped: pairs
-      .filter((pair) => !restored.includes(pair))
-      .map(({ outId, inId }) => ({ outId, inId })),
-  };
 }
 
 const restoreRowsSchema = z.object({
@@ -1147,79 +1147,77 @@ const restoreRowsSchema = z.object({
 export async function restoreRows(
   input: z.input<typeof restoreRowsSchema>,
 ): Promise<{ restored: string[]; skipped: string[] }> {
-  const userId = await requireTransactionsEnabled();
-  const { rows } = restoreRowsSchema.parse(input);
-  const ids = rows.map((row) => row.id);
-  const named = (values: (string | null)[]) =>
-    values.filter((id): id is string => id !== null);
+  return transactionsAction(input, {
+    schema: restoreRowsSchema,
+    affects: ["ledger", "budgetActuals"],
+    atomic: true,
+    run: async ({ userId, input: { rows }, tx }) => {
+      const ids = rows.map((row) => row.id);
+      const named = (values: (string | null)[]) =>
+        values.filter((id): id is string => id !== null);
 
-  const restored = await prisma.$transaction(async (tx) => {
-    // Locked in id order, so a save from another tab waits rather than
-    // landing between the check and the write.
-    await tx.$queryRaw`
+      // Locked in id order, so a save from another tab waits rather than
+      // landing between the check and the write.
+      await tx.$queryRaw`
       SELECT id FROM "Transaction"
       WHERE id = ANY(${ids}::uuid[]) AND "userId" = ${userId}::uuid
       ORDER BY id
       FOR UPDATE`;
-    const [owned, categories, accounts] = await Promise.all([
-      tx.transaction.findMany({
-        where: { id: { in: ids }, userId, deletedAt: null },
-        select: { id: true, accountId: true },
-      }),
-      tx.category.findMany({
-        where: {
-          userId,
-          id: { in: named(rows.map((row) => row.before.categoryId)) },
-        },
-        select: { id: true },
-      }),
-      tx.account.findMany({
-        where: {
-          userId,
-          deletedAt: null,
-          id: { in: named(rows.map((row) => row.before.transferAccountId)) },
-        },
-        select: { id: true },
-      }),
-    ]);
-    const accountOf = new Map(owned.map((row) => [row.id, row.accountId]));
-    const ownCategories = new Set(categories.map((category) => category.id));
-    const liveAccounts = new Set(accounts.map((account) => account.id));
+      const [owned, categories, accounts] = await Promise.all([
+        tx.transaction.findMany({
+          where: { id: { in: ids }, userId, deletedAt: null },
+          select: { id: true, accountId: true },
+        }),
+        tx.category.findMany({
+          where: {
+            userId,
+            id: { in: named(rows.map((row) => row.before.categoryId)) },
+          },
+          select: { id: true },
+        }),
+        tx.account.findMany({
+          where: {
+            userId,
+            deletedAt: null,
+            id: { in: named(rows.map((row) => row.before.transferAccountId)) },
+          },
+          select: { id: true },
+        }),
+      ]);
+      const accountOf = new Map(owned.map((row) => [row.id, row.accountId]));
+      const ownCategories = new Set(categories.map((category) => category.id));
+      const liveAccounts = new Set(accounts.map((account) => account.id));
 
-    const written: string[] = [];
-    for (const { id, before, after } of rows) {
-      const accountId = accountOf.get(id);
-      if (accountId === undefined) continue;
-      if (before.categoryId !== null && !ownCategories.has(before.categoryId))
-        continue;
-      if (
-        before.transferAccountId !== null &&
-        (!liveAccounts.has(before.transferAccountId) ||
-          before.transferAccountId === accountId)
-      )
-        continue;
-      const { count } = await tx.transaction.updateMany({
-        where: {
-          id,
-          userId,
-          deletedAt: null,
-          categoryId: after.categoryId,
-          transferAccountId: after.transferAccountId,
-          isCategoryConfirmed: after.isCategoryConfirmed,
-          isCategorySuggestedByAi: after.isCategorySuggestedByAi,
-        },
-        data: toTag(fromTag(before)),
-      });
-      if (count === 1) written.push(id);
-    }
-    return written;
+      const written: string[] = [];
+      for (const { id, before, after } of rows) {
+        const accountId = accountOf.get(id);
+        if (accountId === undefined) continue;
+        if (before.categoryId !== null && !ownCategories.has(before.categoryId))
+          continue;
+        if (
+          before.transferAccountId !== null &&
+          (!liveAccounts.has(before.transferAccountId) ||
+            before.transferAccountId === accountId)
+        )
+          continue;
+        const { count } = await tx.transaction.updateMany({
+          where: {
+            id,
+            userId,
+            deletedAt: null,
+            categoryId: after.categoryId,
+            transferAccountId: after.transferAccountId,
+            isCategoryConfirmed: after.isCategoryConfirmed,
+            isCategorySuggestedByAi: after.isCategorySuggestedByAi,
+          },
+          data: toTag(fromTag(before)),
+        });
+        if (count === 1) written.push(id);
+      }
+      const back = new Set(written);
+      return { restored: written, skipped: ids.filter((id) => !back.has(id)) };
+    },
   });
-
-  revalidatePath("/transactions");
-  revalidatePath("/budget");
-  revalidatePath("/dashboard");
-  const back = new Set(restored);
-  return { restored, skipped: ids.filter((id) => !back.has(id)) };
 }
 
 export type DismissOutcome =
@@ -1234,37 +1232,41 @@ export type DismissOutcome =
 // back to show. The ledger is refreshed on every path, so rows it hid
 // optimistically return when nothing was stored behind them.
 export async function dismissPairs(input: PairsInput): Promise<DismissOutcome> {
-  const userId = await requireTransactionsEnabled();
-  const { pairs } = pairsSchema.parse(input);
-  const rows = await pairRows(prisma, userId, pairs);
+  return transactionsAction(input, {
+    schema: pairsSchema,
+    affects: ["ledger"],
+    run: async ({ userId, input: { pairs } }) => {
+      const rows = await pairRows(prisma, userId, pairs);
 
-  const matched = pairs.flatMap((pair) => {
-    const out = rows.get(pair.outId);
-    const into = rows.get(pair.inId);
-    return out && into && isMatch(out, into)
-      ? [{ pair, snapshot: snapshotOf(out, into) }]
-      : [];
-  });
-  const skipped = pairs.filter((pair) => !matched.some((m) => m.pair === pair));
-
-  try {
-    if (matched.length > 0) {
-      await prisma.$transaction((tx) =>
-        dismissWithinCap(
-          tx,
-          userId,
-          matched.map((m) => m.snapshot),
-        ),
+      const matched = pairs.flatMap((pair) => {
+        const out = rows.get(pair.outId);
+        const into = rows.get(pair.inId);
+        return out && into && isMatch(out, into)
+          ? [{ pair, snapshot: snapshotOf(out, into) }]
+          : [];
+      });
+      const skipped = pairs.filter(
+        (pair) => !matched.some((m) => m.pair === pair),
       );
-    }
-  } catch (err) {
-    if (!(err instanceof DismissLimitError)) throw err;
-    revalidatePath("/transactions");
-    return { ok: false, reason: err.message };
-  }
 
-  revalidatePath("/transactions");
-  return { ok: true, dismissed: matched.length, skipped };
+      try {
+        if (matched.length > 0) {
+          await prisma.$transaction((tx) =>
+            dismissWithinCap(
+              tx,
+              userId,
+              matched.map((m) => m.snapshot),
+            ),
+          );
+        }
+      } catch (err) {
+        if (!(err instanceof DismissLimitError)) throw err;
+        return { ok: false, reason: err.message };
+      }
+
+      return { ok: true, dismissed: matched.length, skipped };
+    },
+  });
 }
 
 // Unhide, and the Undo after "Not a transfer": removes the pairs' records, so
@@ -1272,19 +1274,21 @@ export async function dismissPairs(input: PairsInput): Promise<DismissOutcome> {
 export async function unhidePairs(
   input: PairsInput,
 ): Promise<{ unhidden: number }> {
-  const userId = await requireTransactionsEnabled();
-  const { pairs } = pairsSchema.parse(input);
+  return transactionsAction(input, {
+    schema: pairsSchema,
+    affects: ["ledger"],
+    run: async ({ userId, input: { pairs } }) => {
+      const result = await prisma.dismissedTransferPair.deleteMany({
+        where: {
+          userId,
+          OR: pairs.map(({ outId, inId }) => {
+            const [firstId, secondId] = orderedIds(outId, inId);
+            return { firstId, secondId };
+          }),
+        },
+      });
 
-  const result = await prisma.dismissedTransferPair.deleteMany({
-    where: {
-      userId,
-      OR: pairs.map(({ outId, inId }) => {
-        const [firstId, secondId] = orderedIds(outId, inId);
-        return { firstId, secondId };
-      }),
+      return { unhidden: result.count };
     },
   });
-
-  revalidatePath("/transactions");
-  return { unhidden: result.count };
 }

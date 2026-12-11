@@ -3,10 +3,8 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { isAiConfigured } from "@/lib/ai/client";
-import {
-  getCurrentUserSettings,
-  requireTransactionsEnabled,
-} from "@/lib/settings/server";
+import { getCurrentUserSettings } from "@/lib/settings/server";
+import { transactionsAction } from "@/lib/transactions/action";
 import type { RunSummary, StartResult } from "@/lib/transactions/aiNotice";
 import { readRun, startRun } from "@/lib/transactions/aiRun";
 
@@ -27,24 +25,31 @@ const startSchema = z.object({ batchId: z.string().uuid().optional() });
 export async function startAiSuggestions(
   input: z.input<typeof startSchema>,
 ): Promise<StartResult> {
-  const userId = await requireTransactionsEnabled();
-  const { batchId } = startSchema.parse(input);
-  const { aiCategorySuggestionsEnabled } = await getCurrentUserSettings();
-  if (!aiCategorySuggestionsEnabled || !isAiConfigured())
-    return { status: "off" };
+  return transactionsAction(input, {
+    schema: startSchema,
+    affects: [],
+    run: async ({ userId, input: { batchId } }) => {
+      const { aiCategorySuggestionsEnabled } = await getCurrentUserSettings();
+      if (!aiCategorySuggestionsEnabled || !isAiConfigured())
+        return { status: "off" };
 
-  const { result, execute } = await startRun(userId, {
-    batchId,
-    isAutomatic: batchId !== undefined,
+      const { result, execute } = await startRun(userId, {
+        batchId,
+        isAutomatic: batchId !== undefined,
+      });
+      if (execute) after(execute);
+      return result;
+    },
   });
-  if (execute) after(execute);
-  return result;
 }
 
 /** How far the user's run `runId` has got; null for someone else's run. */
 export async function readAiSuggestions(
   runId: string,
 ): Promise<RunSummary | null> {
-  const userId = await requireTransactionsEnabled();
-  return readRun(userId, z.string().uuid().parse(runId));
+  return transactionsAction(runId, {
+    schema: z.string().uuid(),
+    affects: [],
+    run: ({ userId, input }) => readRun(userId, input),
+  });
 }
