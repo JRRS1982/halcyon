@@ -9,6 +9,7 @@ import { categoryKey, cleanLabel } from "@/lib/categories/normalize";
 import { sectionLabel } from "@/lib/categories/sections";
 import { prisma } from "@/lib/prisma";
 import type { FilterLookup } from "./activeFilters";
+import { LEARNABLE_WHERE } from "./categorisation";
 import {
   escapeLike,
   type LedgerFilters,
@@ -883,11 +884,9 @@ export async function loadCategoryHistory(
     where: {
       userId,
       deletedAt: null,
-      categoryId: { not: null },
       category: { deletedAt: null },
-      // An AI suggestion the user has not approved is the AI's guess, not
-      // the user's filing, so memory must not learn from it (ADR-005).
-      NOT: { isCategorySuggestedByAi: true, isCategoryConfirmed: false },
+      // Never an AI guess the user has not approved (ADR-005).
+      ...LEARNABLE_WHERE,
     },
     orderBy: { date: "desc" },
     take: MEMORY_WINDOW,

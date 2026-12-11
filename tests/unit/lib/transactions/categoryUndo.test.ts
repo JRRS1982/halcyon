@@ -3,13 +3,12 @@
 // this is wrong, a user's Undo puts a row back as something it never was, or
 // the message claims a change that did not happen.
 
+import { choose, markTransfer, toTag } from "@/lib/transactions/categorisation";
 import {
-  categoryTag,
   changeNotice,
   keepRows,
   recordChanges,
   restoredTags,
-  transferTag,
   undoNotice,
 } from "@/lib/transactions/categoryUndo";
 
@@ -30,7 +29,7 @@ describe("recordChanges", () => {
           isCategorySuggestedByAi: true,
         },
       ],
-      categoryTag(GROCERIES),
+      choose(GROCERIES),
     );
     expect(change?.before.isCategorySuggestedByAi).toBe(true);
     expect(change?.after.isCategorySuggestedByAi).toBe(false);
@@ -47,7 +46,7 @@ describe("recordChanges", () => {
           isCategorySuggestedByAi: false,
         },
       ],
-      categoryTag(GROCERIES),
+      choose(GROCERIES),
     );
     expect(changes).toEqual([
       {
@@ -79,7 +78,7 @@ describe("recordChanges", () => {
           isCategorySuggestedByAi: false,
         },
       ],
-      transferTag(SAVINGS),
+      markTransfer(SAVINGS),
     );
     expect(change?.before).toEqual({
       categoryId: null,
@@ -96,7 +95,7 @@ describe("recordChanges", () => {
   });
 
   test("clearing a category is a change to uncategorised", () => {
-    expect(categoryTag(null)).toEqual({
+    expect(toTag(choose(null))).toEqual({
       categoryId: null,
       transferAccountId: null,
       isCategoryConfirmed: true,
@@ -124,7 +123,7 @@ describe("restoredTags", () => {
           isCategorySuggestedByAi: false,
         },
       ],
-      categoryTag(GROCERIES),
+      choose(GROCERIES),
     );
     expect(restoredTags(changes, ["t1"])).toEqual([
       {

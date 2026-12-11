@@ -19,6 +19,12 @@ import {
   type MerchantGroup,
   readAnswer,
 } from "./aiSuggest";
+import {
+  EMPTY_WHERE,
+  noFit as foundNoFit,
+  pencil,
+  toColumns,
+} from "./categorisation";
 import { buildCategoryMemory, descriptionKey } from "./memory";
 import {
   getOrProvisionCategories,
@@ -49,31 +55,22 @@ export const RUN_EXPIRY_MS = 3 * 60 * 1000;
 
 // Only a row still holding nothing is written: a row the user filed while the
 // call was in flight keeps the user's choice.
-const STILL_EMPTY = {
-  deletedAt: null,
-  categoryId: null,
-  transferAccountId: null,
-} as const;
+const STILL_EMPTY = { deletedAt: null, ...EMPTY_WHERE } as const;
 
 const isLive = (run: Pick<AiSuggestRun, "status" | "startedAt">, now: Date) =>
   run.status === "RUNNING" &&
   now.getTime() - run.startedAt.getTime() < RUN_EXPIRY_MS;
 
-const pencil = (
+const pencilRows = (
   userId: string,
   writes: CategoryPick[],
-  isCategorySuggestedByAi: boolean,
+  by: "memory" | "ai",
 ) =>
   prisma.$transaction(
     writes.map(({ transactionIds, categoryId }) =>
       prisma.transaction.updateMany({
         where: { id: { in: transactionIds }, userId, ...STILL_EMPTY },
-        data: {
-          categoryId,
-          isCategoryConfirmed: false,
-          isCategorySuggestedByAi,
-          aiNoFitAt: null,
-        },
+        data: toColumns(pencil(categoryId, by)),
       }),
     ),
   );
@@ -150,13 +147,13 @@ export async function startRun(
     return false;
   });
   const fromMemory = countOf(
-    await pencil(
+    await pencilRows(
       userId,
       [...byMemory].map(([categoryId, transactionIds]) => ({
         categoryId,
         transactionIds,
       })),
-      false,
+      "memory",
     ),
   );
 
@@ -215,14 +212,14 @@ const askBatch = async (
   const { picks, noFit } = answer.ok
     ? readAnswer(answer.value, batch, prompt.refs, categories)
     : { picks: [], noFit: batch };
-  const suggested = countOf(await pencil(userId, picks, true));
+  const suggested = countOf(await pencilRows(userId, picks, "ai"));
   await prisma.transaction.updateMany({
     where: {
       id: { in: noFit.flatMap((group) => group.transactionIds) },
       userId,
       ...STILL_EMPTY,
     },
-    data: { aiNoFitAt: new Date() },
+    data: toColumns(foundNoFit(new Date())),
   });
   await prisma.aiSuggestRun.update({
     where: { id: runId },
