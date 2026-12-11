@@ -11,11 +11,8 @@ import {
 } from "@/app/(app)/transactions/actions";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
-import {
-  categoryTag,
-  type RowChange,
-  transferTag,
-} from "@/lib/transactions/categoryUndo";
+import { choose, markTransfer, toTag } from "@/lib/transactions/categorisation";
+import type { RowChange } from "@/lib/transactions/categoryUndo";
 
 const OTHER_USER = "00000000-0000-0000-0000-0000000000bb";
 
@@ -78,7 +75,7 @@ describe("restoreRows (integration)", () => {
     });
 
     const result = await restoreRows({
-      rows: [{ id: tx.id, before, after: categoryTag(groceries.id) }],
+      rows: [{ id: tx.id, before, after: toTag(choose(groceries.id)) }],
     });
 
     expect(result).toEqual({ restored: [tx.id], skipped: [] });
@@ -104,13 +101,13 @@ describe("restoreRows (integration)", () => {
       rows: [
         {
           id: tx.id,
-          before: transferTag(savings.id),
-          after: categoryTag(groceries.id),
+          before: toTag(markTransfer(savings.id)),
+          after: toTag(choose(groceries.id)),
         },
       ],
     });
 
-    expect(await tagOf(tx.id)).toEqual(transferTag(savings.id));
+    expect(await tagOf(tx.id)).toEqual(toTag(markTransfer(savings.id)));
   });
 
   test("puts a row marked as a transfer back to uncategorised", async () => {
@@ -126,13 +123,13 @@ describe("restoreRows (integration)", () => {
       rows: [
         {
           id: tx.id,
-          before: categoryTag(null),
-          after: transferTag(savings.id),
+          before: toTag(choose(null)),
+          after: toTag(markTransfer(savings.id)),
         },
       ],
     });
 
-    expect(await tagOf(tx.id)).toEqual(categoryTag(null));
+    expect(await tagOf(tx.id)).toEqual(toTag(choose(null)));
   });
 
   test("puts back a category deleted since: the row held it", async () => {
@@ -153,8 +150,8 @@ describe("restoreRows (integration)", () => {
       rows: [
         {
           id: tx.id,
-          before: categoryTag(old.id),
-          after: categoryTag(groceries.id),
+          before: toTag(choose(old.id)),
+          after: toTag(choose(groceries.id)),
         },
       ],
     });
@@ -180,8 +177,8 @@ describe("restoreRows (integration)", () => {
 
     const changes: RowChange[] = [kept, back].map(({ id }) => ({
       id,
-      before: categoryTag(null),
-      after: categoryTag(groceries.id),
+      before: toTag(choose(null)),
+      after: toTag(choose(groceries.id)),
     }));
     const result = await restoreRows({ rows: changes });
 
@@ -203,8 +200,8 @@ describe("restoreRows (integration)", () => {
       rows: [
         {
           id: tx.id,
-          before: categoryTag(null),
-          after: categoryTag(theirCategory.id),
+          before: toTag(choose(null)),
+          after: toTag(choose(theirCategory.id)),
         },
       ],
     });
@@ -224,8 +221,8 @@ describe("restoreRows (integration)", () => {
       rows: [
         {
           id: tx.id,
-          before: categoryTag(theirCategory.id),
-          after: categoryTag(groceries.id),
+          before: toTag(choose(theirCategory.id)),
+          after: toTag(choose(groceries.id)),
         },
       ],
     });
@@ -248,8 +245,8 @@ describe("restoreRows (integration)", () => {
       rows: [
         {
           id: tx.id,
-          before: transferTag(closed.id),
-          after: categoryTag(groceries.id),
+          before: toTag(markTransfer(closed.id)),
+          after: toTag(choose(groceries.id)),
         },
       ],
     });

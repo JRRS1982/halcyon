@@ -8,6 +8,12 @@
 // Matching runs on read and nothing here is stored, except the pairs a user
 // dismissed (see liveDismissals).
 
+import {
+  type CategorisationTag,
+  clear,
+  markTransfer,
+  toTag,
+} from "./categorisation";
 import { PAIR_WINDOW_DAYS } from "./import";
 
 export type PairCandidate = {
@@ -47,14 +53,7 @@ export type PossiblePair = {
 };
 
 /** What a row's category cell holds: a category, a transfer, or neither. */
-export type RowTag = {
-  categoryId: string | null;
-  transferAccountId: string | null;
-  isCategoryConfirmed: boolean;
-  // The category is an AI suggestion (ADR-005). Travels with the rest of the
-  // tag so Undo puts an AI pencil back as the AI's.
-  isCategorySuggestedByAi: boolean;
-};
+export type RowTag = CategorisationTag;
 
 export type TaggedRow = RowTag & { id: string };
 
@@ -66,13 +65,8 @@ export type MarkedPair = {
   inBefore: RowTag;
 };
 
-/** No category and no transfer; such a row is stored as confirmed. */
-export const UNTAGGED: RowTag = {
-  categoryId: null,
-  transferAccountId: null,
-  isCategoryConfirmed: true,
-  isCategorySuggestedByAi: false,
-};
+/** No category and no transfer. */
+export const UNTAGGED: RowTag = toTag(clear());
 
 type Side = { id: string; accountId: string };
 type TaggedSide = Side & { transferAccountId: string | null };
@@ -289,10 +283,7 @@ export function transferSuggestion(
 export function transferTags(out: Side, into: Side): TaggedRow[] {
   const pointAt = (row: Side, other: Side): TaggedRow => ({
     id: row.id,
-    transferAccountId: other.accountId,
-    categoryId: null,
-    isCategoryConfirmed: true,
-    isCategorySuggestedByAi: false,
+    ...toTag(markTransfer(other.accountId)),
   });
   return [pointAt(out, into), pointAt(into, out)];
 }

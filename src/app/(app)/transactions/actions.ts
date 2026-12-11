@@ -1,5 +1,6 @@
 "use server";
 
+import { isDeepStrictEqual } from "node:util";
 import type { AccountKind, Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -15,6 +16,16 @@ import { sectionFor, sectionLabel } from "@/lib/categories/sections";
 import { money14 } from "@/lib/money/bounds";
 import { prisma } from "@/lib/prisma";
 import { requireTransactionsEnabled } from "@/lib/settings/server";
+import {
+  approvalWrite,
+  choose,
+  clear,
+  fromTag,
+  markTransfer,
+  pencil,
+  toColumns,
+  toTag,
+} from "@/lib/transactions/categorisation";
 import { transactionFingerprint } from "@/lib/transactions/dedupe";
 import {
   DismissLimitError,
@@ -305,9 +316,10 @@ export async function commitImport(input: CommitInput): Promise<ImportResult> {
             date: row.date as Date,
             amount: row.amount as number,
             description: row.description,
-            categoryId,
             // A category from memory is a suggestion: pencilled until ticked.
-            isCategoryConfirmed: categoryId === null,
+            ...toColumns(
+              categoryId === null ? clear() : pencil(categoryId, "memory"),
+            ),
             // Kept CSV columns, keyed by header label (undefined leaves NULL).
             extra: row.extra ?? undefined,
           };
@@ -444,12 +456,7 @@ export async function setTransactionCategory(
     where: { id: transactionId, userId, deletedAt: null },
     // Category and transfer are mutually exclusive — assigning (or clearing) a
     // category always clears any transfer counterparty.
-    data: {
-      categoryId,
-      transferAccountId: null,
-      isCategoryConfirmed: true,
-      isCategorySuggestedByAi: false,
-    },
+    data: toColumns(choose(categoryId)),
   });
   if (result.count === 0) throw new Error("Transaction not found");
 
@@ -515,7 +522,7 @@ export async function createTransaction(
       date: new Date(`${parsed.date}T00:00:00.000Z`),
       amount: parsed.amount,
       description: parsed.description,
-      categoryId: parsed.categoryId,
+      ...toColumns(choose(parsed.categoryId)),
     },
     select: { id: true },
   });
@@ -573,12 +580,7 @@ export async function bulkSetTransactionCategory(
 
   const result = await prisma.transaction.updateMany({
     where: { id: { in: transactionIds }, userId, deletedAt: null },
-    data: {
-      categoryId,
-      transferAccountId: null,
-      isCategoryConfirmed: true,
-      isCategorySuggestedByAi: false,
-    },
+    data: toColumns(choose(categoryId)),
   });
 
   revalidatePath("/transactions");
@@ -608,15 +610,15 @@ export async function setCategoryApproval(
   const userId = await requireTransactionsEnabled();
   const { transactionIds, approved } = approvalSchema.parse(input);
 
+  const { where, data } = approvalWrite(approved);
   const result = await prisma.transaction.updateMany({
     where: {
       userId,
       deletedAt: null,
-      isCategoryConfirmed: !approved,
-      categoryId: { not: null },
+      ...where,
       ...(transactionIds ? { id: { in: transactionIds } } : {}),
     },
-    data: { isCategoryConfirmed: approved },
+    data,
   });
 
   revalidatePath("/transactions");
@@ -679,12 +681,7 @@ export async function bulkSetTransactionTransfer(
       accountId: { not: accountId },
     },
     // Transfer and category are mutually exclusive — see setTransactionTransfer.
-    data: {
-      transferAccountId: accountId,
-      categoryId: null,
-      isCategoryConfirmed: true,
-      isCategorySuggestedByAi: false,
-    },
+    data: toColumns(markTransfer(accountId)),
   });
 
   revalidatePath("/transactions");
@@ -726,12 +723,7 @@ export async function setTransactionTransfer(
 
   await prisma.transaction.updateMany({
     where: { id: transactionId, userId, deletedAt: null },
-    data: {
-      transferAccountId: accountId,
-      categoryId: null,
-      isCategoryConfirmed: true,
-      isCategorySuggestedByAi: false,
-    },
+    data: toColumns(markTransfer(accountId)),
   });
 
   revalidatePath("/transactions");
@@ -775,12 +767,7 @@ export async function createAccountAndTransfer(
     const result = await tx.transaction.updateMany({
       where: { id: { in: transactionIds }, userId, deletedAt: null },
       // Transfer and category are mutually exclusive — see setTransactionTransfer.
-      data: {
-        transferAccountId: account.id,
-        categoryId: null,
-        isCategoryConfirmed: true,
-        isCategorySuggestedByAi: false,
-      },
+      data: toColumns(markTransfer(account.id)),
     });
     if (result.count === 0) throw new Error("Transaction not found");
 
@@ -834,12 +821,7 @@ export async function createAndAssignCategory(
     const result = await tx.transaction.updateMany({
       where: { id: { in: transactionIds }, userId, deletedAt: null },
       // Category and transfer are mutually exclusive — see setTransactionCategory.
-      data: {
-        categoryId: newCategory.id,
-        transferAccountId: null,
-        isCategoryConfirmed: true,
-        isCategorySuggestedByAi: false,
-      },
+      data: toColumns(choose(newCategory.id)),
     });
     if (result.count === 0) throw new Error("Transaction not found");
 
@@ -964,23 +946,12 @@ async function writePair(
         transferAccountId: was.transferAccountId,
         isCategoryConfirmed: was.isCategoryConfirmed,
       },
-      data: tag,
+      data: toColumns(fromTag(tag)),
     });
     landed += count;
   }
   return landed;
 }
-
-// What a row held, as the ledger gets it back. A row with no category has
-// nothing to confirm, so it is reported as confirmed whatever is stored:
-// unmarkPairsAsTransfer refuses the other combination.
-const tagOf = (row: RowTag): RowTag => ({
-  categoryId: row.categoryId,
-  transferAccountId: row.transferAccountId,
-  isCategoryConfirmed: row.isCategoryConfirmed || row.categoryId === null,
-  isCategorySuggestedByAi:
-    row.isCategorySuggestedByAi && row.categoryId !== null,
-});
 
 // Tags both rows of each pair as a transfer to the OTHER row's account, in
 // one step: the money out of Current points at Savings and the money into
@@ -1035,8 +1006,10 @@ export async function markPairsAsTransfer(
       written.push({
         outId: out.id,
         inId: into.id,
-        outBefore: tagOf(out),
-        inBefore: tagOf(into),
+        // What each row held, read as what it means, so an odd stored mix
+        // comes back as one unmarkPairsAsTransfer accepts.
+        outBefore: toTag(fromTag(out)),
+        inBefore: toTag(fromTag(into)),
       });
     }
     return { updated: landed, marked: written };
@@ -1056,17 +1029,12 @@ const rowTagSchema = z
     // Older clients never sent it; absent means not the AI's.
     isCategorySuggestedByAi: z.boolean().default(false),
   })
-  // Transfer and category are mutually exclusive — see setTransactionTransfer.
-  .refine((tag) => tag.categoryId === null || tag.transferAccountId === null, {
-    message: "A row holds a category or a transfer, not both",
-  })
-  // Only a category can wait for approval. A row left unconfirmed without
-  // one would match "To approve only" for good: nothing approves it.
-  .refine((tag) => tag.isCategoryConfirmed || tag.categoryId !== null, {
-    message: "Only a row with a category can be unconfirmed",
-  })
-  .refine((tag) => !tag.isCategorySuggestedByAi || tag.categoryId !== null, {
-    message: "Only a row with a category can be an AI suggestion",
+  // Only what some categorisation writes: a category or a transfer, not
+  // both; only a category waits for approval (a row left unconfirmed without
+  // one would match "To approve only" for good: nothing approves it); and
+  // only a category can be the AI's.
+  .refine((tag) => isDeepStrictEqual(toTag(fromTag(tag)), tag), {
+    message: "Not something a row can hold",
   });
 
 const markedPairsSchema = z.object({
@@ -1240,7 +1208,7 @@ export async function restoreRows(
           isCategoryConfirmed: after.isCategoryConfirmed,
           isCategorySuggestedByAi: after.isCategorySuggestedByAi,
         },
-        data: before,
+        data: toColumns(fromTag(before)),
       });
       if (count === 1) written.push(id);
     }

@@ -14,7 +14,8 @@ import {
 } from "@/app/(app)/transactions/actions";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
-import { categoryTag, recordChanges } from "@/lib/transactions/categoryUndo";
+import { choose } from "@/lib/transactions/categorisation";
+import { recordChanges } from "@/lib/transactions/categoryUndo";
 
 const account = (name: string) =>
   prisma.account.create({
@@ -139,7 +140,7 @@ describe("AI-suggested rows (integration)", () => {
     const tx = await aiRow(current.id, shops.id);
     const changes = recordChanges(
       [{ id: tx.id, ...(await stored(tx.id)) }],
-      categoryTag(food.id),
+      choose(food.id),
     );
 
     await setTransactionCategory({ transactionId: tx.id, categoryId: food.id });

@@ -30,13 +30,20 @@ import {
   type FilterLookup,
 } from "@/lib/transactions/activeFilters";
 import {
-  categoryTag,
+  approve,
+  type Categorisation,
+  choose,
+  fromTag,
+  markTransfer,
+  toTag,
+  withdraw,
+} from "@/lib/transactions/categorisation";
+import {
   changeNotice,
   keepRows,
   type RowChange,
   recordChanges,
   restoredTags,
-  transferTag,
   undoNotice,
 } from "@/lib/transactions/categoryUndo";
 import { MAX_PAIRS_PER_ACTION } from "@/lib/transactions/limits";
@@ -59,7 +66,6 @@ import {
   type MarkedPair,
   pairKey,
   pairWarnings,
-  type RowTag,
   type TaggedRow,
   transferSuggestion,
   transferTags,
@@ -1245,12 +1251,12 @@ export function Ledger({
   // Records a category change, shows it on the rows and in the corner with
   // an Undo, and keeps the rows on screen in this view even if the filter
   // would now drop them. `target` names what the rows became.
-  const changeRows = (ids: string[], after: RowTag, target: string) => {
+  const changeRows = (ids: string[], after: Categorisation, target: string) => {
     const chosen = new Set(ids);
     const touched = items.filter((row) => chosen.has(row.id));
     if (touched.length === 0) return;
     const changes = recordChanges(touched, after);
-    tagRows(changes.map(({ id }) => ({ id, ...after })));
+    tagRows(changes.map(({ id }) => ({ id, ...toTag(after) })));
     setKept((prev) => ({ view: prev.view, ids: [...prev.ids, ...ids] }));
     setFreshIds(new Set(ids));
     showNotice({
@@ -1272,11 +1278,7 @@ export function Ledger({
     `Transfer to ${from.find((account) => account.id === accountId)?.name ?? "another account"}`;
 
   const onSelect = (transactionId: string, categoryId: string | null) => {
-    changeRows(
-      [transactionId],
-      categoryTag(categoryId),
-      categoryName(categoryId),
-    );
+    changeRows([transactionId], choose(categoryId), categoryName(categoryId));
     startTransition(async () => {
       await setTransactionCategory({ transactionId, categoryId });
     });
@@ -1287,7 +1289,9 @@ export function Ledger({
   const onApprove = (transactionId: string, approved: boolean) => {
     setItems((prev) =>
       prev.map((t) =>
-        t.id === transactionId ? { ...t, isCategoryConfirmed: approved } : t,
+        t.id === transactionId
+          ? { ...t, ...toTag((approved ? approve : withdraw)(fromTag(t))) }
+          : t,
       ),
     );
     startTransition(async () => {
@@ -1298,7 +1302,7 @@ export function Ledger({
   const onTransfer = (transactionId: string, accountId: string) => {
     changeRows(
       [transactionId],
-      transferTag(accountId),
+      markTransfer(accountId),
       transferName(accountId),
     );
     startTransition(async () => {
@@ -1318,7 +1322,7 @@ export function Ledger({
       setTransferAccounts((prev) =>
         [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
       );
-      changeRows(ids, transferTag(created.id), `Transfer to ${created.name}`);
+      changeRows(ids, markTransfer(created.id), `Transfer to ${created.name}`);
     });
   };
 
@@ -1334,7 +1338,7 @@ export function Ledger({
             a.type.localeCompare(b.type) || a.label.localeCompare(b.label),
         ),
       );
-      changeRows(ids, categoryTag(created.id), created.label);
+      changeRows(ids, choose(created.id), created.label);
     });
   };
 
@@ -1376,7 +1380,7 @@ export function Ledger({
   // round-trip.
   const onBulkCategorise = (categoryId: string | null) => {
     const ids = Array.from(selected);
-    changeRows(ids, categoryTag(categoryId), categoryName(categoryId));
+    changeRows(ids, choose(categoryId), categoryName(categoryId));
     setSelected(new Set());
     startTransition(async () => {
       await bulkSetTransactionCategory({ transactionIds: ids, categoryId });
@@ -1391,7 +1395,7 @@ export function Ledger({
     const ids = items
       .filter((t) => selected.has(t.id) && t.accountId !== accountId)
       .map((t) => t.id);
-    changeRows(ids, transferTag(accountId), transferName(accountId));
+    changeRows(ids, markTransfer(accountId), transferName(accountId));
     setSelected(new Set());
     if (ids.length > 0) {
       startTransition(async () => {
