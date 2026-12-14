@@ -51,8 +51,11 @@ import {
   breakdownLedgerHref,
 } from "@/lib/transactions/breakdown";
 import {
+  loadCategoryAmounts,
+  spanOf,
+} from "@/lib/transactions/categoryAmounts";
+import {
   type BreakdownLine,
-  getAmountsByCategory,
   getCategoryBreakdown,
   getTransferBreakdown,
   getTransferFlowByAccount,
@@ -445,7 +448,11 @@ export async function getActualBreakdown(
       ? await getTransferBreakdown(userId, item.accountId, startDate, endDate)
       : []
     : item.categoryId
-      ? await getCategoryBreakdown(userId, item.categoryId, startDate, endDate)
+      ? await getCategoryBreakdown(
+          userId,
+          item.categoryId,
+          spanOf({ startDate, endDate }),
+        )
       : [];
 
   return {
@@ -589,11 +596,10 @@ async function withComputedActuals(
   });
   if (!settings?.transactionsEnabled) return items;
 
-  const amounts = await getAmountsByCategory(
+  const amounts = await loadCategoryAmounts(
     userId,
+    spanOf(range),
     items.map((i) => i.categoryId).filter((id): id is string => id !== null),
-    range.startDate,
-    range.endDate,
   );
   const transferFlow = items.some((i) => isAccountKeyed(i.type))
     ? await getTransferFlowByAccount(userId, range.startDate, range.endDate)
@@ -608,7 +614,7 @@ async function withComputedActuals(
           i.direction,
         )
       : i.categoryId
-        ? netActual(amounts.get(i.categoryId) ?? [], i.type)
+        ? netActual(amounts.of(range.startDate, i.categoryId), i.type)
         : 0,
   }));
 }

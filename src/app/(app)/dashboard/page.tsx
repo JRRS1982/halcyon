@@ -17,11 +17,13 @@ import { getCurrentUserSettings } from "@/lib/settings/server";
 import { getCurrentUser } from "@/lib/supabase/user";
 import {
   accountActual,
-  amountsByMonthAndCategory,
   isAccountKeyed,
-  monthCategoryKey,
   netActual,
 } from "@/lib/transactions/actual";
+import {
+  loadCategoryAmounts,
+  spanOf,
+} from "@/lib/transactions/categoryAmounts";
 import {
   countUncategorized,
   getTransferFlowByMonthAndAccount,
@@ -81,31 +83,12 @@ export default async function DashboardPage() {
   // page computes actuals from transactions as a display overlay and never
   // writes them back. Mirror that overlay here (one query for the whole
   // window) so every chart reports what was actually spent and received.
-  const txAmounts = transactionsEnabled
-    ? amountsByMonthAndCategory(
-        (
-          await prisma.transaction.findMany({
-            where: {
-              userId: user.id,
-              deletedAt: null,
-              categoryId: { not: null },
-              date: { gte: windowStart },
-            },
-            select: { categoryId: true, amount: true, date: true },
-          })
-        ).flatMap((t) =>
-          t.categoryId
-            ? [
-                {
-                  categoryId: t.categoryId,
-                  amount: Number(t.amount),
-                  date: t.date,
-                },
-              ]
-            : [],
-        ),
-      )
-    : new Map<string, number[]>();
+  // Bounded by the last period loaded, the same window the charts span.
+  const windowEnd = periods.at(-1)?.endDate ?? now.endDate;
+  const windowSpan = spanOf({ startDate: windowStart, endDate: windowEnd });
+  const categoryAmounts = transactionsEnabled
+    ? await loadCategoryAmounts(user.id, windowSpan)
+    : null;
 
   // The account-keyed half of the same overlay: a TRANSFER/REPAYMENT row's
   // actual is netted by account, not by category, so it needs its own source.
@@ -114,7 +97,6 @@ export default async function DashboardPage() {
   // from the cash-flow chart. Bucketed by month from one query, exactly as the
   // category amounts above are; bounded by the last period loaded, so it spans
   // the same window the charts do.
-  const windowEnd = periods.at(-1)?.endDate ?? now.endDate;
   const transferFlow =
     transactionsEnabled &&
     periods.some((p) => p.items.some((i) => isAccountKeyed(i.type)))
@@ -145,7 +127,7 @@ export default async function DashboardPage() {
       );
     return netActual(
       item.categoryId
-        ? (txAmounts.get(monthCategoryKey(periodStart, item.categoryId)) ?? [])
+        ? (categoryAmounts?.of(periodStart, item.categoryId) ?? [])
         : [],
       item.type,
     );

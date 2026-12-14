@@ -10,6 +10,7 @@ import { sectionLabel } from "@/lib/categories/sections";
 import { prisma } from "@/lib/prisma";
 import type { FilterLookup } from "./activeFilters";
 import { LEARNABLE_WHERE } from "./categorisation";
+import { categoryActualWhere, type DateSpan } from "./categoryAmounts";
 import {
   escapeLike,
   type LedgerFilters,
@@ -639,47 +640,6 @@ export async function countSuggested(userId: string): Promise<number> {
   });
 }
 
-// The transactions a category-keyed budget Actual is made of. Shared by the
-// sheet's figure and the popover's list, so the two read the same rows.
-function categoryActualWhere(
-  userId: string,
-  categoryIds: string[],
-  start: Date,
-  end: Date,
-) {
-  return {
-    userId,
-    deletedAt: null,
-    categoryId: { in: categoryIds },
-    date: { gte: start, lte: end },
-  };
-}
-
-// Signed transaction amounts per category in a date range, for overlaying
-// computed actuals onto budget rows (via netActual). Categories with no
-// transactions are simply absent from the map.
-export async function getAmountsByCategory(
-  userId: string,
-  categoryIds: string[],
-  start: Date,
-  end: Date,
-): Promise<Map<string, number[]>> {
-  const amounts = new Map<string, number[]>();
-  if (categoryIds.length === 0) return amounts;
-
-  const txns = await prisma.transaction.findMany({
-    where: categoryActualWhere(userId, categoryIds, start, end),
-    select: { categoryId: true, amount: true },
-  });
-  for (const tx of txns) {
-    if (!tx.categoryId) continue;
-    const arr = amounts.get(tx.categoryId) ?? [];
-    arr.push(Number(tx.amount));
-    amounts.set(tx.categoryId, arr);
-  }
-  return amounts;
-}
-
 // Every transfer-tagged transaction in the period as a signed leg: its owning
 // account, its counterparty, and the amount. Fenced on userId — per ADR-002
 // the server Prisma role bypasses RLS, so this filter is the boundary. Shared
@@ -745,7 +705,7 @@ export async function getTransferFlowByAccount(
 
 // The same flow bucketed by (UTC month, account), for a window spanning more
 // than one month — the dashboard's twelve. One query for the whole window, the
-// account-keyed mirror of getAmountsByCategory's month-bucketed form; look a
+// account-keyed mirror of loadCategoryAmounts's month buckets; look a
 // row up with monthAccountKey(period.startDate, item.accountId).
 export async function getTransferFlowByMonthAndAccount(
   userId: string,
@@ -773,11 +733,10 @@ export type BreakdownLine = {
 export async function getCategoryBreakdown(
   userId: string,
   categoryId: string,
-  start: Date,
-  end: Date,
+  span: DateSpan,
 ): Promise<BreakdownLine[]> {
   const rows = await prisma.transaction.findMany({
-    where: categoryActualWhere(userId, [categoryId], start, end),
+    where: categoryActualWhere(userId, span, [categoryId]),
     orderBy: [{ date: "asc" }, { id: "asc" }],
     select: {
       id: true,

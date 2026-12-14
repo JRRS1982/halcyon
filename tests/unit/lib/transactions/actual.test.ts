@@ -1,8 +1,7 @@
 import {
   accountActual,
-  amountsByMonthAndCategory,
+  groupCategoryAmounts,
   isAccountKeyed,
-  monthCategoryKey,
   netActual,
 } from "@/lib/transactions/actual";
 
@@ -39,34 +38,41 @@ describe("netActual", () => {
   });
 });
 
-describe("amountsByMonthAndCategory", () => {
+describe("groupCategoryAmounts", () => {
   const d = (iso: string) => new Date(iso);
 
-  test("groups amounts under a month + category key", () => {
-    const grouped = amountsByMonthAndCategory([
+  test("groups amounts by month and category", () => {
+    const grouped = groupCategoryAmounts([
       { categoryId: "food", amount: -50, date: d("2026-03-14T00:00:00Z") },
       { categoryId: "food", amount: -20, date: d("2026-03-20T00:00:00Z") },
       { categoryId: "food", amount: -99, date: d("2026-04-01T00:00:00Z") },
       { categoryId: "fuel", amount: -30, date: d("2026-03-14T00:00:00Z") },
     ]);
+    expect(grouped.of(d("2026-03-01T00:00:00Z"), "food")).toEqual([-50, -20]);
+    expect(grouped.of(d("2026-04-01T00:00:00Z"), "food")).toEqual([-99]);
+    expect(grouped.of(d("2026-03-01T00:00:00Z"), "fuel")).toEqual([-30]);
+    expect(grouped.buckets).toEqual([
+      {
+        month: d("2026-03-01T00:00:00Z"),
+        categoryId: "food",
+        amounts: [-50, -20],
+      },
+      { month: d("2026-04-01T00:00:00Z"), categoryId: "food", amounts: [-99] },
+      { month: d("2026-03-01T00:00:00Z"), categoryId: "fuel", amounts: [-30] },
+    ]);
+  });
+
+  test("a category-month with nothing in it reads as no amounts", () => {
     expect(
-      grouped.get(monthCategoryKey(d("2026-03-01T00:00:00Z"), "food")),
-    ).toEqual([-50, -20]);
-    expect(
-      grouped.get(monthCategoryKey(d("2026-04-01T00:00:00Z"), "food")),
-    ).toEqual([-99]);
-    expect(
-      grouped.get(monthCategoryKey(d("2026-03-01T00:00:00Z"), "fuel")),
-    ).toEqual([-30]);
+      groupCategoryAmounts([]).of(d("2026-03-01T00:00:00Z"), "food"),
+    ).toEqual([]);
   });
 
   test("keys by UTC month, so a month-end timestamp stays in its month", () => {
-    const grouped = amountsByMonthAndCategory([
+    const grouped = groupCategoryAmounts([
       { categoryId: "food", amount: -1, date: d("2026-03-31T23:59:59Z") },
     ]);
-    expect(
-      grouped.get(monthCategoryKey(d("2026-03-01T00:00:00Z"), "food")),
-    ).toEqual([-1]);
+    expect(grouped.of(d("2026-03-01T00:00:00Z"), "food")).toEqual([-1]);
   });
 });
 
