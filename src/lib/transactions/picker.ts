@@ -9,7 +9,7 @@
  */
 import { EXPENSE_SECTIONS } from "@/lib/categories/sections";
 import { shortDate } from "@/lib/date/humanDate";
-import type { LedgerCategory } from "@/lib/transactions/server";
+import type { LedgerCategory } from "@/lib/transactions/categories";
 
 export type PickerAccount = {
   id: string;

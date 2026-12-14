@@ -29,6 +29,7 @@ import {
   activeFilters,
   type FilterLookup,
 } from "@/lib/transactions/activeFilters";
+import type { LedgerCategory } from "@/lib/transactions/categories";
 import {
   approve,
   type Categorisation,
@@ -46,6 +47,13 @@ import {
   restoredTags,
   undoNotice,
 } from "@/lib/transactions/categoryUndo";
+import type {
+  LedgerPage,
+  LedgerPair,
+  LedgerTransaction,
+  SortColumn,
+  SortDir,
+} from "@/lib/transactions/ledger";
 import { MAX_PAIRS_PER_ACTION } from "@/lib/transactions/limits";
 import { descriptionKey } from "@/lib/transactions/memory";
 import {
@@ -78,14 +86,6 @@ import {
   quickFilterPatch,
   quickFilterViews,
 } from "@/lib/transactions/quickFilters";
-import type {
-  LedgerCategory,
-  LedgerPage,
-  LedgerPair,
-  LedgerTransaction,
-  SortColumn,
-  SortDir,
-} from "@/lib/transactions/server";
 import { ledgerFooter, pairFooter } from "@/lib/transactions/totals";
 import { visuallyHidden } from "@/lib/visuallyHidden";
 import {

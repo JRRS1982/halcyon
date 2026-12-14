@@ -1,6 +1,11 @@
 import { TEST_USER_ID } from "@test/support/helpers";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
+import { possibleTransferCandidates } from "@/lib/transactions/currentPairs";
+import {
+  countQuickFilters,
+  getTransactionsPage,
+} from "@/lib/transactions/ledger";
 import {
   PAIRS_PER_PAGE,
   parseLedgerSearchParams,
@@ -10,11 +15,6 @@ import {
   type PairCandidate,
   snapshotOf,
 } from "@/lib/transactions/possibleTransfers";
-import {
-  countQuickFilters,
-  getTransactionsPage,
-  possibleTransferCandidates,
-} from "@/lib/transactions/server";
 
 const OTHER_USER = "00000000-0000-0000-0000-0000000000bb";
 

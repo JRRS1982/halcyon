@@ -9,7 +9,7 @@ import {
   type MerchantGroup,
   readAnswer,
 } from "@/lib/transactions/aiSuggest";
-import type { LedgerCategory } from "@/lib/transactions/server";
+import type { LedgerCategory } from "@/lib/transactions/categories";
 
 const categories: LedgerCategory[] = [
   { id: "id-salary", label: "Salary", type: "INCOME", section: "Salary" },
