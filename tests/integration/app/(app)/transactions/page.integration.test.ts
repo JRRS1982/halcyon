@@ -73,7 +73,7 @@ describe("TransactionsPage account list (integration)", () => {
 });
 
 // A filter that lives in the URL is only real if the route hands it to the
-// query. This walks the whole path — searchParams → parseLedgerSearchParams →
+// query. This walks the whole path — searchParams → parseLedgerUrl →
 // getTransactionsPage — rather than trusting the parser and the predicate,
 // both already tested, to have been wired together.
 describe("TransactionsPage filter wiring (integration)", () => {

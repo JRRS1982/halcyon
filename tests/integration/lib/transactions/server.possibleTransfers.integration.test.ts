@@ -1,10 +1,8 @@
 import { TEST_USER_ID } from "@test/support/helpers";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
-import {
-  PAIRS_PER_PAGE,
-  parseLedgerSearchParams,
-} from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
+import { PAIRS_PER_PAGE } from "@/lib/transactions/pagination";
 import {
   isMatch,
   type PairCandidate,
@@ -233,7 +231,7 @@ const stripCounts = async (
   params: Record<string, string>,
   transfersEnabled: boolean,
 ) => {
-  const query = parseLedgerSearchParams(params);
+  const query = parseLedgerUrl(params);
   const page = getTransactionsPage(userId, query);
   const [counts] = await Promise.all([
     countQuickFilters(
@@ -350,9 +348,7 @@ describe("countQuickFilters: Possible transfers (integration)", () => {
     const params = { acct: current.id };
     expect(await pillCount(params)).toBe(1);
     expect(await pillCount({ acct: savings.id })).toBe(2);
-    const pressed = await pairsPage(
-      parseLedgerSearchParams({ ...params, pairs: "1" }),
-    );
+    const pressed = await pairsPage(parseLedgerUrl({ ...params, pairs: "1" }));
     expect(pressed.total).toBe(1);
   });
 

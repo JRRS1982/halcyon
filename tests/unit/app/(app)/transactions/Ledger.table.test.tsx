@@ -5,7 +5,7 @@ import { render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 
 const NO_QUICK_COUNTS = {
   uncategorized: 0,
@@ -60,7 +60,7 @@ const renderLedger = (amounts: number[], total = amounts.length) =>
           total,
           pairs: null,
         }}
-        query={parseLedgerSearchParams({})}
+        query={parseLedgerUrl({})}
         categories={[]}
         transferAccounts={[]}
         transfersEnabled={true}

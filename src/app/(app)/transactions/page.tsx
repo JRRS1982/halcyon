@@ -5,12 +5,9 @@ import {
   requireTransactionsEnabled,
 } from "@/lib/settings/server";
 import { waitingRows } from "@/lib/transactions/aiRun";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 import { pickerHints } from "@/lib/transactions/memory";
-import {
-  PAGE_SIZE,
-  PAIRS_PER_PAGE,
-  parseLedgerSearchParams,
-} from "@/lib/transactions/pagination";
+import { PAGE_SIZE, PAIRS_PER_PAGE } from "@/lib/transactions/pagination";
 import {
   countQuickFilters,
   countSuggested,
@@ -47,7 +44,7 @@ export default async function TransactionsPage({
     numberFormat,
     aiCategorySuggestionsEnabled,
   } = await getCurrentUserSettings();
-  const parsed = parseLedgerSearchParams(await searchParams);
+  const parsed = parseLedgerUrl(await searchParams);
   // Possible transfers are for tagging transfers, so with transfers off the
   // view is gone, as its drawer toggle is — a saved link included.
   const query = transfersEnabled

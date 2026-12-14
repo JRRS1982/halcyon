@@ -5,7 +5,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 
 jest.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -56,7 +56,7 @@ const renderLedger = () =>
           total: 4,
           pairs: null,
         }}
-        query={parseLedgerSearchParams({})}
+        query={parseLedgerUrl({})}
         categories={[
           { id: "fuel", label: "Fuel", type: "EXPENSE", section: "Variable" },
         ]}

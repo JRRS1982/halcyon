@@ -18,13 +18,9 @@ import {
   rowFiltersKey,
 } from "./filters";
 import { PAIR_WINDOW_DAYS } from "./import";
+import type { CountedIn, LedgerUrlQuery } from "./ledgerUrl";
 import { type HistoryRow, MEMORY_WINDOW } from "./memory";
-import {
-  type CountedIn,
-  type LedgerUrlQuery,
-  PAGE_SIZE,
-  PAIRS_PER_PAGE,
-} from "./pagination";
+import { PAGE_SIZE, PAIRS_PER_PAGE } from "./pagination";
 import {
   hiddenPairs,
   liveDismissals,

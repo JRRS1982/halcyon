@@ -4,14 +4,14 @@
 // never drift apart on what "matching" means.
 
 import type { Prisma } from "@prisma/client";
-import type { CategoryFilter, CountedIn } from "./pagination";
+import type { CategoryFilter, CountedIn } from "./ledgerUrl";
 
 export type LedgerFilters = {
   search?: string;
   onlyUncategorized?: boolean;
   /** No category yet, or a category an import suggested that is not ticked. */
   onlyToCheck?: boolean;
-  /** Inclusive YYYY-MM-DD bounds, as validated by parseLedgerSearchParams. */
+  /** Inclusive YYYY-MM-DD bounds, as validated by parseLedgerUrl. */
   from?: string | null;
   to?: string | null;
   accountId?: string | null;

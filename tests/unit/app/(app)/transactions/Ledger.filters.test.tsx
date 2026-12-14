@@ -8,7 +8,7 @@ import { ThemeProvider } from "styled-components";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
 import type { FilterLookup } from "@/lib/transactions/activeFilters";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 
 const NO_QUICK_COUNTS = {
   uncategorized: 0,
@@ -41,9 +41,7 @@ const FOOD = "33333333-3333-3333-3333-333333333333";
 
 const renderLedger = (search: string, filterNames?: FilterLookup) => {
   currentParams = new URLSearchParams(search);
-  const query = parseLedgerSearchParams(
-    Object.fromEntries(currentParams.entries()),
-  );
+  const query = parseLedgerUrl(Object.fromEntries(currentParams.entries()));
   return render(
     <ThemeProvider theme={theme}>
       <Ledger
@@ -294,7 +292,7 @@ describe("ledger filter drawer draft", () => {
           quickFilterCounts={NO_QUICK_COUNTS}
           page={{ items: [], total: 0, pairs: null }}
           // Same values, new identity — exactly what a re-render produces.
-          query={parseLedgerSearchParams({})}
+          query={parseLedgerUrl({})}
           categories={[]}
           transferAccounts={[]}
           transfersEnabled={true}

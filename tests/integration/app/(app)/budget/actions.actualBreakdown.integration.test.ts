@@ -149,7 +149,7 @@ describe("getActualBreakdown (integration)", () => {
     ]);
     expect(breakdown.lines[0]?.accountName).toBe("Current");
     expect(breakdown.ledgerHref).toBe(
-      `/transactions?cat=${groceries.id}&from=2026-03-01&to=2026-03-31`,
+      `/transactions?from=2026-03-01&to=2026-03-31&cat=${groceries.id}`,
     );
   });
 

@@ -6,49 +6,42 @@
 // drawer checkbox can never disagree.
 //
 // Each pill counts the rows pressing it would show: the current query with
-// that one filter turned on (`turnOn`), totalled by the same code that totals
+// that one filter turned on (`on`), totalled by the same code that totals
 // the page (countQuickFilters in server.ts). The counts type makes a count
 // required for every entry.
 
-import type { LedgerUrlQuery } from "./pagination";
+import type { LedgerChange, LedgerUrlQuery } from "./ledgerUrl";
 
 export const QUICK_FILTERS = [
   {
     key: "uncategorized",
     label: "Uncategorised",
-    set: { uncat: "1" },
-    clear: { uncat: null },
-    turnOn: (query: LedgerUrlQuery) => ({ ...query, onlyUncategorized: true }),
+    on: { onlyUncategorized: true },
+    off: { onlyUncategorized: false },
     isOn: (query: LedgerUrlQuery) => query.onlyUncategorized,
   },
   {
     key: "toCheck",
     label: "To approve",
-    set: { check: "1" },
-    clear: { check: null },
-    turnOn: (query: LedgerUrlQuery) => ({ ...query, onlyToCheck: true }),
+    on: { onlyToCheck: true },
+    off: { onlyToCheck: false },
     isOn: (query: LedgerUrlQuery) => query.onlyToCheck,
   },
   {
     key: "possibleTransfers",
     label: "Possible transfers",
-    set: { pairs: "1" },
-    // Leaving the pairs view leaves its hidden-pairs view too.
-    clear: { pairs: null, hidden: null },
     // Pressing the pill opens the pairs to review, never the hidden ones.
-    turnOn: (query: LedgerUrlQuery) => ({
-      ...query,
-      possibleTransfers: true,
-      showHiddenPairs: false,
-    }),
+    on: { possibleTransfers: true, showHiddenPairs: false },
+    // Leaving the pairs view leaves its hidden-pairs view too (the URL cannot
+    // hold one without the other).
+    off: { possibleTransfers: false },
     isOn: (query: LedgerUrlQuery) => query.possibleTransfers,
   },
 ] as const satisfies readonly {
   key: string;
   label: string;
-  set: Record<string, string>;
-  clear: Record<string, null>;
-  turnOn: (query: LedgerUrlQuery) => LedgerUrlQuery;
+  on: LedgerChange;
+  off: LedgerChange;
   isOn: (query: LedgerUrlQuery) => boolean;
 }[];
 
@@ -94,7 +87,7 @@ export function withQuickFilterOn(
   query: LedgerUrlQuery,
 ): LedgerUrlQuery {
   const filter = QUICK_FILTERS.find((f) => f.key === key);
-  return filter ? filter.turnOn(query) : query;
+  return filter ? { ...query, ...filter.on } : query;
 }
 
 /** Whether pressing the pill leaves the query as it is, so its count is the
@@ -109,13 +102,13 @@ export function isPressedAlready(
   );
 }
 
-/** The URL patch that flips a quick filter: its `clear` when lit, its `set`
- *  otherwise. Either way back to page one, as the drawer does. */
-export function quickFilterPatch(
+/** The change that flips a quick filter: its `off` when lit, its `on`
+ *  otherwise. */
+export function quickFilterChange(
   key: QuickFilterKey,
   query: LedgerUrlQuery,
-): Record<string, string | null> {
+): LedgerChange {
   const filter = QUICK_FILTERS.find((f) => f.key === key);
   if (!filter) return {};
-  return { ...(filter.isOn(query) ? filter.clear : filter.set), page: null };
+  return filter.isOn(query) ? filter.off : filter.on;
 }

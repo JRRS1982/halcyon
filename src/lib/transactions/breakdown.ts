@@ -11,7 +11,7 @@ import {
   isAccountKeyed,
   netActual,
 } from "./actual";
-import { countedParam } from "./pagination";
+import { DEFAULT_LEDGER_QUERY, ledgerHref } from "./ledgerUrl";
 
 export type BreakdownKind = {
   type: ItemType;
@@ -45,17 +45,17 @@ export function breakdownLedgerHref(
 ): string | null {
   if (isAccountKeyed(item.type)) {
     if (!item.accountId) return null;
-    const params = new URLSearchParams({
-      counted: countedParam(item.accountId, year, month),
+    return ledgerHref({
+      ...DEFAULT_LEDGER_QUERY,
+      countedIn: { accountId: item.accountId, year, month },
     });
-    return `/transactions?${params}`;
   }
   if (!item.categoryId) return null;
   const { startDate, endDate } = monthRangeFor(year, month);
-  const params = new URLSearchParams({
-    cat: item.categoryId,
+  return ledgerHref({
+    ...DEFAULT_LEDGER_QUERY,
+    category: { kind: "category", categoryId: item.categoryId },
     from: isoDay(startDate),
     to: isoDay(endDate),
   });
-  return `/transactions?${params}`;
 }

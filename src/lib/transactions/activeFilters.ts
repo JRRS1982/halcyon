@@ -1,5 +1,5 @@
 // Describes a ledger query as the list of filters currently narrowing it, each
-// with the URL patch that removes it. The drawer's badge count and the chip
+// with the query change that removes it. The drawer's badge count and the chip
 // row both read from here, so the number can never disagree with the chips.
 //
 // Deliberately excludes the search box and the three Show-strip settings
@@ -11,13 +11,13 @@
 
 import { MONTH_LABELS_SHORT } from "@/lib/budget/period";
 import { humanDate } from "@/lib/date/humanDate";
-import type { LedgerUrlQuery } from "./pagination";
+import type { LedgerChange, LedgerUrlQuery } from "./ledgerUrl";
 
 export type ActiveFilter = {
   key: "hiddenPairs" | "date" | "account" | "category" | "amount" | "counted";
   label: string;
-  /** The searchParams patch that clears this filter. */
-  clear: Record<string, null>;
+  /** The change that clears this filter. */
+  clear: LedgerChange;
 };
 
 export type FilterLookup = {
@@ -57,7 +57,7 @@ export function activeFilters(
     filters.push({
       key: "hiddenPairs",
       label: "Hidden pairs",
-      clear: { hidden: null },
+      clear: { showHiddenPairs: false },
     });
   }
 
@@ -74,7 +74,7 @@ export function activeFilters(
     filters.push({
       key: "account",
       label: account?.name ?? "Unknown account",
-      clear: { acct: null },
+      clear: { accountId: null },
     });
   }
 
@@ -87,7 +87,11 @@ export function activeFilters(
         ? "Transfers"
         : (lookup.categories.find((c) => c.id === category.categoryId)?.label ??
           "Unknown category");
-    filters.push({ key: "category", label, clear: { cat: null } });
+    filters.push({
+      key: "category",
+      label,
+      clear: { category: { kind: "any" } },
+    });
   }
 
   const amount = amountLabel(query.amountMin, query.amountMax);
@@ -95,7 +99,7 @@ export function activeFilters(
     filters.push({
       key: "amount",
       label: amount,
-      clear: { min: null, max: null },
+      clear: { amountMin: null, amountMax: null },
     });
   }
 
@@ -107,7 +111,7 @@ export function activeFilters(
     filters.push({
       key: "counted",
       label: `Counted in budget: ${account} · ${MONTH_LABELS_SHORT[month]} ${year}`,
-      clear: { counted: null },
+      clear: { countedIn: null },
     });
   }
 

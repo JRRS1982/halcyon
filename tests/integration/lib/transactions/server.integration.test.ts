@@ -1,7 +1,7 @@
 import { TEST_USER_ID } from "@test/support/helpers";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 import {
   countQuickFilters,
   countUncategorized,
@@ -470,7 +470,7 @@ const stripCounts = async (
   params: Record<string, string>,
   transfersEnabled: boolean,
 ) => {
-  const query = parseLedgerSearchParams(params);
+  const query = parseLedgerUrl(params);
   const page = getTransactionsPage(userId, query);
   const [counts] = await Promise.all([
     countQuickFilters(
@@ -572,7 +572,7 @@ describe("countQuickFilters (integration)", () => {
       possibleTransfers: null,
     });
     const shown = await getTransactionsPage(TEST_USER_ID, {
-      ...parseLedgerSearchParams(params),
+      ...parseLedgerUrl(params),
     });
     expect(shown.total).toBe(result.uncategorized);
   });
@@ -589,7 +589,7 @@ describe("countQuickFilters (integration)", () => {
       possibleTransfers: null,
     });
     const pressed = await getTransactionsPage(TEST_USER_ID, {
-      ...parseLedgerSearchParams({ ...params, check: "1" }),
+      ...parseLedgerUrl({ ...params, check: "1" }),
     });
     expect(pressed.total).toBe(result.toCheck);
   });

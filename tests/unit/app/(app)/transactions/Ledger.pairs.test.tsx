@@ -12,7 +12,7 @@ import {
 } from "@/app/(app)/transactions/actions";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 import {
   type MarkedPair,
   type RowTag,
@@ -129,7 +129,7 @@ const renderPairs = (params: Record<string, string> = { pairs: "1" }) =>
           total: 1,
           pairs: [{ ...PAIR, isHidden: params.hidden === "1" }],
         }}
-        query={parseLedgerSearchParams(params)}
+        query={parseLedgerUrl(params)}
         categories={[]}
         transferAccounts={[
           { id: CURRENT, name: "Current", kind: "ASSET" },
@@ -364,7 +364,7 @@ const ledger = (
     <Ledger
       quickFilterCounts={NO_QUICK_COUNTS}
       page={page}
-      query={parseLedgerSearchParams(params)}
+      query={parseLedgerUrl(params)}
       categories={[
         { id: SALARY, label: "Salary", type: "INCOME", section: "Other" },
         {

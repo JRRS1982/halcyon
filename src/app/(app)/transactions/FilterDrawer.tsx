@@ -16,13 +16,16 @@ import { Drawer, DrawerSection, Field } from "@/components/ui/Drawer";
 import { hoverFill } from "@/lib/pointer";
 import { datePresets } from "@/lib/transactions/dateRanges";
 import {
+  changeFrom,
   type Draft,
   draftFrom,
   EMPTY_DRAFT,
-  paramsFrom,
   TRANSFERS,
 } from "@/lib/transactions/filterDraft";
-import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
+import type {
+  LedgerChange,
+  LedgerUrlQuery,
+} from "@/lib/transactions/ledgerUrl";
 import type { LedgerCategory } from "@/lib/transactions/server";
 
 const Input = styled.input`
@@ -98,7 +101,7 @@ export function FilterDrawer({
   /** With transfers off there is nothing to filter for, so the option is hidden. */
   transfersEnabled: boolean;
   onClose: () => void;
-  onApply: (params: Record<string, string | null>) => void;
+  onApply: (change: LedgerChange) => void;
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftFrom(query));
   const uncategorizedId = useId();
@@ -137,12 +140,12 @@ export function FilterDrawer({
             // The budget's counted filter has no control here, but it is a
             // chip and counts in the badge, so Clear all clears it too.
             onClick={() =>
-              onApply({ ...paramsFrom(EMPTY_DRAFT), counted: null })
+              onApply({ ...changeFrom(EMPTY_DRAFT), countedIn: null })
             }
           >
             Clear all
           </Button>
-          <Button type="button" onClick={() => onApply(paramsFrom(draft))}>
+          <Button type="button" onClick={() => onApply(changeFrom(draft))}>
             Apply
           </Button>
         </>

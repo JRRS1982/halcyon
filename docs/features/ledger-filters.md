@@ -2,7 +2,7 @@
 
 **What:** Six filters (date range, account, category, amount, uncategorised, to approve) in a drawer beside the search box, plus a Possible transfers view that pairs rows cancelling out across accounts; every active filter shows, as a lit Show pill or a removable chip.  
 **Key points:**
-- All filter state lives in the URL — shareable, bookmarkable, back-button aware
+- All filter state lives in the URL — shareable, bookmarkable, back-button aware — and one module, `ledgerUrl.ts`, reads, writes and changes it
 - Amount filter matches magnitude (absolute value), not sign — £50 matches both debit and credit
 - The drawer badge counts the chips: active filters other than the search and the Show pills
 - A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, counting the rows pressing it would show under every other filter; a lit pill is the only sign its filter is on
@@ -46,6 +46,34 @@ home. Everything else lives in the drawer and reports itself on the card.
 *Uncategorised only*, *To approve only* and *Possible transfers* do so as a lit
 pill in the Show strip, every other filter as a chip — see
 [Quick filters](#quick-filters).
+
+## The URL
+
+Everything the ledger shows is in its address: the search, every filter, the
+sort and the page. `src/lib/transactions/ledgerUrl.ts` is the one place that
+reads that address, writes it and changes it, and it is pure, so the page and
+the browser use the same code:
+
+- **`parseLedgerUrl`** reads the address into a `LedgerUrlQuery`. The page
+  renders from it; a malformed value falls back to its default (see
+  [below](#two-contradictions-the-url-can-express-and-the-ui-cannot)).
+- **`serialiseLedgerUrl`** writes a query back, in one fixed order, leaving
+  out every value at its default. The unfiltered ledger is a bare
+  `/transactions`; newest first writes no `sort` or `dir`, largest first by
+  amount writes only `sort=amount`. Two routes to the same ledger give the
+  same link.
+- **`patchLedgerQuery`** makes a change. Any change but turning the page goes
+  back to page one. The result is written and read back, so it is always the
+  query the URL will hold: a search trimmed and cut to 200 characters, the
+  hidden-pairs view gone with the pairs view, a param the ledger ignores gone
+  from the address.
+
+Every control speaks query fields, never params: a chip's `clear`, a Show
+pill's `on` and `off`, the drawer's Apply (`changeFrom` in `filterDraft.ts`),
+a column head (`sortChange`), the pager, the search box, and the budget's
+Open-in-ledger link (`ledgerHref`). `useLedgerUrl` patches and navigates, and
+nothing else. Unit tests round-trip every field and a spread of combinations:
+`parse(serialise(q))` is `q`, and `serialise(parse(url))` is canonical.
 
 ## Counted in budget
 
@@ -139,7 +167,7 @@ outcome rather than an incidental one:
 - **`uncat=1` with `cat=<id>`** — both write `categoryId`. The toggle wins.
 - **A malformed id** — `accountId` and `categoryId` are `@db.Uuid`, so
   `?acct=banana` is a Prisma error and a 500 on a page anyone can reach from
-  the address bar. `parseLedgerSearchParams` shape-checks ids and drops a
+  the address bar. `parseLedgerUrl` shape-checks ids and drops a
   non-uuid, falling back to "no filter" like every other malformed param. A
   *well-formed* id for something that isn't there is a real filter that
   matches nothing.
@@ -300,18 +328,19 @@ tab-hunt away. One click sends at most `MAX_PAIRS_PER_ACTION` (250) pairs.
 
 | File | Job |
 |---|---|
-| [`src/lib/transactions/pagination.ts`](../../src/lib/transactions/pagination.ts) | URL → sanitized `LedgerUrlQuery` |
+| [`src/lib/transactions/ledgerUrl.ts`](../../src/lib/transactions/ledgerUrl.ts) | the URL ↔ `LedgerUrlQuery`: read, write, change |
+| [`src/lib/transactions/pagination.ts`](../../src/lib/transactions/pagination.ts) | page sizes and the pager's page numbers |
 | [`src/lib/transactions/filters.ts`](../../src/lib/transactions/filters.ts) | query → Prisma predicate |
 | [`src/lib/transactions/possibleTransfers.ts`](../../src/lib/transactions/possibleTransfers.ts) | candidate rows → pairs, dismissals, warnings, suggestions, approval rules |
 | [`src/lib/transactions/dismissWithinCap.ts`](../../src/lib/transactions/dismissWithinCap.ts) | the one writer of dismissals: prune, cap, store |
 | [`src/app/(app)/transactions/PairSummary.tsx`](../../src/app/(app)/transactions/PairSummary.tsx) | a pair's summary line, its bracket and its Approve transfer button |
 | [`src/lib/transactions/activeFilters.ts`](../../src/lib/transactions/activeFilters.ts) | query → chips + badge count (not the Show pills) |
-| [`src/lib/transactions/quickFilters.ts`](../../src/lib/transactions/quickFilters.ts) | query + counts → the Show strip's pills, and each one's URL patch |
-| [`src/lib/transactions/filterDraft.ts`](../../src/lib/transactions/filterDraft.ts) | the drawer's draft ↔ URL params |
+| [`src/lib/transactions/quickFilters.ts`](../../src/lib/transactions/quickFilters.ts) | query + counts → the Show strip's pills, and the change each one makes |
+| [`src/lib/transactions/filterDraft.ts`](../../src/lib/transactions/filterDraft.ts) | the drawer's draft ↔ the query |
 | [`src/lib/transactions/dateRanges.ts`](../../src/lib/transactions/dateRanges.ts) | the one-tap presets, on an injected `today` |
 | [`src/app/(app)/transactions/FilterDrawer.tsx`](../../src/app/(app)/transactions/FilterDrawer.tsx) | the drawer, on the shared `Drawer` chrome |
 | [`src/app/(app)/transactions/Ledger.tsx`](../../src/app/(app)/transactions/Ledger.tsx) | the button, badge and chip row |
-| [`src/app/(app)/transactions/useLedgerUrl.ts`](../../src/app/(app)/transactions/useLedgerUrl.ts) | the query in the URL: search, filters, sort and page |
+| [`src/app/(app)/transactions/useLedgerUrl.ts`](../../src/app/(app)/transactions/useLedgerUrl.ts) | a thin hook: patches the query and navigates to it |
 | [`src/app/(app)/transactions/usePairReview.ts`](../../src/app/(app)/transactions/usePairReview.ts) | the pair actions, and the held pairs that stay on screen |
 
 The drawer's account picker reads the **full** active-account list, not the
@@ -369,8 +398,8 @@ A pill is not a second filter. It is the drawer's own param:
 - **Unpressing** clears its own param and nothing else (Possible transfers
   also leaves the hidden-pairs view). Both directions go back to page one.
 
-A unit test round-trips each pill's param through the drawer's own
-`draftFrom`/`paramsFrom` (`filterDraft.ts`), so the two cannot drift.
+A unit test round-trips each pill through the drawer's own
+`draftFrom`/`changeFrom` (`filterDraft.ts`), so the two cannot drift.
 
 **Each count is what pressing that pill now would show**, keeping every
 other filter: the drawer's, the other lit pills and the search box. So a lit
@@ -382,8 +411,8 @@ approve. A pill at zero stays, showing 0 and still pressable, so the strip
 never jumps.
 
 The counts cannot disagree with the ledger because they are totalled by the
-ledger's own code. Each pill's entry in `QUICK_FILTERS` has a `turnOn` (the
-query with it pressed), and `countQuickFilters` passes each pressed query to
+ledger's own code. Each pill's entry in `QUICK_FILTERS` has an `on` (the
+change pressing it makes), and `countQuickFilters` passes each pressed query to
 `ledgerTotal`, the function behind the page's own `total`: one `ledgerWhere`
 count for rows, or the pairs-view filtering for pairs. Under `?pairs=1` the
 view's unit is pairs, so every pill then counts pairs: Uncategorised counts
@@ -427,8 +456,8 @@ Because a lit pill could then sit out of sight, the strip scrolls itself to
 show its lit pills (all of them when they fit, else the first) whenever which
 ones are lit changes.
 
-Adding a pill is one entry in `QUICK_FILTERS` (its param, its `clear` and how
-it reads the query) plus its count from the server.
+Adding a pill is one entry in `QUICK_FILTERS` (its `on` and `off` changes and
+how it reads the query) plus its count from the server.
 
 ## The table's own chrome
 

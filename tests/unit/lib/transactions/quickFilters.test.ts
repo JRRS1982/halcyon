@@ -3,13 +3,18 @@
 // its state from anywhere but the URL, rows could be hidden with nothing lit.
 
 import { activeFilters } from "@/lib/transactions/activeFilters";
-import { draftFrom, paramsFrom } from "@/lib/transactions/filterDraft";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { changeFrom, draftFrom } from "@/lib/transactions/filterDraft";
+import {
+  DEFAULT_LEDGER_QUERY,
+  ledgerHref,
+  parseLedgerUrl,
+  patchLedgerQuery,
+} from "@/lib/transactions/ledgerUrl";
 import {
   isPressedAlready,
   QUICK_FILTERS,
   type QuickFilterCounts,
-  quickFilterPatch,
+  quickFilterChange,
   quickFilterViews,
   withQuickFilterOn,
 } from "@/lib/transactions/quickFilters";
@@ -17,11 +22,7 @@ import {
 const ACCOUNT = "11111111-1111-1111-1111-111111111111";
 const CATEGORY = "22222222-2222-2222-2222-222222222222";
 
-const queryFor = (params: Record<string, string>) =>
-  parseLedgerSearchParams(params);
-
-const chipsFor = (params: Record<string, string>) =>
-  activeFilters(queryFor(params), { accounts: [], categories: [] });
+const queryFor = (params: Record<string, string>) => parseLedgerUrl(params);
 
 const COUNTS: QuickFilterCounts = {
   uncategorized: 12,
@@ -87,56 +88,69 @@ describe("quickFilterViews", () => {
   });
 });
 
-describe("quickFilterPatch", () => {
+// What pressing a pill writes to the address bar.
+describe("quickFilterChange", () => {
+  const pressed = (
+    key: Parameters<typeof quickFilterChange>[0],
+    params: Record<string, string>,
+  ) => {
+    const query = queryFor(params);
+    return ledgerHref(patchLedgerQuery(query, quickFilterChange(key, query)));
+  };
+
   test("pressing it sets the drawer's own param and goes back to page one", () => {
-    expect(quickFilterPatch("uncategorized", queryFor({ page: "3" }))).toEqual({
-      uncat: "1",
-      page: null,
-    });
+    expect(pressed("uncategorized", { page: "3" })).toBe(
+      "/transactions?uncat=1",
+    );
   });
 
   test("pressing it again clears its own param and leaves the other filters", () => {
     expect(
-      quickFilterPatch(
-        "uncategorized",
-        queryFor({ uncat: "1", acct: ACCOUNT, cat: CATEGORY }),
-      ),
-    ).toEqual({ uncat: null, page: null });
+      pressed("uncategorized", { uncat: "1", acct: ACCOUNT, cat: CATEGORY }),
+    ).toBe(`/transactions?acct=${ACCOUNT}&cat=${CATEGORY}`);
   });
 
   test("unpressing Possible transfers also leaves the hidden-pairs view", () => {
-    expect(
-      quickFilterPatch(
-        "possibleTransfers",
-        queryFor({ pairs: "1", hidden: "1" }),
-      ),
-    ).toEqual({ pairs: null, hidden: null, page: null });
+    expect(pressed("possibleTransfers", { pairs: "1", hidden: "1" })).toBe(
+      "/transactions",
+    );
+  });
+
+  // Previously the patch was laid over the raw URL, so a stray ?hidden=1
+  // survived and pressing the pill opened the hidden pairs, while the pill's
+  // count promised the pairs to review.
+  test("pressing Possible transfers opens the pairs to review, even over a stray hidden param", () => {
+    expect(pressed("possibleTransfers", { hidden: "1" })).toBe(
+      "/transactions?pairs=1",
+    );
   });
 });
 
 // Each pill must be the same state as its drawer checkbox: the drawer reads
-// the pill's param as ticked, and writes it back unchanged on Apply.
+// the pill as ticked, and writes it back unchanged on Apply.
 describe.each(QUICK_FILTERS)(
   "the $label pill round-trips through the drawer",
   (filter) => {
-    const query = parseLedgerSearchParams(filter.set);
+    const query = patchLedgerQuery(DEFAULT_LEDGER_QUERY, filter.on);
 
-    // The lit pill is the only sign the filter is on, so its param must
-    // light it, and must not also add a chip to the badge's count.
-    test("its param lights it and adds no chip", () => {
+    // The lit pill is the only sign the filter is on, so it must light it,
+    // and must not also add a chip to the badge's count.
+    test("it lights its pill and adds no chip", () => {
       const views = quickFilterViews(query, COUNTS);
       expect(views.find((v) => v.key === filter.key)?.isPressed).toBe(true);
-      expect(chipsFor(filter.set)).toEqual([]);
-    });
-
-    test("the drawer writes its param back unchanged", () => {
-      expect(paramsFrom(draftFrom(query))).toMatchObject(filter.set);
-    });
-
-    test("its clear removes every param it sets", () => {
-      expect(Object.keys(filter.clear)).toEqual(
-        expect.arrayContaining(Object.keys(filter.set)),
+      expect(activeFilters(query, { accounts: [], categories: [] })).toEqual(
+        [],
       );
+    });
+
+    test("the drawer writes it back unchanged", () => {
+      expect(
+        patchLedgerQuery(DEFAULT_LEDGER_QUERY, changeFrom(draftFrom(query))),
+      ).toEqual(query);
+    });
+
+    test("its off undoes everything its on did", () => {
+      expect(patchLedgerQuery(query, filter.off)).toEqual(DEFAULT_LEDGER_QUERY);
     });
   },
 );
@@ -165,16 +179,12 @@ describe("withQuickFilterOn", () => {
     });
   });
 
-  test("each pill pressed is the query its own URL patch makes", () => {
+  test("each pill pressed is the query pressing it navigates to", () => {
     for (const { key } of QUICK_FILTERS) {
       const query = queryFor({ acct: ACCOUNT });
-      const params = Object.fromEntries(
-        Object.entries({
-          acct: ACCOUNT,
-          ...quickFilterPatch(key, query),
-        }).filter((entry): entry is [string, string] => entry[1] !== null),
+      expect(withQuickFilterOn(key, query)).toEqual(
+        patchLedgerQuery(query, quickFilterChange(key, query)),
       );
-      expect(withQuickFilterOn(key, query)).toEqual(queryFor(params));
     }
   });
 });

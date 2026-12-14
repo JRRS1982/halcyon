@@ -9,7 +9,7 @@ import { ThemeProvider } from "styled-components";
 import { restoreRows } from "@/app/(app)/transactions/actions";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 import type { LedgerPage, LedgerTransaction } from "@/lib/transactions/server";
 
 const NO_QUICK_COUNTS = {
@@ -84,7 +84,7 @@ const ledger = (page: LedgerPage, params: Record<string, string> = {}) => (
     <Ledger
       quickFilterCounts={NO_QUICK_COUNTS}
       page={page}
-      query={parseLedgerSearchParams(params)}
+      query={parseLedgerUrl(params)}
       categories={[
         { id: FOOD, label: "Food", type: "EXPENSE", section: "Variable" },
         {

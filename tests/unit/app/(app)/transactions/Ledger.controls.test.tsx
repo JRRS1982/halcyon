@@ -11,7 +11,7 @@ import {
 } from "@/app/(app)/transactions/actions";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 import type { QuickFilterCounts } from "@/lib/transactions/quickFilters";
 
 const replace = jest.fn();
@@ -74,9 +74,7 @@ const renderLedger = (search = "", counts: Partial<QuickFilterCounts> = {}) => {
           total: 2,
           pairs: null,
         }}
-        query={parseLedgerSearchParams(
-          Object.fromEntries(currentParams.entries()),
-        )}
+        query={parseLedgerUrl(Object.fromEntries(currentParams.entries()))}
         categories={[
           {
             id: "33333333-3333-3333-3333-333333333333",
@@ -277,6 +275,17 @@ describe("Show strip", () => {
     expect(pill(/^To approve/)).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(pill(/^To approve/));
     expect(replace).toHaveBeenCalledWith(`/transactions?acct=${ACCOUNT}`, {
+      scroll: false,
+    });
+  });
+
+  // A stray ?hidden=1 (hand-edited, or an old link) used to survive the
+  // press, so the pill opened the hidden pairs while its count promised the
+  // pairs to review.
+  test("pressing Possible transfers opens the pairs to review, even over a stray hidden param", () => {
+    renderLedger("hidden=1");
+    fireEvent.click(pill(/^Possible transfers/));
+    expect(replace).toHaveBeenCalledWith("/transactions?pairs=1", {
       scroll: false,
     });
   });
