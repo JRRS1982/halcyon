@@ -9,8 +9,8 @@ import { ThemeProvider } from "styled-components";
 import { restoreRows } from "@/app/(app)/transactions/actions";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
+import type { LedgerPage, LedgerTransaction } from "@/lib/transactions/ledger";
 import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
-import type { LedgerPage, LedgerTransaction } from "@/lib/transactions/server";
 
 const NO_QUICK_COUNTS = {
   uncategorized: 0,

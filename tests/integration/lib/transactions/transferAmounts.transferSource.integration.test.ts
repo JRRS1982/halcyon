@@ -1,7 +1,8 @@
 import { TEST_USER_ID } from "@test/support/helpers";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
-import { getTransferFlowByAccount } from "@/lib/transactions/server";
+import { spanOf } from "@/lib/transactions/categoryAmounts";
+import { getTransferFlowByAccount } from "@/lib/transactions/transferAmounts";
 
 const makeAccount = (name: string) =>
   prisma.account.create({
@@ -12,8 +13,10 @@ const makeAccount = (name: string) =>
     },
   });
 
-const MARCH_START = new Date("2026-03-01");
-const MARCH_END = new Date("2026-03-31");
+const MARCH = spanOf({
+  startDate: new Date("2026-03-01"),
+  endDate: new Date("2026-03-31"),
+});
 
 describe("getTransferFlowByAccount (integration)", () => {
   test("nets an unimported account from the leg pointing at it", async () => {
@@ -33,11 +36,7 @@ describe("getTransferFlowByAccount (integration)", () => {
       },
     });
 
-    const flow = await getTransferFlowByAccount(
-      TEST_USER_ID,
-      MARCH_START,
-      MARCH_END,
-    );
+    const flow = await getTransferFlowByAccount(TEST_USER_ID, MARCH);
     expect(flow.get(pension.id)).toBe(500);
     expect(flow.get(current.id)).toBe(-500);
   });
@@ -69,11 +68,7 @@ describe("getTransferFlowByAccount (integration)", () => {
       ],
     });
 
-    const flow = await getTransferFlowByAccount(
-      TEST_USER_ID,
-      MARCH_START,
-      MARCH_END,
-    );
+    const flow = await getTransferFlowByAccount(TEST_USER_ID, MARCH);
     expect(flow.get(pension.id)).toBe(500);
     expect(flow.get(current.id)).toBe(-500);
   });
@@ -107,11 +102,7 @@ describe("getTransferFlowByAccount (integration)", () => {
       ],
     });
 
-    const flow = await getTransferFlowByAccount(
-      TEST_USER_ID,
-      MARCH_START,
-      MARCH_END,
-    );
+    const flow = await getTransferFlowByAccount(TEST_USER_ID, MARCH);
     expect(flow.get(pension.id)).toBe(400);
     expect(flow.get(current.id)).toBe(-500);
     expect(flow.get(isa.id)).toBe(100);
@@ -177,11 +168,7 @@ describe("getTransferFlowByAccount (integration)", () => {
       ],
     });
 
-    const flow = await getTransferFlowByAccount(
-      TEST_USER_ID,
-      MARCH_START,
-      MARCH_END,
-    );
+    const flow = await getTransferFlowByAccount(TEST_USER_ID, MARCH);
     expect(flow.get(current.id)).toBe(-500);
     expect(flow.get(pension.id)).toBe(500);
     expect(flow.has(otherAccount.id)).toBe(false);

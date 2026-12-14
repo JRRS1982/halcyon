@@ -16,6 +16,10 @@ import { money14 } from "@/lib/money/bounds";
 import { prisma } from "@/lib/prisma";
 import { transactionsAction } from "@/lib/transactions/action";
 import {
+  type LedgerCategory,
+  loadCategoryHistory,
+} from "@/lib/transactions/categories";
+import {
   approvalWrite,
   choose,
   clear,
@@ -54,10 +58,6 @@ import {
   type TaggedRow,
   transferTags,
 } from "@/lib/transactions/possibleTransfers";
-import {
-  type LedgerCategory,
-  loadCategoryHistory,
-} from "@/lib/transactions/server";
 
 const mappingSchema = z.object({
   dateColumn: z.number().int().min(0),

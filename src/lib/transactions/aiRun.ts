@@ -20,18 +20,18 @@ import {
   readAnswer,
 } from "./aiSuggest";
 import {
+  getOrProvisionCategories,
+  type LedgerCategory,
+  loadCategoryHistory,
+} from "./categories";
+import {
   EMPTY_WHERE,
   noFit as foundNoFit,
   pencil,
   toColumns,
 } from "./categorisation";
+import { possibleTransferIds } from "./currentPairs";
 import { buildCategoryMemory, descriptionKey } from "./memory";
-import {
-  getOrProvisionCategories,
-  type LedgerCategory,
-  loadCategoryHistory,
-  possibleTransferIds,
-} from "./server";
 
 // One AI suggestion run (ADR-005): what an import or Suggest categories
 // starts. Starting is quick and answers at once: memory first, the limits,

@@ -23,7 +23,7 @@ import {
   loadCategoryAmounts,
   spanOf,
 } from "@/lib/transactions/categoryAmounts";
-import { getTransferFlowByAccount } from "@/lib/transactions/server";
+import { getTransferFlowByAccount } from "@/lib/transactions/transferAmounts";
 import {
   type BudgetMonthSummary,
   BudgetSheet,
@@ -170,7 +170,7 @@ export default async function BudgetPage(props: PageProps) {
   // is not a boundary.
   const transferFlow =
     transactionsEnabled && items.some((i) => isAccountKeyed(i.type))
-      ? await getTransferFlowByAccount(user.id, range.startDate, range.endDate)
+      ? await getTransferFlowByAccount(user.id, spanOf(range))
       : new Map<string, number>();
 
   const serializedItems: SerializedItem[] = items.map((i) => ({

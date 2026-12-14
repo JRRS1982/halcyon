@@ -119,11 +119,11 @@ function amountClause(
 // a pure function.
 //   detail:  rows whose kept import columns (the Details panel) mention the
 //            search, added to what the search matches (detailMatchIds in
-//            server.ts)
+//            ledger.ts)
 //   counted: the rows a budget Actual counted for `filters.countedIn`, by the
-//            transfer source rule (countedIds in server.ts)
+//            transfer source rule (countedIds in ledger.ts)
 //   pairs:   under possibleTransfers, the rows that sit in a pair, found by
-//            possibleTransferCandidates and paired by possibleTransfers.ts
+//            possibleTransferCandidates (currentPairs.ts) and paired by possibleTransfers.ts
 // `counted` and `pairs` fence the ledger while their filter is on, so an
 // empty list then matches nothing rather than everything.
 export function ledgerWhere(

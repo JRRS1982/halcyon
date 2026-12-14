@@ -1,7 +1,7 @@
 import { z } from "zod";
+import type { LedgerCategory } from "./categories";
 import { FIRST_NAMES } from "./firstNames";
 import { descriptionKey } from "./memory";
-import type { LedgerCategory } from "./server";
 
 // Everything AI category suggestions send to Anthropic, and everything they
 // accept back, is decided here (ADR-005). Pure: the action supplies rows and
