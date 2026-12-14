@@ -61,7 +61,16 @@ describe("loadCategoryAmounts (integration)", () => {
     await spend("2026-11-30", -20);
     await spend("2026-12-01", -100);
 
-    expect((await novemberFood(food.id)).sort()).toEqual([-10, -20].sort());
+    const amounts = await loadCategoryAmounts(TEST_USER_ID, spanOf(NOVEMBER));
+
+    expect(amounts.buckets).toEqual([
+      {
+        month: NOVEMBER.startDate,
+        categoryId: food.id,
+        amounts: expect.arrayContaining([-10, -20]),
+      },
+    ]);
+    expect(amounts.of(NOVEMBER.startDate, food.id)).toHaveLength(2);
   });
 
   test("a deleted transaction is not in the actual", async () => {
