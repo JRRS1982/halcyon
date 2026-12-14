@@ -167,7 +167,7 @@ A pair is also flagged *"Tagged to a different account"* when a row is already
 a transfer to some account other than its match's.
 
 **How it is found:** on read, over every row the user has, never one page.
-Nothing is stored at import. `possibleTransferCandidates` (`server.ts`) is one
+Nothing is stored at import. `possibleTransferCandidates` (`currentPairs.ts`) is one
 parameterised self-join, fenced on the user, that returns every row with a
 possible opposite. `pairPossibleTransfers`
 ([`possibleTransfers.ts`](../../src/lib/transactions/possibleTransfers.ts)) is

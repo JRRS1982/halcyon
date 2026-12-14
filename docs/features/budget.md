@@ -64,7 +64,9 @@ side" and sign-flipped, so the list nets to the figure.
 
 **The list and the figure come from one calculation.** The breakdown is read
 through the same queries the page's overlay uses (`categoryActualWhere` in
-`src/lib/transactions/categoryAmounts.ts`, `transferLegs`), the transfer legs through the same rule
+`src/lib/transactions/categoryAmounts.ts`, `transferLegs` in
+`src/lib/transactions/transferAmounts.ts`, both on the same half-open
+`DateSpan`), the transfer legs through the same rule
 (`countedTransferLegs`, which `netTransfersForAccounts` sums), and the footer's
 figure is derived from the listed amounts by the same `netActual` /
 `accountActual` (`breakdownActual`, `src/lib/transactions/breakdown.ts`).

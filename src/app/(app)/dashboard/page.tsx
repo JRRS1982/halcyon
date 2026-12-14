@@ -24,10 +24,8 @@ import {
   loadCategoryAmounts,
   spanOf,
 } from "@/lib/transactions/categoryAmounts";
-import {
-  countUncategorized,
-  getTransferFlowByMonthAndAccount,
-} from "@/lib/transactions/server";
+import { countUncategorized } from "@/lib/transactions/ledger";
+import { getTransferFlowByMonthAndAccount } from "@/lib/transactions/transferAmounts";
 import { monthAccountKey } from "@/lib/transactions/transfers";
 import { DashboardView } from "./DashboardView";
 
@@ -100,7 +98,7 @@ export default async function DashboardPage() {
   const transferFlow =
     transactionsEnabled &&
     periods.some((p) => p.items.some((i) => isAccountKeyed(i.type)))
-      ? await getTransferFlowByMonthAndAccount(user.id, windowStart, windowEnd)
+      ? await getTransferFlowByMonthAndAccount(user.id, windowSpan)
       : new Map<string, number>();
 
   type OverlayableItem = {

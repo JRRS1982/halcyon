@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/Checkbox";
 import { DateField } from "@/components/ui/DateField";
 import { Drawer, DrawerSection, Field } from "@/components/ui/Drawer";
 import { hoverFill } from "@/lib/pointer";
+import type { LedgerCategory } from "@/lib/transactions/categories";
 import { datePresets } from "@/lib/transactions/dateRanges";
 import {
   type Draft,
@@ -23,7 +24,6 @@ import {
   TRANSFERS,
 } from "@/lib/transactions/filterDraft";
 import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
-import type { LedgerCategory } from "@/lib/transactions/server";
 
 const Input = styled.input`
   width: 100%;
