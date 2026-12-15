@@ -33,6 +33,7 @@ const row = (
     categoryId?: string | null;
     transferAccountId?: string | null;
     isCategoryConfirmed?: boolean;
+    aiNoFitAt?: Date | null;
   } = {},
 ) =>
   prisma.transaction.create({
@@ -45,6 +46,7 @@ const row = (
       categoryId: data.categoryId ?? null,
       transferAccountId: data.transferAccountId ?? null,
       isCategoryConfirmed: data.isCategoryConfirmed ?? true,
+      aiNoFitAt: data.aiNoFitAt ?? null,
     },
   });
 
@@ -130,6 +132,35 @@ describe("restoreRows (integration)", () => {
     });
 
     expect(await tagOf(tx.id)).toEqual(toTag(choose(null)));
+  });
+
+  // If this fails, filing a row the AI found no fit for and undoing it makes
+  // the next import pay to ask the AI about that merchant again.
+  test("keeps the AI's no-fit mark through filing a row and undoing it", async () => {
+    const current = await account("Current");
+    const groceries = await category("Groceries");
+    const noFitAt = new Date("2026-12-01T09:00:00.000Z");
+    const tx = await row(current.id, { aiNoFitAt: noFitAt });
+    await setTransactionCategory({
+      transactionId: tx.id,
+      categoryId: groceries.id,
+    });
+
+    await restoreRows({
+      rows: [
+        {
+          id: tx.id,
+          before: toTag(choose(null)),
+          after: toTag(choose(groceries.id)),
+        },
+      ],
+    });
+
+    const stored = await prisma.transaction.findUniqueOrThrow({
+      where: { id: tx.id },
+    });
+    expect(stored.categoryId).toBeNull();
+    expect(stored.aiNoFitAt).toEqual(noFitAt);
   });
 
   test("puts back a category deleted since: the row held it", async () => {

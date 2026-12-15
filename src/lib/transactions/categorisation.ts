@@ -1,9 +1,10 @@
 // A transaction's categorisation: what its category cell holds. It may point
 // at a Category, which is shared and unchanged by it; the categorisation
-// belongs to the transaction, stored across five of its columns. Every write
-// of those columns goes through toColumns, so the rules that keep them
-// consistent live here. Pure and client-safe: the ledger's Undo predicts the
-// server's writes with these same functions. See GLOSSARY.md.
+// belongs to the transaction, stored across five of its columns. A write of a
+// whole state goes through toColumns (a new row, or the AI's own writes) or
+// toTag (the user's, which leave aiNoFitAt to the AI), so the rules that keep
+// the columns consistent live here. Pure and client-safe: the ledger's Undo
+// predicts the server's writes with these same functions. See GLOSSARY.md.
 
 import type { Prisma, Transaction } from "@prisma/client";
 
@@ -87,7 +88,7 @@ export function fromColumns(row: CategorisationColumns): Categorisation {
   };
 }
 
-/** All five columns, always: a write leaves nothing of the previous state. */
+/** All five columns: for a new row, and for the AI's writes, which own aiNoFitAt. */
 export function toColumns(c: Categorisation): CategorisationColumns {
   const empty = {
     categoryId: null,
@@ -125,6 +126,11 @@ export function toColumns(c: Categorisation): CategorisationColumns {
 export const fromTag = (tag: CategorisationTag): Categorisation =>
   fromColumns({ ...tag, aiNoFitAt: null });
 
+/**
+ * The four columns a user's write sets. It leaves aiNoFitAt alone, so filing
+ * a row and undoing it keeps the AI's no-fit mark and the next import does
+ * not pay to ask about that merchant again.
+ */
 export function toTag(c: Categorisation): CategorisationTag {
   const {
     categoryId,
