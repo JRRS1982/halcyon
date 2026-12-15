@@ -160,6 +160,23 @@ export const LEARNABLE_WHERE = {
   NOT: { isCategorySuggestedByAi: true, isCategoryConfirmed: false },
 } satisfies Prisma.TransactionWhereInput;
 
+/**
+ * Filed under a category, so it counts toward that category's budget Actual:
+ * pencilled or approved. A pencil counts too; the sheet marks it, the Actual
+ * does not wait for it.
+ */
+export const isFiledUnderCategory = (c: Categorisation): boolean =>
+  c.kind === "pencilled" || c.kind === "approved";
+
+/**
+ * isFiledUnderCategory as a query. Keep the two in step. A row holding a
+ * category and a transfer is a transfer (fromColumns), so it is not filed.
+ */
+export const FILED_UNDER_CATEGORY_WHERE = {
+  categoryId: { not: null },
+  transferAccountId: null,
+} satisfies Prisma.TransactionWhereInput;
+
 export const isEmpty = (c: Categorisation): boolean => c.kind === "none";
 
 /** isEmpty as a query. Keep the two in step. */
