@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import {
   Fragment,
   type ReactNode,
@@ -16,8 +15,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { WaitingDots } from "@/components/ui/WaitingDots";
 import { shortDate } from "@/lib/date/humanDate";
-import { useDebouncedCallback } from "@/lib/hooks/useDebouncedCallback";
-import { appear, LEAVE_MS, leaving } from "@/lib/motion";
+import { appear, leaving } from "@/lib/motion";
 import { panelStyle } from "@/lib/panel";
 import { hoverFill, reachTall } from "@/lib/pointer";
 import {
@@ -30,31 +28,12 @@ import {
   type FilterLookup,
 } from "@/lib/transactions/activeFilters";
 import type { LedgerCategory } from "@/lib/transactions/categories";
-import {
-  approve,
-  type Categorisation,
-  choose,
-  fromTag,
-  markTransfer,
-  toTag,
-  withdraw,
-} from "@/lib/transactions/categorisation";
-import {
-  changeNotice,
-  keepRows,
-  type RowChange,
-  recordChanges,
-  restoredTags,
-  undoNotice,
-} from "@/lib/transactions/categoryUndo";
 import type {
   LedgerPage,
   LedgerPair,
   LedgerTransaction,
   SortColumn,
-  SortDir,
 } from "@/lib/transactions/ledger";
-import { MAX_PAIRS_PER_ACTION } from "@/lib/transactions/limits";
 import { descriptionKey } from "@/lib/transactions/memory";
 import {
   type LedgerUrlQuery,
@@ -65,45 +44,16 @@ import {
 } from "@/lib/transactions/pagination";
 import type { PickerHints } from "@/lib/transactions/picker";
 import {
-  approvalState,
-  approveAllOffer,
-  approveNotice,
-  beforeTags,
   daysApartLabel,
-  dismissNotice,
-  type MarkedPair,
-  pairKey,
   pairWarnings,
-  type TaggedRow,
   transferSuggestion,
-  transferTags,
-  UNTAGGED,
-  withdrawNotice,
-  withHeldPairs,
 } from "@/lib/transactions/possibleTransfers";
 import {
   type QuickFilterCounts,
-  quickFilterPatch,
   quickFilterViews,
 } from "@/lib/transactions/quickFilters";
 import { ledgerFooter, pairFooter } from "@/lib/transactions/totals";
 import { visuallyHidden } from "@/lib/visuallyHidden";
-import {
-  bulkDeleteTransactions,
-  bulkSetTransactionCategory,
-  bulkSetTransactionTransfer,
-  createAccountAndTransfer,
-  createAndAssignCategory,
-  dismissPairs,
-  markPairsAsTransfer,
-  restoreRows,
-  setCategoryApproval,
-  setTransactionCategory,
-  setTransactionNote,
-  setTransactionTransfer,
-  unhidePairs,
-  unmarkPairsAsTransfer,
-} from "./actions";
 import { CategoryCombobox, type NewCategoryInput } from "./CategoryCombobox";
 import { DetailCard } from "./DetailCard";
 import { ExtraColumns } from "./ExtraColumns";
@@ -111,12 +61,10 @@ import { FilterDrawer } from "./FilterDrawer";
 import { LedgerControls } from "./LedgerControls";
 import { PairGroup, PairSummary } from "./PairSummary";
 import { SectionHead } from "./SectionHead";
-
-type LedgerAccount = {
-  id: string;
-  name: string;
-  kind: "ASSET" | "LIABILITY";
-};
+import { useLedgerUrl } from "./useLedgerUrl";
+import { NOTICE_MS, useNotice } from "./useNotice";
+import { usePairReview } from "./usePairReview";
+import { type LedgerAccount, useRowEdits } from "./useRowEdits";
 
 // The ledger is the widest thing on a phone, so there it runs edge to edge.
 const Section = styled.section`
@@ -751,10 +699,6 @@ const DialogActions = styled.div`
   gap: ${({ theme }) => theme.spacing.md};
 `;
 
-// How long a notice stays unattended. It does not close while the pointer or
-// focus is on it (WCAG 2.2.1), and Show hidden pairs is there after it goes.
-const NOTICE_MS = 8000;
-
 // Where notices appear. It is always in the page, empty or not: a live region
 // announces what is put into it, not its own arrival. Bottom-right on a
 // desktop; on a phone, the full width inside the gutter, above the home bar.
@@ -864,71 +808,8 @@ const KeyHint = styled.span`
   }
 `;
 
-type PairIds = { outId: string; inId: string };
-
-// What Undo reverses: the pairs "Not a transfer" hid, or a category change.
-type Undo =
-  | { kind: "pairs"; pairs: PairIds[] }
-  | { kind: "rows"; changes: RowChange[] };
-
-// What an action reports back: a sentence (after a bold lead, when it names
-// the rows), and what Undo reverses. A category change also offers Keep,
-// named for what it keeps.
-type Notice = {
-  lead?: string;
-  text: string;
-  keepLabel?: string;
-  undo: Undo | null;
-};
-
-// How long a changed row stays green.
-const FRESH_MS = 900;
-
-// Whether a key press is typing: Ctrl+Z there is the field's own undo.
-const isTypingIn = (target: EventTarget | null): boolean =>
-  target instanceof HTMLElement &&
-  (target.isContentEditable ||
-    target.matches(
-      "textarea, select, [role=combobox], input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit])",
-    ));
-
-const idsOf = (pairs: PairIds[]) =>
-  pairs.flatMap(({ outId, inId }) => [outId, inId]);
-
-const keyOf = ({ outId, inId }: PairIds) => pairKey(outId, inId);
-
-// The page's Approve all, as the button a click came from.
-const ALL = "all";
-
 const savingLabel = (isWithdrawing: boolean) =>
   isWithdrawing ? "Withdrawing…" : "Approving…";
-
-// A pair on screen: its two rows, and where its approval stands.
-type ShownPair = {
-  pair: LedgerPair;
-  out: LedgerTransaction;
-  into: LedgerTransaction;
-  // Each row is a transfer to the other row's account.
-  isApproved: boolean;
-  // No warning, so Approve all may take it.
-  isEligible: boolean;
-  isHeld: boolean;
-};
-
-// A pair approved or withdrawn in this view. `marked` is what its rows held
-// before this view approved it; null when it has not. `isEligible` is
-// whether it had no warning as it stood when its button was last pressed.
-type HeldPair = {
-  pair: LedgerPair;
-  marked: MarkedPair | null;
-  isEligible: boolean;
-};
-
-// The held pairs of one view (a query), and the keys of the pairs that were
-// on screen when the first of them was held.
-type Held = { view: string; pairs: HeldPair[]; onScreen: string[] };
-
-const NOTHING_HELD = { pairs: [], onScreen: [] };
 
 const COLUMNS: { key: SortColumn; label: string; align?: "right" }[] = [
   { key: "date", label: "Date" },
@@ -990,118 +871,62 @@ export function Ledger({
   aiWaitingIds = NO_WAITING,
 }: LedgerProps) {
   const aiWaiting = useMemo(() => new Set(aiWaitingIds), [aiWaitingIds]);
-  const router = useRouter();
-  const searchParams = useSearchParams();
+  // The ledger's one transition: every navigation and every save runs in it,
+  // so the page buttons wait on both.
   const [pending, startTransition] = useTransition();
-  // Approving a pair, or withdrawing that. Its own transition: the approval
-  // buttons wait on it, and nothing else does. `saving` is the button that
-  // was pressed (a pair's key, or ALL), which says so until the answer comes.
-  const [isApproving, startApproving] = useTransition();
-  const [saving, setSaving] = useState<string | null>(null);
-  // Local mirror of the server-rendered rows so mutations can apply
-  // optimistically; re-adopted whenever the server re-renders the page.
-  const [items, setItems] = useState<LedgerTransaction[]>(page.items);
   const [today] = useState(() => new Date());
-  const [search, setSearch] = useState(query.search);
-  const [categories, setCategories] = useState(initialCategories);
-  const [transferAccounts, setTransferAccounts] = useState(
-    initialTransferAccounts,
-  );
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [leavingIds, setLeavingIds] = useState<Set<string>>(new Set());
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
-  const toastRef = useRef<HTMLDivElement>(null);
-  // The search value we last asked the URL for — see the sync effect below.
-  const sentSearchRef = useRef(query.search);
-  // The Details pill: every row's card open at once. It lives in the URL, as
-  // the strip's other pills do, but it is not part of the ledger query: it
-  // changes how the rows look, not which rows the server sends.
-  const isDetailsOpen = searchParams.get("details") === "1";
-  // Which row's details card is open while the pill is off; while it is on,
-  // the rows whose card has been folded away.
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [foldedIds, setFoldedIds] = useState<ReadonlySet<string>>(new Set());
-  // The one row whose note is being written, if any.
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [noteDraft, setNoteDraft] = useState("");
-  // What the last pair action did, while it is on screen. Each notice has
-  // its own id, so one that repeats the last still replaces it on the page.
-  const [notice, setNotice] = useState<(Notice & { id: number }) | null>(null);
-  const noticeCount = useRef(0);
-  const [isNoticeHeld, setNoticeHeld] = useState(false);
-  // How long the notice on screen has left, so a pause resumes it.
-  const noticeLeft = useRef({ id: 0, ms: NOTICE_MS });
-  // The pairs approved or withdrawn in this view. They stay on screen until
-  // the query changes, even when a filter (Uncategorised only) stops listing
-  // them, so the click that undoes it is always in reach.
+  // The rows and pairs changed in this view stay on screen until the query
+  // changes.
   const view = JSON.stringify(query);
-  const [held, setHeld] = useState<Held>({ view, ...NOTHING_HELD });
-  if (held.view !== view) setHeld({ view, ...NOTHING_HELD });
-  const heldByKey = new Map(
-    held.pairs.map((heldPair) => [keyOf(heldPair.pair), heldPair]),
-  );
-  const heldRowIds = new Set(idsOf(held.pairs.map(({ pair }) => pair)));
-  // The rows changed in this view: they stay on screen until the query
-  // changes, even when a filter stops listing them, so the user sees what
-  // they did. `freshIds` are the ones just changed, which flash green.
-  const [kept, setKept] = useState<{ view: string; ids: string[] }>({
-    view,
-    ids: [],
+  const clearSelection = () => setSelected(new Set());
+
+  const url = useLedgerUrl(query, startTransition);
+  // Undo reverses through the two hooks below; it only runs once they exist.
+  const notice = useNotice({
+    onUndo: (undo) =>
+      undo.kind === "rows"
+        ? edits.undo(undo.changes)
+        : review.undoDismiss(undo.pairs),
+    searchRef,
   });
-  if (kept.view !== view) setKept({ view, ids: [] });
-  const [freshIds, setFreshIds] = useState<Set<string>>(new Set());
+  const edits = useRowEdits({
+    page,
+    view,
+    isDetailsOpen: url.isDetailsOpen,
+    categories: initialCategories,
+    transferAccounts: initialTransferAccounts,
+    startTransition,
+    showNotice: notice.show,
+  });
+  const review = usePairReview({
+    page,
+    isShowingHidden: query.showHiddenPairs,
+    view,
+    rows: edits,
+    selected,
+    clearSelection,
+    startTransition,
+    showNotice: notice.show,
+  });
+  const { categories, transferAccounts } = edits;
+  // A view switch: the address changes, the page is not asked for again, and
+  // a note being written stays open through it.
+  const toggleDetailsOpen = () => {
+    url.toggleDetailsOpen();
+    edits.resetCards();
+  };
 
   const { sortColumn, sortDir } = query;
   // The possible-transfers view: rows come in pairs, and the page is pairs.
-  const pairs = page.pairs;
-  const isPairView = pairs !== null;
-  // While pairs are held, the page keeps the pairs it had when the first was.
-  // Under a filter an approved pair no longer matches, the refreshed page
-  // lists the pairs after it instead, moved up. Those wait: were they to join,
-  // Approve all would offer itself again for pairs nobody has looked at, and
-  // its second click would approve them rather than withdraw.
-  const keptOnScreen = new Set(held.onScreen);
-  const listed = (pairs ?? []).filter(
-    (pair) => held.pairs.length === 0 || keptOnScreen.has(keyOf(pair)),
-  );
-  const waiting = (pairs ?? []).length - listed.length;
-  // Each pair on screen with its rows: the page's, plus the held ones it no
-  // longer lists. A pair whose rows are fading out after an action is gone.
-  const rowById = new Map(items.map((row) => [row.id, row]));
-  const shown: ShownPair[] = withHeldPairs(
-    listed,
-    held.pairs.map(({ pair }) => pair),
-  ).flatMap((pair) => {
-    const out = rowById.get(pair.outId);
-    const into = rowById.get(pair.inId);
-    if (!out || !into) return [];
-    // Read off the rows as they are now, not as the page last had them.
-    const { isTaggedElsewhere, ...state } = approvalState(
-      pair,
-      out,
-      into,
-      heldByKey.get(keyOf(pair)) ?? null,
-    );
-    return [{ pair: { ...pair, isTaggedElsewhere }, out, into, ...state }];
-  });
-  const listedKeys = new Set((pairs ?? []).map(keyOf));
-  const heldUnlisted = shown.filter(
-    ({ pair }) => !listedKeys.has(keyOf(pair)),
-  ).length;
+  const isPairView = page.pairs !== null;
   // In the pair view the rows on screen are the shown pairs' rows.
   const rows = isPairView
-    ? shown.flatMap(({ out, into }) => [out, into])
-    : items;
-  // Rows changed in this view that the page no longer lists (they left the
-  // filter): kept where they were, greyed with a tick. The pair view keeps
-  // pairs its own way.
-  const pageIds = new Set(page.items.map((row) => row.id));
-  const keptIds = new Set(kept.ids);
-  const isSettled = (id: string) =>
-    !isPairView && keptIds.has(id) && !pageIds.has(id);
-  const settledCount = rows.filter((row) => isSettled(row.id)).length;
+    ? review.shown.flatMap(({ out, into }) => [out, into])
+    : edits.items;
 
   // One source for both the badge count and the chips, so the number can never
   // claim more or fewer filters than the row beneath it shows. The account
@@ -1122,8 +947,12 @@ export function Ledger({
   // Nets the rows on screen, not every matching row — and says which it is,
   // so a partial sum can never read as a grand total.
   const footer = isPairView
-    ? pairFooter(rows, listed.length + heldUnlisted, page.total + heldUnlisted)
-    : ledgerFooter(rows, page.total + settledCount);
+    ? pairFooter(
+        rows,
+        review.listedCount + review.heldUnlistedCount,
+        page.total + review.heldUnlistedCount,
+      )
+    : ledgerFooter(rows, page.total + edits.settledCount);
   const widths = columnWidths(
     [...rows.map((tx) => tx.amount), footer.net].map((amount) =>
       formatAmount(currency, amount, numberFormat),
@@ -1143,256 +972,22 @@ export function Ledger({
   useEffect(() => {
     if (page === adoptedPage.current) return;
     adoptedPage.current = page;
-    const listed = new Set(page.items.map((row) => row.id));
-    setItems((prev) =>
-      page.pairs === null
-        ? keepRows(prev, page.items, keptIds)
-        : [
-            ...page.items,
-            ...prev.filter(
-              (row) => heldRowIds.has(row.id) && !listed.has(row.id),
-            ),
-          ],
-    );
+    edits.adopt(page, review.heldRowIds);
     setSelected(new Set());
   }, [page]);
-
-  // A notice closes once it has been on screen, unattended, for NOTICE_MS.
-  // Hover or focus pauses it, as it does the countdown bar, rather than
-  // starting it again.
-  useEffect(() => {
-    if (!notice || isNoticeHeld) return;
-    if (noticeLeft.current.id !== notice.id)
-      noticeLeft.current = { id: notice.id, ms: NOTICE_MS };
-    const started = Date.now();
-    const timer = setTimeout(() => setNotice(null), noticeLeft.current.ms);
-    return () => {
-      clearTimeout(timer);
-      if (noticeLeft.current.id === notice.id)
-        noticeLeft.current.ms -= Date.now() - started;
-    };
-  }, [notice, isNoticeHeld]);
-
-  // The changed rows' green fades after a moment.
-  useEffect(() => {
-    if (freshIds.size === 0) return;
-    const timer = setTimeout(() => setFreshIds(new Set()), FRESH_MS);
-    return () => clearTimeout(timer);
-  }, [freshIds]);
-
-  // Ctrl+Z / Cmd+Z undoes while an Undo is offered, but never while the user
-  // is typing: the search box and a note keep the browser's own undo.
-  const undoRef = useRef<() => void>(() => {});
-  useEffect(() => {
-    if (!notice?.undo) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey)
-        return;
-      if (event.key.toLowerCase() !== "z" || isTypingIn(event.target)) return;
-      event.preventDefault();
-      undoRef.current();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [notice]);
-
-  useEffect(() => {
-    setCategories(initialCategories);
-    setTransferAccounts(initialTransferAccounts);
-  }, [initialCategories, initialTransferAccounts]);
-
-  // Keep the search box in step with the URL (e.g. back/forward navigation)
-  // — but never adopt the echo of our own typing.
-  //
-  // `q` is debounced 300ms and then round-trips through the server, so the
-  // `query.search` that comes back is always older than what is in the box by
-  // however long that took. Adopting it deletes every character typed in
-  // between, which reads as the box swallowing your input as you type.
-  // Comparing against what we last asked the URL for tells the two apart: an
-  // echo matches, a back/forward navigation does not.
-  useEffect(() => {
-    if (query.search === sentSearchRef.current) return;
-    sentSearchRef.current = query.search;
-    setSearch(query.search);
-  }, [query.search]);
-
-  // The whole ledger query lives in the URL, so the server renders exactly the
-  // requested page and back/forward + shareable links work. Filter and sort
-  // changes replace the history entry (and reset to page 1); page navigation
-  // pushes so the back button steps through pages.
-  const updateParams = (
-    patch: Record<string, string | null>,
-    mode: "push" | "replace",
-  ) => {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null || value === "") params.delete(key);
-      else params.set(key, value);
-    }
-    const qs = params.toString();
-    startTransition(() => {
-      router[mode](qs ? `/transactions?${qs}` : "/transactions", {
-        scroll: false,
-      });
-    });
-  };
-
-  const runSearch = useDebouncedCallback((value: string) => {
-    // Record what the URL is being asked for, so the sync effect above can
-    // recognise the answer as ours. Trimmed, because that is what is sent.
-    const next = value.trim();
-    sentSearchRef.current = next;
-    updateParams({ q: next || null, page: null }, "replace");
-  }, 300);
-
-  const onSearch = (value: string) => {
-    setSearch(value);
-    runSearch(value);
-  };
-
-  const onSort = (key: SortColumn) => {
-    const dir: SortDir =
-      sortColumn === key && sortDir === "desc" ? "asc" : "desc";
-    // The default order (date desc) keeps a clean URL.
-    if (key === "date" && dir === "desc") {
-      updateParams({ sort: null, dir: null, page: null }, "replace");
-    } else {
-      updateParams({ sort: key, dir, page: null }, "replace");
-    }
-  };
 
   const totalPages = pageCount(
     page.total,
     isPairView ? PAIRS_PER_PAGE : PAGE_SIZE,
   );
 
-  // Lets the held pairs go, which shows the ones waiting behind them. The
-  // selection goes too: it may name rows that are leaving.
-  const showWaiting = () => {
-    setHeld({ view, ...NOTHING_HELD });
-    setSelected(new Set());
-  };
-
   // The pairs waiting on this page are the next ones: they moved up into it
   // as the approved pairs left the filter. Turning the page shows them,
   // rather than passing over them to the page after.
   const goToPage = (n: number) =>
-    waiting > 0 && (n === query.page || n === query.page + 1)
-      ? showWaiting()
-      : updateParams({ page: n <= 1 ? null : String(n) }, "push");
-
-  // Rows that no longer belong on screen fade before they go, so the eye can
-  // follow what a categorise or a delete just did. The server's next render
-  // drops them for good; this only covers the moment in between.
-  const dismissRows = (ids: string[]) => {
-    setLeavingIds((prev) => new Set([...prev, ...ids]));
-    setTimeout(() => {
-      setItems((prev) => prev.filter((t) => !ids.includes(t.id)));
-      setLeavingIds(
-        (prev) => new Set([...prev].filter((id) => !ids.includes(id))),
-      );
-    }, LEAVE_MS);
-  };
-
-  // Records a category change, shows it on the rows and in the corner with
-  // an Undo, and keeps the rows on screen in this view even if the filter
-  // would now drop them. `target` names what the rows became.
-  const changeRows = (ids: string[], after: Categorisation, target: string) => {
-    const chosen = new Set(ids);
-    const touched = items.filter((row) => chosen.has(row.id));
-    if (touched.length === 0) return;
-    const changes = recordChanges(touched, after);
-    tagRows(changes.map(({ id }) => ({ id, ...toTag(after) })));
-    setKept((prev) => ({ view: prev.view, ids: [...prev.ids, ...ids] }));
-    setFreshIds(new Set(ids));
-    showNotice({
-      ...changeNotice(
-        touched.map((row) => row.description),
-        target,
-      ),
-      undo: { kind: "rows", changes },
-    });
-  };
-
-  const categoryName = (categoryId: string | null, from = categories) =>
-    categoryId === null
-      ? "Uncategorised"
-      : (from.find((category) => category.id === categoryId)?.label ??
-        "a category");
-
-  const transferName = (accountId: string, from = transferAccounts) =>
-    `Transfer to ${from.find((account) => account.id === accountId)?.name ?? "another account"}`;
-
-  const onSelect = (transactionId: string, categoryId: string | null) => {
-    changeRows([transactionId], choose(categoryId), categoryName(categoryId));
-    startTransition(async () => {
-      await setTransactionCategory({ transactionId, categoryId });
-    });
-  };
-
-  // Approves a pencilled category, or withdraws an approval so the row goes
-  // back to pencil.
-  const onApprove = (transactionId: string, approved: boolean) => {
-    setItems((prev) =>
-      prev.map((t) =>
-        t.id === transactionId
-          ? { ...t, ...toTag((approved ? approve : withdraw)(fromTag(t))) }
-          : t,
-      ),
-    );
-    startTransition(async () => {
-      await setCategoryApproval({ transactionIds: [transactionId], approved });
-    });
-  };
-
-  const onTransfer = (transactionId: string, accountId: string) => {
-    changeRows(
-      [transactionId],
-      markTransfer(accountId),
-      transferName(accountId),
-    );
-    startTransition(async () => {
-      await setTransactionTransfer({ transactionId, accountId });
-    });
-  };
-
-  // Creating the account or category and tagging the rows is one action, so
-  // the rows change when it answers. Undo puts the rows back and leaves what
-  // was created.
-  const createAccountAndTransferFor = (ids: string[], name: string) => {
-    startTransition(async () => {
-      const created = await createAccountAndTransfer({
-        transactionIds: ids,
-        name,
-      });
-      setTransferAccounts((prev) =>
-        [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
-      );
-      changeRows(ids, markTransfer(created.id), `Transfer to ${created.name}`);
-    });
-  };
-
-  const createAndAssignFor = (ids: string[], input: NewCategoryInput) => {
-    startTransition(async () => {
-      const created = await createAndAssignCategory({
-        transactionIds: ids,
-        ...input,
-      });
-      setCategories((prev) =>
-        [...prev, created].sort(
-          (a, b) =>
-            a.type.localeCompare(b.type) || a.label.localeCompare(b.label),
-        ),
-      );
-      changeRows(ids, choose(created.id), created.label);
-    });
-  };
-
-  const onCreateAccountAndTransfer = (transactionId: string, name: string) =>
-    createAccountAndTransferFor([transactionId], name);
-
-  const onCreateAndAssign = (transactionId: string, input: NewCategoryInput) =>
-    createAndAssignFor([transactionId], input);
+    review.waiting > 0 && (n === query.page || n === query.page + 1)
+      ? review.showWaiting()
+      : url.goToPage(n);
 
   const sortMark = (key: SortColumn) =>
     sortColumn === key ? (sortDir === "desc" ? " ↓" : " ↑") : "";
@@ -1413,121 +1008,6 @@ export function Ledger({
   const toggleAllOnPage = () =>
     setSelected(allOnPageSelected ? new Set() : new Set(rows.map((t) => t.id)));
 
-  // The categorize-select-categorize loop: once a batch is categorised, clear
-  // the search and put the cursor back in it so the next merchant can be
-  // typed straight away.
-  const resetSearchForNextBatch = () => {
-    setSearch("");
-    runSearch("");
-    searchRef.current?.focus();
-  };
-
-  // Applies a category to every selected row, then commits in one server
-  // round-trip.
-  const onBulkCategorise = (categoryId: string | null) => {
-    const ids = Array.from(selected);
-    changeRows(ids, choose(categoryId), categoryName(categoryId));
-    setSelected(new Set());
-    startTransition(async () => {
-      await bulkSetTransactionCategory({ transactionIds: ids, categoryId });
-    });
-    resetSearchForNextBatch();
-  };
-
-  // Tags every selected row as a transfer to `accountId`. Rows that belong to
-  // the target account are left untouched — the server skips them too (a
-  // transfer to itself is meaningless).
-  const onBulkTransfer = (accountId: string) => {
-    const ids = items
-      .filter((t) => selected.has(t.id) && t.accountId !== accountId)
-      .map((t) => t.id);
-    changeRows(ids, markTransfer(accountId), transferName(accountId));
-    setSelected(new Set());
-    if (ids.length > 0) {
-      startTransition(async () => {
-        await bulkSetTransactionTransfer({ transactionIds: ids, accountId });
-      });
-    }
-    resetSearchForNextBatch();
-  };
-
-  // Bulk mirrors of the combobox's create affordances: one action creates the
-  // category/account and tags the whole selection.
-  const onBulkCreateAndAssign = (input: NewCategoryInput) => {
-    createAndAssignFor(Array.from(selected), input);
-    setSelected(new Set());
-    resetSearchForNextBatch();
-  };
-
-  const onBulkCreateAccountAndTransfer = (name: string) => {
-    createAccountAndTransferFor(Array.from(selected), name);
-    setSelected(new Set());
-    resetSearchForNextBatch();
-  };
-
-  const isExpanded = (id: string) =>
-    isDetailsOpen ? !foldedIds.has(id) : expandedId === id;
-
-  // A card opens read-only, so folding one away, or opening another with the
-  // pill off, also closes the editor in it.
-  const toggleExpanded = (tx: LedgerTransaction) => {
-    if (isDetailsOpen) {
-      setFoldedIds((prev) => {
-        const next = new Set(prev);
-        if (next.has(tx.id)) next.delete(tx.id);
-        else next.add(tx.id);
-        return next;
-      });
-      if (editingId === tx.id) setEditingId(null);
-      return;
-    }
-    setExpandedId(expandedId === tx.id ? null : tx.id);
-    setEditingId(null);
-  };
-
-  // A view switch, so it rewrites the address without asking the server for
-  // the page again. A note being written stays open through it.
-  const toggleDetailsOpen = () => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (isDetailsOpen) params.delete("details");
-    else params.set("details", "1");
-    const qs = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      qs ? `/transactions?${qs}` : "/transactions",
-    );
-    setFoldedIds(new Set());
-    setExpandedId(editingId);
-  };
-
-  const startEditing = (tx: LedgerTransaction) => {
-    setEditingId(tx.id);
-    setNoteDraft(tx.note ?? "");
-  };
-
-  const saveNote = (transactionId: string) => {
-    const note = noteDraft.trim();
-    setItems((prev) =>
-      prev.map((t) =>
-        t.id === transactionId ? { ...t, note: note || null } : t,
-      ),
-    );
-    setEditingId(null);
-    startTransition(async () => {
-      await setTransactionNote({ transactionId, note });
-    });
-  };
-
-  // Pairs whose both rows are ticked: a pair is ticked as one, so this is
-  // every pair the selection touches.
-  const tickedPairs = shown.filter(
-    ({ pair }) => selected.has(pair.outId) && selected.has(pair.inId),
-  );
-  const selectedPairs: PairIds[] = tickedPairs.map(
-    ({ pair: { outId, inId } }) => ({ outId, inId }),
-  );
-
   const togglePair = (pair: LedgerPair) =>
     setSelected((prev) => {
       const next = new Set(prev);
@@ -1539,286 +1019,55 @@ export function Ledger({
       return next;
     });
 
-  // Sets the category cell of the rows named, leaving the rest as they are.
-  const tagRows = (tags: TaggedRow[]) => {
-    const byId = new Map(tags.map((tag) => [tag.id, tag]));
-    setItems((prev) =>
-      prev.map((row) => {
-        const tag = byId.get(row.id);
-        return tag ? { ...row, ...tag } : row;
-      }),
-    );
-  };
-
-  // Keeps pairs on screen from here on, each remembering whether it had a
-  // warning as it stood when its button was pressed. The first pair held
-  // also fixes the page: see `listed`.
-  const hold = (chosen: ShownPair[]) =>
-    setHeld((prev) => {
-      const pressed = new Map(
-        chosen.map((entry) => [keyOf(entry.pair), entry]),
-      );
-      const known = new Set(prev.pairs.map(({ pair }) => keyOf(pair)));
-      return {
-        view: prev.view,
-        onScreen:
-          prev.pairs.length === 0
-            ? shown.map(({ pair }) => keyOf(pair))
-            : prev.onScreen,
-        pairs: [
-          ...prev.pairs.map((heldPair) => {
-            const entry = pressed.get(keyOf(heldPair.pair));
-            return entry
-              ? { ...heldPair, isEligible: entry.isEligible }
-              : heldPair;
-          }),
-          ...chosen
-            .filter(({ pair }) => !known.has(keyOf(pair)))
-            .map(({ pair, isEligible }) => ({
-              pair,
-              marked: null,
-              isEligible,
-            })),
-        ],
-      };
-    });
-
-  // Applies an action's answer to the held pairs; null lets one go. An answer
-  // that arrives after the user moved on finds that view's pairs gone.
-  const updateHeld = (change: (pair: HeldPair) => HeldPair | null) =>
-    setHeld((prev) =>
-      prev.view === view
-        ? { ...prev, pairs: prev.pairs.flatMap((pair) => change(pair) ?? []) }
-        : prev,
-    );
-
-  // Marks each pair as a transfer, each row to the other row's account, and
-  // keeps it on screen. The rows change when the server answers, not before:
-  // they never show a transfer that was not stored. `from` is the button
-  // pressed, if it was an approval button; `left` is the warned pairs Approve
-  // all passed over, for the notice.
-  const onApprovePairs = (
-    chosen: ShownPair[],
-    from: string | null,
-    left = 0,
-  ) => {
-    const sent = chosen.slice(0, MAX_PAIRS_PER_ACTION);
-    if (isApproving || sent.length === 0) return;
-    hold(sent);
-    setSaving(from);
-    startApproving(async () => {
-      const { marked, skipped } = await markPairsAsTransfer({
-        pairs: sent.map(({ pair: { outId, inId } }) => ({ outId, inId })),
-      });
-      const before = new Map(marked.map((pair) => [keyOf(pair), pair]));
-      tagRows(
-        sent.flatMap(({ pair, out, into }) =>
-          before.has(keyOf(pair)) ? transferTags(out, into) : [],
-        ),
-      );
-      // A pair the server would not mark is not kept: the refreshed page
-      // decides whether it is still listed.
-      const asked = new Set(sent.map(({ pair }) => keyOf(pair)));
-      updateHeld((heldPair) => {
-        const key = keyOf(heldPair.pair);
-        if (!asked.has(key)) return heldPair;
-        const was = before.get(key);
-        return was ? { ...heldPair, marked: was } : null;
-      });
-      setSaving(null);
-      showNotice({
-        text: approveNotice(marked.length, left, skipped),
-        undo: null,
-      });
-    });
-  };
-
-  // Withdraws an approval: each row goes back to what the server said it held
-  // when this view approved the pair, or to uncategorised for a pair marked
-  // before this visit.
-  const onWithdrawPairs = (chosen: ShownPair[], from: string) => {
-    const kept = chosen.slice(0, MAX_PAIRS_PER_ACTION);
-    if (isApproving || kept.length === 0) return;
-    const remembered = new Map(
-      held.pairs.map(({ pair, marked }) => [keyOf(pair), marked]),
-    );
-    const sent = kept.map(
-      ({ pair: { outId, inId } }) =>
-        remembered.get(pairKey(outId, inId)) ?? {
-          outId,
-          inId,
-          outBefore: UNTAGGED,
-          inBefore: UNTAGGED,
-        },
-    );
-    hold(kept);
-    setSaving(from);
-    startApproving(async () => {
-      const { skipped } = await unmarkPairsAsTransfer({ pairs: sent });
-      const leftAlone = new Set(skipped.map(keyOf));
-      const restored = sent.filter((pair) => !leftAlone.has(keyOf(pair)));
-      tagRows(restored.flatMap(beforeTags));
-      const putBack = new Set(restored.map(keyOf));
-      updateHeld((heldPair) =>
-        putBack.has(keyOf(heldPair.pair))
-          ? { ...heldPair, marked: null }
-          : heldPair,
-      );
-      setSaving(null);
-      // A pair with nothing remembered went to uncategorised, not "back".
-      const asTheyWere = restored.filter((pair) =>
-        remembered.get(keyOf(pair)),
-      ).length;
-      showNotice({
-        text: withdrawNotice(
-          asTheyWere,
-          restored.length - asTheyWere,
-          skipped.length,
-        ),
-        undo: null,
-      });
-    });
-  };
-
-  const onMarkPairs = () => {
-    if (isApproving) return;
-    onApprovePairs(
-      tickedPairs.filter(({ isApproved }) => !isApproved),
-      null,
-    );
+  // The categorize-select-categorize loop: a change applies to every selected
+  // row, then the search clears and the cursor goes back in it so the next
+  // merchant can be typed straight away.
+  const onSelection = (edit: (ids: string[]) => void) => {
+    edit(Array.from(selected));
     setSelected(new Set());
+    url.clearSearch();
+    searchRef.current?.focus();
   };
 
-  const showNotice = (next: Notice) => {
-    noticeCount.current += 1;
-    setNoticeHeld(false);
-    setNotice({ ...next, id: noticeCount.current });
-  };
+  const onBulkCategorise = (categoryId: string | null) =>
+    onSelection((ids) => edits.categoriseAll(ids, categoryId));
 
-  // The chosen pairs' rows fade while their action runs. Once it answers, the
-  // pairs it acted on leave the list and the rest come back: a pair the
-  // server did not store must not stay hidden with nothing behind it.
-  const fadePairs = (chosen: PairIds[]) =>
-    setLeavingIds((prev) => new Set([...prev, ...idsOf(chosen)]));
+  const onBulkTransfer = (accountId: string) =>
+    onSelection((ids) => edits.transferAll(ids, accountId));
 
-  const settlePairs = (chosen: PairIds[], stayed: PairIds[]) => {
-    const stays = new Set(idsOf(stayed));
-    const faded = new Set(idsOf(chosen));
-    setItems((prev) => prev.filter((t) => !faded.has(t.id) || stays.has(t.id)));
-    setLeavingIds((prev) => new Set([...prev].filter((id) => !faded.has(id))));
-  };
+  const onBulkCreateAndAssign = (input: NewCategoryInput) =>
+    onSelection((ids) => edits.createCategory(ids, input));
 
-  // "Not a transfer" hides the pairs (with an Undo); "Unhide" brings hidden
-  // ones back. Either way they leave this view.
-  const onDismissPairs = () => {
-    const chosen = selectedPairs;
-    fadePairs(chosen);
-    setSelected(new Set());
-    startTransition(async () => {
-      const outcome = await dismissPairs({ pairs: chosen });
-      if (!outcome.ok) {
-        settlePairs(chosen, chosen);
-        showNotice({ text: outcome.reason, undo: null });
-        return;
-      }
-      settlePairs(chosen, outcome.skipped);
-      const isSkipped = (pair: PairIds) =>
-        outcome.skipped.some(
-          (s) => s.outId === pair.outId && s.inId === pair.inId,
-        );
-      const hidden = chosen.filter((pair) => !isSkipped(pair));
-      showNotice({
-        text: dismissNotice(hidden.length, outcome.skipped.length),
-        undo: hidden.length > 0 ? { kind: "pairs", pairs: hidden } : null,
-      });
-    });
-  };
-
-  const onUnhidePairs = () => {
-    const chosen = selectedPairs;
-    fadePairs(chosen);
-    setSelected(new Set());
-    startTransition(async () => {
-      await unhidePairs({ pairs: chosen });
-      settlePairs(chosen, []);
-    });
-  };
-
-  // Closing the notice from one of its buttons would drop focus to the page.
-  // It goes to the category box of the first changed row still on screen,
-  // else the search box. Ctrl+Z from elsewhere leaves focus where it is.
-  const returnFocus = (rowIds: string[]) => {
-    if (!toastRef.current?.contains(document.activeElement)) return;
-    const categoryBox = rowIds
-      .map((id) =>
-        document.querySelector<HTMLElement>(
-          `tr[data-row-id="${id}"] [data-category-cell] button`,
-        ),
-      )
-      .find((box) => box !== null);
-    (categoryBox ?? searchRef.current)?.focus();
-  };
-
-  // Undo: unhides the pairs "Not a transfer" hid, or puts back the rows a
-  // category change touched. Rows change when the server answers, not
-  // before: a row changed since keeps its newer change, and the notice says
-  // how many did.
-  const onUndo = () => {
-    const undo = notice?.undo;
-    if (!undo) return;
-    returnFocus(
-      undo.kind === "rows"
-        ? undo.changes.map(({ id }) => id)
-        : undo.pairs.flatMap(({ outId, inId }) => [outId, inId]),
-    );
-    setNotice(null);
-    setNoticeHeld(false);
-    if (undo.kind === "pairs") {
-      startTransition(async () => {
-        await unhidePairs({ pairs: undo.pairs });
-      });
-      return;
-    }
-    startTransition(async () => {
-      const { restored, skipped } = await restoreRows({ rows: undo.changes });
-      tagRows(restoredTags(undo.changes, restored));
-      showNotice({
-        text: undoNotice(restored.length, skipped.length),
-        undo: null,
-      });
-    });
-  };
-  undoRef.current = onUndo;
-
-  // Keep: accepts the change and closes the notice now rather than at the end
-  // of its countdown.
-  const onKeep = () => {
-    const undo = notice?.undo;
-    if (undo?.kind === "rows") returnFocus(undo.changes.map(({ id }) => id));
-    setNotice(null);
-    setNoticeHeld(false);
-  };
+  const onBulkCreateAccountAndTransfer = (name: string) =>
+    onSelection((ids) => edits.createAccount(ids, name));
 
   const pairActions =
-    selectedPairs.length === 0 ? null : query.showHiddenPairs ? (
-      <Button type="button" onClick={onUnhidePairs}>
+    review.selectedPairs.length === 0 ? null : query.showHiddenPairs ? (
+      <Button type="button" onClick={review.unhideSelected}>
         Unhide
       </Button>
     ) : (
       <>
         {/* Waits like the approval buttons: it is the same action. */}
-        <Button type="button" onClick={onMarkPairs} aria-disabled={isApproving}>
+        <Button
+          type="button"
+          onClick={review.markSelected}
+          aria-disabled={review.isApproving}
+        >
           Mark as transfer
         </Button>
-        <Button variant="outline" type="button" onClick={onDismissPairs}>
+        <Button
+          variant="outline"
+          type="button"
+          onClick={review.dismissSelected}
+        >
           Not a transfer
         </Button>
       </>
     );
 
   // The page's Approve all: every pair without a warning, then the way back.
-  const offer =
-    isPairView && !query.showHiddenPairs ? approveAllOffer(shown) : null;
+  const { offer } = review;
   const approveAll = offer ? (
     <Approval
       type="button"
@@ -1826,24 +1075,15 @@ export function Ledger({
       aria-pressed={offer.action === "withdraw"}
       // One name whichever way it reads, like the toggles beside the rows.
       aria-label="Approve all possible transfers on this page"
-      aria-disabled={isApproving}
+      aria-disabled={review.isApproving}
       title={
         offer.action === "withdraw"
           ? "Approved. Click to undo."
           : "Marks every pair on this page as a transfer, except pairs with a warning."
       }
-      onClick={() =>
-        offer.action === "withdraw"
-          ? onWithdrawPairs(offer.pairs, ALL)
-          : onApprovePairs(
-              offer.pairs,
-              ALL,
-              shown.filter((pair) => !pair.isEligible && !pair.isApproved)
-                .length,
-            )
-      }
+      onClick={review.approveAll}
     >
-      {isApproving && saving === ALL
+      {review.isSavingAll
         ? savingLabel(offer.action === "withdraw")
         : offer.action === "withdraw"
           ? "✓ All approved"
@@ -1870,10 +1110,10 @@ export function Ledger({
     <Fragment key={tx.id}>
       <Row
         data-row-id={tx.id}
-        $leaving={leavingIds.has(tx.id)}
-        $isOpen={hasDetails(tx, inPair) && isExpanded(tx.id)}
-        $isFresh={freshIds.has(tx.id)}
-        $isSettled={isSettled(tx.id)}
+        $leaving={edits.isLeaving(tx.id)}
+        $isOpen={hasDetails(tx, inPair) && edits.isExpanded(tx.id)}
+        $isFresh={edits.isFresh(tx.id)}
+        $isSettled={edits.isSettled(tx.id)}
         onClick={() => (inPair ? togglePair(inPair) : toggleRow(tx.id))}
       >
         <TdCheck>
@@ -1891,13 +1131,13 @@ export function Ledger({
         <TdNowrap>{shortDate(tx.date, today)}</TdNowrap>
         <Td>{tx.description}</Td>
         <TdNowrap title={tx.accountName}>{tx.accountName}</TdNowrap>
-        <Amount $negative={tx.amount < 0} $isSettled={isSettled(tx.id)}>
+        <Amount $negative={tx.amount < 0} $isSettled={edits.isSettled(tx.id)}>
           {formatAmount(currency, tx.amount, numberFormat)}
         </Amount>
         <Td onClick={(e) => e.stopPropagation()}>
           <CategoryCell
             data-category-cell
-            $isSettled={isSettled(tx.id)}
+            $isSettled={edits.isSettled(tx.id)}
             $pencilled={
               suggestion !== null ||
               (tx.categoryId !== null && !tx.isCategoryConfirmed)
@@ -1942,22 +1182,22 @@ export function Ledger({
               onSelect={(categoryId) =>
                 selected.has(tx.id)
                   ? onBulkCategorise(categoryId)
-                  : onSelect(tx.id, categoryId)
+                  : edits.categorise(tx.id, categoryId)
               }
               onCreate={(input) =>
                 selected.has(tx.id)
                   ? onBulkCreateAndAssign(input)
-                  : onCreateAndAssign(tx.id, input)
+                  : edits.createCategory([tx.id], input)
               }
               onTransfer={(accountId) =>
                 selected.has(tx.id)
                   ? onBulkTransfer(accountId)
-                  : onTransfer(tx.id, accountId)
+                  : edits.transfer(tx.id, accountId)
               }
               onCreateAccount={(name) =>
                 selected.has(tx.id)
                   ? onBulkCreateAccountAndTransfer(name)
-                  : onCreateAccountAndTransfer(tx.id, name)
+                  : edits.createAccount([tx.id], name)
               }
             />
             {tx.categoryId !== null && (
@@ -1973,7 +1213,7 @@ export function Ledger({
                       ? "Suggested by AI. Approve it if it's right."
                       : "Suggested from your history. Approve it if it's right."
                 }
-                onClick={() => onApprove(tx.id, !tx.isCategoryConfirmed)}
+                onClick={() => edits.approve(tx.id, !tx.isCategoryConfirmed)}
               >
                 {tx.isCategoryConfirmed ? "✓ Approved" : "Approve"}
               </Approval>
@@ -1985,11 +1225,11 @@ export function Ledger({
             <NoteToggle
               type="button"
               $has={hasNote(tx, inPair) || Boolean(tx.extra)}
-              aria-expanded={isExpanded(tx.id)}
+              aria-expanded={edits.isExpanded(tx.id)}
               aria-label={
                 hasNote(tx, inPair) ? "Details, with a note" : undefined
               }
-              onClick={() => toggleExpanded(tx)}
+              onClick={() => edits.toggleDetails(tx)}
             >
               Details
               {hasNote(tx, inPair) ? <span aria-hidden="true"> ●</span> : null}
@@ -1997,7 +1237,7 @@ export function Ledger({
           ) : null}
         </Td>
       </Row>
-      {hasDetails(tx, inPair) && isExpanded(tx.id) && (
+      {hasDetails(tx, inPair) && edits.isExpanded(tx.id) && (
         <DetailRow>
           <DetailSpacer colSpan={2} />
           <DetailTd colSpan={5}>
@@ -2005,28 +1245,28 @@ export function Ledger({
               {tx.extra ? <ExtraColumns extra={tx.extra} /> : null}
               {/* Said once on the card opened on its own; on every card at
                   once it would repeat down the page. */}
-              {tx.extra && !isDetailsOpen ? (
+              {tx.extra && !url.isDetailsOpen ? (
                 <DetailHint>
                   Showing only the columns ticked under “Also keep” when this
                   statement was imported.
                 </DetailHint>
               ) : null}
-              {inPair ? null : editingId === tx.id ? (
+              {inPair ? null : edits.editingId === tx.id ? (
                 <NoteRow>
                   <NoteArea
-                    value={noteDraft}
-                    onChange={(e) => setNoteDraft(e.target.value)}
+                    value={edits.noteDraft}
+                    onChange={(e) => edits.setNoteDraft(e.target.value)}
                     placeholder="Add a note…"
                     aria-label={`Note for ${tx.description}`}
                   />
                   <Button
                     variant="outline"
                     type="button"
-                    onClick={() => setEditingId(null)}
+                    onClick={edits.cancelEditing}
                   >
                     Cancel
                   </Button>
-                  <Button type="button" onClick={() => saveNote(tx.id)}>
+                  <Button type="button" onClick={() => edits.saveNote(tx.id)}>
                     Save
                   </Button>
                 </NoteRow>
@@ -2037,7 +1277,7 @@ export function Ledger({
                     variant="text"
                     type="button"
                     aria-label={`${tx.note ? "Edit" : "Add"} note for ${tx.description}`}
-                    onClick={() => startEditing(tx)}
+                    onClick={() => edits.startEditing(tx)}
                   >
                     {tx.note ? "Edit note" : "Add note"}
                   </NoteAction>
@@ -2051,13 +1291,9 @@ export function Ledger({
   );
 
   const onBulkDelete = () => {
-    const ids = Array.from(selected);
-    dismissRows(ids);
+    edits.remove(Array.from(selected));
     setSelected(new Set());
     setConfirmDelete(false);
-    startTransition(async () => {
-      await bulkDeleteTransactions({ transactionIds: ids });
-    });
   };
 
   return (
@@ -2065,18 +1301,14 @@ export function Ledger({
       <SectionHead>Review transactions</SectionHead>
 
       <LedgerControls
-        search={search}
+        search={url.search}
         searchRef={searchRef}
-        onSearch={onSearch}
+        onSearch={url.setSearch}
         chips={chips}
-        onClearFilter={(chip) =>
-          updateParams({ ...chip.clear, page: null }, "replace")
-        }
+        onClearFilter={(chip) => url.filter(chip.clear)}
         onOpenFilters={() => setFiltersOpen(true)}
         quickFilters={quickFilters}
-        onToggleQuickFilter={(key) =>
-          updateParams(quickFilterPatch(key, query), "replace")
-        }
+        onToggleQuickFilter={url.toggleQuickFilter}
         selectedCount={selected.size}
         onClearSelection={() => setSelected(new Set())}
         onDelete={() => setConfirmDelete(true)}
@@ -2086,7 +1318,7 @@ export function Ledger({
           isPairView && !query.showHiddenPairs ? approveAll : reviewAction
         }
         selectionActions={pairActions}
-        isDetailsOpen={isDetailsOpen}
+        isDetailsOpen={url.isDetailsOpen}
         onToggleDetails={toggleDetailsOpen}
         categorizer={
           <CategoryCombobox
@@ -2123,7 +1355,7 @@ export function Ledger({
         onClose={() => setFiltersOpen(false)}
         onApply={(params) => {
           setFiltersOpen(false);
-          updateParams({ ...params, page: null }, "replace");
+          url.filter(params);
         }}
       />
 
@@ -2135,9 +1367,9 @@ export function Ledger({
               transactions are gone". */}
           {query.showHiddenPairs ? (
             "No hidden pairs."
-          ) : isPairView && !search && !isNarrowed ? (
+          ) : isPairView && !url.search && !isNarrowed ? (
             "No possible transfers: no two rows in different accounts cancel each other out."
-          ) : search || isNarrowed ? (
+          ) : url.search || isNarrowed ? (
             "No transactions match."
           ) : (
             <>
@@ -2172,7 +1404,7 @@ export function Ledger({
                     $align={col.align}
                     // Pairs keep their own order (newest first), so the
                     // columns do not sort in that view.
-                    onClick={isPairView ? undefined : () => onSort(col.key)}
+                    onClick={isPairView ? undefined : () => url.sortBy(col.key)}
                   >
                     {col.label}
                     {isPairView ? null : sortMark(col.key)}
@@ -2182,7 +1414,7 @@ export function Ledger({
               </tr>
             </thead>
             {isPairView ? (
-              shown.map((entry) => {
+              review.shown.map((entry) => {
                 const { pair, out, into, isApproved } = entry;
                 const isTicked = selected.has(out.id) && selected.has(into.id);
                 const label = pairLabel(pair);
@@ -2215,16 +1447,14 @@ export function Ledger({
                                 ? "Approved. Click to undo."
                                 : "Marks both rows as a transfer between these two accounts."
                             }
-                            aria-disabled={isApproving}
+                            aria-disabled={review.isApproving}
                             onClick={(e) => {
                               // The line's own click ticks the pair.
                               e.stopPropagation();
-                              if (isApproved)
-                                onWithdrawPairs([entry], keyOf(pair));
-                              else onApprovePairs([entry], keyOf(pair));
+                              review.toggleApproval(entry);
                             }}
                           >
-                            {isApproving && saving === keyOf(pair)
+                            {review.isSavingPair(pair)
                               ? savingLabel(isApproved)
                               : isApproved
                                 ? "✓ Approved"
@@ -2239,7 +1469,9 @@ export function Ledger({
                 );
               })
             ) : (
-              <tbody>{items.map((tx) => renderRow(tx, null, null))}</tbody>
+              <tbody>
+                {edits.items.map((tx) => renderRow(tx, null, null))}
+              </tbody>
             )}
             <tfoot>
               <tr>
@@ -2258,7 +1490,7 @@ export function Ledger({
         </TableScroll>
       )}
 
-      {(totalPages > 1 || waiting > 0) && (
+      {(totalPages > 1 || review.waiting > 0) && (
         <Pagination aria-label="Ledger pages">
           <PageButton
             type="button"
@@ -2287,7 +1519,9 @@ export function Ledger({
           )}
           <PageButton
             type="button"
-            disabled={(query.page >= totalPages && waiting === 0) || pending}
+            disabled={
+              (query.page >= totalPages && review.waiting === 0) || pending
+            }
             onClick={() => goToPage(query.page + 1)}
             aria-label="Next page"
           >
@@ -2298,51 +1532,54 @@ export function Ledger({
 
       <NoticeRegion>
         <Toast
-          ref={toastRef}
+          ref={notice.toastRef}
           data-ledger-notice
-          $isOpen={notice !== null}
-          onMouseEnter={() => setNoticeHeld(true)}
-          onMouseLeave={() => setNoticeHeld(false)}
-          onFocus={() => setNoticeHeld(true)}
-          onBlur={() => setNoticeHeld(false)}
+          $isOpen={notice.current !== null}
+          {...notice.holdHandlers}
         >
           <ToastLine>
             {/* The live region holds the message alone, so the buttons
                 beside it are not read out with it. Each notice is a new
                 element in it, so a repeated sentence is announced again. */}
             <ToastText role="status" aria-live="polite">
-              {notice ? (
-                <span key={notice.id}>
-                  {notice.lead ? <strong>{notice.lead}</strong> : null}
-                  {notice.lead ? " " : null}
-                  {notice.text}
+              {notice.current ? (
+                <span key={notice.current.id}>
+                  {notice.current.lead ? (
+                    <strong>{notice.current.lead}</strong>
+                  ) : null}
+                  {notice.current.lead ? " " : null}
+                  {notice.current.text}
                 </span>
               ) : null}
             </ToastText>
-            {notice?.undo ? (
+            {notice.current?.undo ? (
               <ToastButton
                 variant="outline"
                 type="button"
-                onClick={onUndo}
+                onClick={notice.undo}
                 aria-keyshortcuts="Control+Z Meta+Z"
               >
                 Undo
               </ToastButton>
             ) : null}
-            {notice?.undo && notice.keepLabel ? (
+            {notice.current?.undo && notice.current.keepLabel ? (
               <ToastButton
                 variant="text"
                 type="button"
-                onClick={onKeep}
-                aria-label={notice.keepLabel}
+                onClick={notice.keep}
+                aria-label={notice.current.keepLabel}
               >
                 Keep
               </ToastButton>
             ) : null}
           </ToastLine>
-          {notice?.undo ? (
+          {notice.current?.undo ? (
             <>
-              <Countdown key={notice.id} aria-hidden $isPaused={isNoticeHeld} />
+              <Countdown
+                key={notice.current.id}
+                aria-hidden
+                $isPaused={notice.isHeld}
+              />
               <KeyHint aria-hidden>
                 <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Z</kbd> also undoes
               </KeyHint>

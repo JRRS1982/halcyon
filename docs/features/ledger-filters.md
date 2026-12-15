@@ -311,6 +311,8 @@ tab-hunt away. One click sends at most `MAX_PAIRS_PER_ACTION` (250) pairs.
 | [`src/lib/transactions/dateRanges.ts`](../../src/lib/transactions/dateRanges.ts) | the one-tap presets, on an injected `today` |
 | [`src/app/(app)/transactions/FilterDrawer.tsx`](../../src/app/(app)/transactions/FilterDrawer.tsx) | the drawer, on the shared `Drawer` chrome |
 | [`src/app/(app)/transactions/Ledger.tsx`](../../src/app/(app)/transactions/Ledger.tsx) | the button, badge and chip row |
+| [`src/app/(app)/transactions/useLedgerUrl.ts`](../../src/app/(app)/transactions/useLedgerUrl.ts) | the query in the URL (search, filters, sort and page) and the Details pill |
+| [`src/app/(app)/transactions/usePairReview.ts`](../../src/app/(app)/transactions/usePairReview.ts) | the pair actions, and the held pairs that stay on screen |
 
 The drawer's account picker reads the **full** active-account list, not the
 importable subset (`canImportTransactions`) used by the import picker and
