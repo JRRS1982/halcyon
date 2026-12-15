@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "next dev -p 3210",
+    "prototype:expand-details": "bash scripts/prototype-expand-details/run.sh",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "biome check .",

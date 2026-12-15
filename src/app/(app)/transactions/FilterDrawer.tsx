@@ -80,6 +80,13 @@ const PresetButton = styled.button`
   ${hoverFill}
 `;
 
+const DrawerHint = styled.p`
+  margin: 0;
+  font-family: ${({ theme }) => theme.typography.bodyMd.family};
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.dim};
+`;
+
 type Account = { id: string; name: string };
 
 export function FilterDrawer({
@@ -90,6 +97,7 @@ export function FilterDrawer({
   transfersEnabled,
   onClose,
   onApply,
+  keptColumns,
 }: {
   open: boolean;
   query: LedgerUrlQuery;
@@ -99,6 +107,9 @@ export function FilterDrawer({
   transfersEnabled: boolean;
   onClose: () => void;
   onApply: (params: Record<string, string | null>) => void;
+  /** PROTOTYPE (expand details, variant 3): the kept statement columns on
+   *  this page and which are ticked to show as table columns. */
+  keptColumns?: { names: string[]; ticked: string[] };
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftFrom(query));
   const uncategorizedId = useId();
@@ -119,6 +130,22 @@ export function FilterDrawer({
   useEffect(() => {
     if (open) setDraft(draftFrom(queryRef.current));
   }, [open]);
+
+  const keptRef = useRef(keptColumns);
+  keptRef.current = keptColumns;
+  const [tickedColumns, setTickedColumns] = useState<string[]>([]);
+  useEffect(() => {
+    if (open) setTickedColumns(keptRef.current?.ticked ?? []);
+  }, [open]);
+  // All ticked is the default and leaves the URL alone; none ticked is said.
+  const colsParam = (): Record<string, string | null> => {
+    if (!keptColumns) return {};
+    if (tickedColumns.length === keptColumns.names.length)
+      return { cols: null };
+    return {
+      cols: tickedColumns.length > 0 ? tickedColumns.join(",") : "none",
+    };
+  };
 
   const set = (patch: Partial<Draft>) =>
     setDraft((prev) => ({ ...prev, ...patch }));
@@ -142,7 +169,10 @@ export function FilterDrawer({
           >
             Clear all
           </Button>
-          <Button type="button" onClick={() => onApply(paramsFrom(draft))}>
+          <Button
+            type="button"
+            onClick={() => onApply({ ...paramsFrom(draft), ...colsParam() })}
+          >
             Apply
           </Button>
         </>
@@ -285,6 +315,38 @@ export function FilterDrawer({
           </Field>
         </Pair>
       </DrawerSection>
+
+      {keptColumns ? (
+        <DrawerSection title="Columns" defaultOpen>
+          {keptColumns.names.length === 0 ? (
+            <DrawerHint>
+              No statement columns were kept with these transactions.
+            </DrawerHint>
+          ) : (
+            keptColumns.names.map((name) => (
+              <Field key={name} label={name} htmlFor={`kept-column-${name}`}>
+                <Checkbox
+                  id={`kept-column-${name}`}
+                  checked={tickedColumns.includes(name)}
+                  onChange={(e) =>
+                    setTickedColumns((prev) =>
+                      e.target.checked
+                        ? keptColumns.names.filter(
+                            (n) => n === name || prev.includes(n),
+                          )
+                        : prev.filter((n) => n !== name),
+                    )
+                  }
+                />
+              </Field>
+            ))
+          )}
+          <DrawerHint>
+            Ticked columns show in the table while Details is on. They come from
+            “Also keep” when a statement was imported.
+          </DrawerHint>
+        </DrawerSection>
+      ) : null}
     </Drawer>
   );
 }

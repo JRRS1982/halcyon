@@ -250,6 +250,7 @@ export function LedgerControls({
   reviewAction,
   selectionActions,
   categorizer,
+  detailsToggle,
 }: {
   search: string;
   searchRef: RefObject<HTMLInputElement | null>;
@@ -272,12 +273,16 @@ export function LedgerControls({
   selectionActions?: ReactNode;
   /** The bulk CategoryCombobox, rendered into the search box's slot. */
   categorizer: ReactNode;
+  /** PROTOTYPE (expand details): the Details chip at the end of the strip. */
+  detailsToggle?: { isPressed: boolean; onToggle: () => void };
 }) {
   const hasSelection = selectedCount > 0;
   // A lit pill is the only sign its filter is on, so the strip steps aside for
   // a selection only when none is lit.
   const isStripHidden =
-    hasSelection && !quickFilters.some((filter) => filter.isPressed);
+    hasSelection &&
+    !quickFilters.some((filter) => filter.isPressed) &&
+    !detailsToggle?.isPressed;
 
   const stripRef = useRef<HTMLDivElement>(null);
   const litKeys = quickFilters
@@ -364,6 +369,16 @@ export function LedgerControls({
             <PillCount aria-hidden="true">{filter.countLabel}</PillCount>
           </Pill>
         ))}
+        {detailsToggle ? (
+          <Pill
+            type="button"
+            aria-pressed={detailsToggle.isPressed}
+            onClick={detailsToggle.onToggle}
+          >
+            {detailsToggle.isPressed ? <span aria-hidden="true">✓</span> : null}
+            Details
+          </Pill>
+        ) : null}
       </Strip>
 
       {chips.length > 0 && (

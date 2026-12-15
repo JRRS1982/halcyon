@@ -106,6 +106,16 @@ import {
 } from "./actions";
 import { CategoryCombobox, type NewCategoryInput } from "./CategoryCombobox";
 import { DetailCard } from "./DetailCard";
+import {
+  DetailsLine,
+  ExpandDetailsSwitcher,
+  hasDetails,
+  keptColumnNames,
+  NoteText,
+  pickColumns,
+  shownColumns,
+  useExpandDetails,
+} from "./ExpandDetails.prototype";
 import { ExtraColumns } from "./ExtraColumns";
 import { FilterDrawer } from "./FilterDrawer";
 import { LedgerControls } from "./LedgerControls";
@@ -158,7 +168,9 @@ const TotalAmount = styled(TotalCell)`
 // Seven columns (select, date, description, account, amount, category, note)
 // cannot compress into a phone viewport without becoming unreadable, so below
 // desktop the ledger keeps its width and pans inside this scroller.
-const TableScroll = styled.div`
+const TableScroll = styled.div<{ $isPanning?: boolean }>`
+  /* PROTOTYPE (expand details, variant 3): kept columns overflow a desktop. */
+  ${({ $isPanning }) => $isPanning && "overflow-x: auto;"}
   @media (max-width: 991px) {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -173,9 +185,14 @@ const TableScroll = styled.div`
 // ignores spanning cells entirely: the columns are whatever the colgroup says,
 // open or closed. The mobile floor rises with it, because fixed columns no
 // longer compress to fit and description needs room left over inside it.
-const Table = styled.table`
+const Table = styled.table<{ $minWidth?: number }>`
   width: 100%;
   table-layout: fixed;
+  /* PROTOTYPE (expand details, variant 3): room for the kept columns. */
+  ${({ $minWidth }) =>
+    $minWidth
+      ? `@media (min-width: 768px) { min-width: ${$minWidth}px !important; }`
+      : ""}
   border-collapse: collapse;
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
   font-size: 14px;
@@ -394,15 +411,20 @@ const Row = styled.tr<{
     > td:nth-child(4) {
       grid-area: account;
     }
-    > td:nth-child(5) {
+    /* PROTOTYPE (expand details, variant 3): kept-column cells sit between
+       account and amount, so the last three are counted from the end. */
+    > td[data-kept] {
+      display: none;
+    }
+    > td:nth-last-child(3) {
       grid-area: amount;
       font-size: 16px;
     }
-    > td:nth-child(6) {
+    > td:nth-last-child(2) {
       grid-area: category;
       padding-top: ${({ theme }) => theme.spacing.xs};
     }
-    > td:nth-child(7) {
+    > td:nth-last-child(1) {
       grid-area: note;
       justify-self: end;
       padding-top: ${({ theme }) => theme.spacing.xs};
@@ -585,6 +607,18 @@ const LedgerDetailCard = styled(DetailCard)`
   @media (max-width: 767px) {
     &::before {
       right: ${DETAIL_NOTCH_PHONE};
+    }
+  }
+`;
+
+// PROTOTYPE (expand details, variant 1): on a phone the tbody is a block, so
+// a plain row shrinks to its card's content; this one spans the line.
+const ReadOnlyDetailRow = styled.tr`
+  @media (max-width: 767px) {
+    display: block;
+
+    > td {
+      display: block;
     }
   }
 `;
@@ -980,6 +1014,8 @@ export function Ledger({
   // Which row's detail panel (kept import columns + editable note) is open.
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
+  // PROTOTYPE (expand details): which variant, and whether Details is on.
+  const details = useExpandDetails();
   // What the last pair action did, while it is on screen. Each notice has
   // its own id, so one that repeats the last still replaces it on the page.
   const [notice, setNotice] = useState<(Notice & { id: number }) | null>(null);
@@ -1078,11 +1114,27 @@ export function Ledger({
   const footer = isPairView
     ? pairFooter(rows, listed.length + heldUnlisted, page.total + heldUnlisted)
     : ledgerFooter(rows, page.total + settledCount);
-  const widths = columnWidths(
+  const baseWidths = columnWidths(
     [...rows.map((tx) => tx.amount), footer.net].map((amount) =>
       formatAmount(currency, amount, numberFormat),
     ),
   );
+  // PROTOTYPE (expand details, variant 3): kept columns after Account.
+  const keptNames = keptColumnNames(items);
+  const keptShown = shownColumns(details, keptNames);
+  const KEPT_WIDTH = 124;
+  const widths: [string, string][] = [
+    ...baseWidths.slice(0, 4),
+    ...keptShown.map((name): [string, string] => [
+      `kept:${name}`,
+      `${KEPT_WIDTH}px`,
+    ]),
+    ...baseWidths.slice(4),
+  ];
+  // Every fixed column, the kept ones, and a floor for Description.
+  const tableMinWidth =
+    keptShown.length > 0 ? 770 + keptShown.length * KEPT_WIDTH + 240 : 0;
+  const isCardOnEveryRow = details.variant === "1" && details.isDetailsOn;
 
   // Adopt fresh server data whenever the rendered page changes — a URL
   // navigation, or a revalidation after a mutation. Stale row selections are
@@ -1793,7 +1845,7 @@ export function Ledger({
       <Row
         data-row-id={tx.id}
         $leaving={leavingIds.has(tx.id)}
-        $isOpen={expandedId === tx.id}
+        $isOpen={expandedId === tx.id || (isCardOnEveryRow && hasDetails(tx))}
         $isFresh={freshIds.has(tx.id)}
         $isSettled={isSettled(tx.id)}
         onClick={() => (inPair ? togglePair(inPair) : toggleRow(tx.id))}
@@ -1811,8 +1863,25 @@ export function Ledger({
           )}
         </TdCheck>
         <TdNowrap>{shortDate(tx.date, today)}</TdNowrap>
-        <Td>{tx.description}</Td>
+        <Td>
+          {tx.description}
+          {details.variant === "2" && details.isDetailsOn ? (
+            <DetailsLine note={tx.note} extra={tx.extra} />
+          ) : null}
+          {keptShown.length > 0 ? (
+            <DetailsLine
+              note={null}
+              extra={pickColumns(tx.extra, keptShown)}
+              phoneOnly
+            />
+          ) : null}
+        </Td>
         <TdNowrap title={tx.accountName}>{tx.accountName}</TdNowrap>
+        {keptShown.map((name) => (
+          <TdNowrap key={name} data-kept title={tx.extra?.[name]}>
+            {tx.extra?.[name] ?? ""}
+          </TdNowrap>
+        ))}
         <Amount $negative={tx.amount < 0} $isSettled={isSettled(tx.id)}>
           {formatAmount(currency, tx.amount, numberFormat)}
         </Amount>
@@ -1926,7 +1995,7 @@ export function Ledger({
       {expandedId === tx.id && (
         <tr>
           <DetailSpacer colSpan={2} />
-          <DetailTd colSpan={5}>
+          <DetailTd colSpan={5 + keptShown.length}>
             <LedgerDetailCard $notchRight={DETAIL_NOTCH}>
               {tx.extra ? (
                 <>
@@ -1960,6 +2029,18 @@ export function Ledger({
             </LedgerDetailCard>
           </DetailTd>
         </tr>
+      )}
+      {/* PROTOTYPE (expand details, variant 1): the same card, read-only. */}
+      {expandedId !== tx.id && isCardOnEveryRow && hasDetails(tx) && (
+        <ReadOnlyDetailRow>
+          <DetailSpacer colSpan={2} />
+          <DetailTd colSpan={5}>
+            <LedgerDetailCard $notchRight={DETAIL_NOTCH}>
+              {tx.extra ? <ExtraColumns extra={tx.extra} /> : null}
+              {tx.note ? <NoteText>{tx.note}</NoteText> : null}
+            </LedgerDetailCard>
+          </DetailTd>
+        </ReadOnlyDetailRow>
       )}
     </Fragment>
   );
@@ -2000,6 +2081,14 @@ export function Ledger({
           isPairView && !query.showHiddenPairs ? approveAll : reviewAction
         }
         selectionActions={pairActions}
+        detailsToggle={{
+          isPressed: details.isDetailsOn,
+          onToggle: () =>
+            updateParams(
+              { details: details.isDetailsOn ? null : "1" },
+              "replace",
+            ),
+        }}
         categorizer={
           <CategoryCombobox
             categories={categories}
@@ -2032,6 +2121,19 @@ export function Ledger({
         accounts={transferAccounts}
         categories={categories}
         transfersEnabled={transfersEnabled}
+        keptColumns={
+          details.variant === "3"
+            ? {
+                names: keptNames,
+                ticked:
+                  details.tickedColumns === null
+                    ? keptNames
+                    : keptNames.filter((name) =>
+                        details.tickedColumns?.includes(name),
+                      ),
+              }
+            : undefined
+        }
         onClose={() => setFiltersOpen(false)}
         onApply={(params) => {
           setFiltersOpen(false);
@@ -2061,8 +2163,8 @@ export function Ledger({
           )}
         </Empty>
       ) : (
-        <TableScroll data-ledger-scroller>
-          <Table>
+        <TableScroll data-ledger-scroller $isPanning={keptShown.length > 0}>
+          <Table $minWidth={tableMinWidth}>
             <colgroup>
               {widths.map(([column, width]) => (
                 <col key={column} style={{ width }} />
@@ -2079,16 +2181,24 @@ export function Ledger({
                   />
                 </ThSelect>
                 {COLUMNS.map((col) => (
-                  <Th
-                    key={col.key}
-                    $align={col.align}
-                    // Pairs keep their own order (newest first), so the
-                    // columns do not sort in that view.
-                    onClick={isPairView ? undefined : () => onSort(col.key)}
-                  >
-                    {col.label}
-                    {isPairView ? null : sortMark(col.key)}
-                  </Th>
+                  <Fragment key={col.key}>
+                    <Th
+                      $align={col.align}
+                      // Pairs keep their own order (newest first), so the
+                      // columns do not sort in that view.
+                      onClick={isPairView ? undefined : () => onSort(col.key)}
+                    >
+                      {col.label}
+                      {isPairView ? null : sortMark(col.key)}
+                    </Th>
+                    {col.key === "account"
+                      ? keptShown.map((name) => (
+                          <Th key={name} style={{ cursor: "default" }}>
+                            {name}
+                          </Th>
+                        ))
+                      : null}
+                  </Fragment>
                 ))}
                 <ThCheck aria-label="Notes" />
               </tr>
@@ -2159,6 +2269,9 @@ export function Ledger({
                     leaving the figure aligned beneath the Amount column. */}
                 <TotalCell colSpan={3}>{footer.label}</TotalCell>
                 <TotalCell />
+                {keptShown.map((name) => (
+                  <TotalCell key={name} />
+                ))}
                 <TotalAmount>
                   {formatAmount(currency, footer.net, numberFormat)}
                 </TotalAmount>
@@ -2297,6 +2410,7 @@ export function Ledger({
           </Dialog>
         </Overlay>
       )}
+      <ExpandDetailsSwitcher />
     </Section>
   );
 }
