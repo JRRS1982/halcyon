@@ -5,7 +5,7 @@
 - All filter state lives in the URL — shareable, bookmarkable, back-button aware — and one module, `ledgerUrl.ts`, reads, writes and changes it
 - Amount filter matches magnitude (absolute value), not sign — £50 matches both debit and credit
 - The drawer badge counts the chips: active filters other than the search and the Show pills
-- A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, counting the rows pressing it would show under every other filter; a lit pill is the only sign its filter is on
+- A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, counting the rows pressing it would show under every other filter; a lit pill is the only sign its filter is on. A last pill, **Details**, is a view switch rather than a filter: it opens every row's details card (see [transactions.md](transactions.md#details-and-notes))
 - `ledgerWhere()` in `src/lib/transactions/` is the single pure predicate composing all filters
 - Possible transfers are found on read across every row, shown pair by pair, and never change a total
 - Each pair's transfer is suggested in pencil and approved in one click; a second click puts the rows back
@@ -67,6 +67,10 @@ the browser use the same code:
   query the URL will hold: a search trimmed and cut to 200 characters, the
   hidden-pairs view gone with the pairs view, a param the ledger ignores gone
   from the address.
+- **`LedgerView`** is how the rows look rather than which rows: today only the
+  [Details pill](#the-details-pill) (`details=1`). `parseLedgerView` reads it,
+  and `ledgerHref(query, view)` writes it after the query, so every navigation
+  keeps it. It is never part of `LedgerUrlQuery`.
 
 Every control speaks query fields, never params: a chip's `clear`, a Show
 pill's `on` and `off`, the drawer's Apply (`changeFrom` in `filterDraft.ts`),
@@ -195,7 +199,7 @@ A pair is also flagged *"Tagged to a different account"* when a row is already
 a transfer to some account other than its match's.
 
 **How it is found:** on read, over every row the user has, never one page.
-Nothing is stored at import. `possibleTransferCandidates` (`server.ts`) is one
+Nothing is stored at import. `possibleTransferCandidates` (`currentPairs.ts`) is one
 parameterised self-join, fenced on the user, that returns every row with a
 possible opposite. `pairPossibleTransfers`
 ([`possibleTransfers.ts`](../../src/lib/transactions/possibleTransfers.ts)) is
@@ -328,7 +332,7 @@ tab-hunt away. One click sends at most `MAX_PAIRS_PER_ACTION` (250) pairs.
 
 | File | Job |
 |---|---|
-| [`src/lib/transactions/ledgerUrl.ts`](../../src/lib/transactions/ledgerUrl.ts) | the URL ↔ `LedgerUrlQuery`: read, write, change |
+| [`src/lib/transactions/ledgerUrl.ts`](../../src/lib/transactions/ledgerUrl.ts) | the URL ↔ `LedgerUrlQuery` and `LedgerView`: read, write, change |
 | [`src/lib/transactions/pagination.ts`](../../src/lib/transactions/pagination.ts) | page sizes and the pager's page numbers |
 | [`src/lib/transactions/filters.ts`](../../src/lib/transactions/filters.ts) | query → Prisma predicate |
 | [`src/lib/transactions/possibleTransfers.ts`](../../src/lib/transactions/possibleTransfers.ts) | candidate rows → pairs, dismissals, warnings, suggestions, approval rules |
@@ -340,7 +344,7 @@ tab-hunt away. One click sends at most `MAX_PAIRS_PER_ACTION` (250) pairs.
 | [`src/lib/transactions/dateRanges.ts`](../../src/lib/transactions/dateRanges.ts) | the one-tap presets, on an injected `today` |
 | [`src/app/(app)/transactions/FilterDrawer.tsx`](../../src/app/(app)/transactions/FilterDrawer.tsx) | the drawer, on the shared `Drawer` chrome |
 | [`src/app/(app)/transactions/Ledger.tsx`](../../src/app/(app)/transactions/Ledger.tsx) | the button, badge and chip row |
-| [`src/app/(app)/transactions/useLedgerUrl.ts`](../../src/app/(app)/transactions/useLedgerUrl.ts) | a thin hook: patches the query and navigates to it |
+| [`src/app/(app)/transactions/useLedgerUrl.ts`](../../src/app/(app)/transactions/useLedgerUrl.ts) | a thin hook: patches the query and navigates to it, keeping the Details pill (`LedgerView`) |
 | [`src/app/(app)/transactions/usePairReview.ts`](../../src/app/(app)/transactions/usePairReview.ts) | the pair actions, and the held pairs that stay on screen |
 
 The drawer's account picker reads the **full** active-account list, not the
@@ -458,6 +462,22 @@ ones are lit changes.
 
 Adding a pill is one entry in `QUICK_FILTERS` (its `on` and `off` changes and
 how it reads the query) plus its count from the server.
+
+#### The Details pill
+
+The strip ends with a **Details** pill that is not a filter: it narrows
+nothing, so it carries no count and is not in `QUICK_FILTERS`. Pressed, it
+opens every row's [details card](transactions.md#details-and-notes) at once.
+It is kept in the URL as `?details=1`, so a reload or a shared link keeps the
+view, and every other control carries it along: `useLedgerUrl` reads it as a
+`LedgerView` and hands it to `ledgerHref` on every navigation. It is **not**
+part of `LedgerUrlQuery`: it changes how the rows
+look, not which rows the server sends, so pressing it rewrites the address
+with `history.replaceState` (which Next folds into `useSearchParams`) rather
+than navigating, and the server is not asked for the page again. Keeping it
+out of the query also keeps the pairs view's held rows, which reset whenever
+the query changes. Lit, it keeps the strip on screen through a selection, as
+a lit filter does.
 
 ## The table's own chrome
 

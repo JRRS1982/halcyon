@@ -9,6 +9,7 @@ import {
   ledgerHref,
   MAX_SEARCH_LENGTH,
   parseLedgerUrl,
+  parseLedgerView,
   patchLedgerQuery,
   serialiseLedgerUrl,
   sortChange,
@@ -310,6 +311,40 @@ describe("serialiseLedgerUrl", () => {
 
   test("a zero amount bound is a bound, not a blank", () => {
     expect(urlOf(query({ amountMin: 0 }))).toBe("min=0");
+  });
+});
+
+// If wrong, the Details pill (how the rows look) either vanishes from the
+// address on the next filter or page, or leaks into the query and makes the
+// server fetch the page again for a change only of looks.
+describe("the view beside the query", () => {
+  test("details=1 opens the Details view and changes no query", () => {
+    const params = new URLSearchParams("check=1&details=1");
+    expect(parseLedgerView(params)).toEqual({ isDetailsOpen: true });
+    expect(parseLedgerUrl(params)).toEqual(
+      parseLedgerUrl(new URLSearchParams("check=1")),
+    );
+  });
+
+  test("anything but details=1 leaves it off", () => {
+    expect(parseLedgerView(new URLSearchParams(""))).toEqual({
+      isDetailsOpen: false,
+    });
+    expect(parseLedgerView({ details: "yes" })).toEqual({
+      isDetailsOpen: false,
+    });
+  });
+
+  test("the address keeps the view, after the query", () => {
+    expect(
+      ledgerHref(query({ onlyToCheck: true, page: 2 }), {
+        isDetailsOpen: true,
+      }),
+    ).toBe("/transactions?check=1&page=2&details=1");
+    expect(ledgerHref(query(), { isDetailsOpen: true })).toBe(
+      "/transactions?details=1",
+    );
+    expect(ledgerHref(query(), { isDetailsOpen: false })).toBe("/transactions");
   });
 });
 
