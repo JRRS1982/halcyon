@@ -7,8 +7,8 @@ import { ThemeProvider } from "styled-components";
 import { setTransactionNote } from "@/app/(app)/transactions/actions";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
+import type { LedgerTransaction } from "@/lib/transactions/ledger";
 import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
-import type { LedgerTransaction } from "@/lib/transactions/server";
 
 const replace = jest.fn();
 let currentParams = new URLSearchParams();
