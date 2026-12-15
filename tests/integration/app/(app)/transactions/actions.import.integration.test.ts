@@ -1,5 +1,9 @@
 import { TEST_USER_ID } from "@test/support/helpers";
-import { commitImport, previewImport } from "@/app/(app)/transactions/actions";
+import {
+  commitImport,
+  previewImport,
+  setTransactionCategory,
+} from "@/app/(app)/transactions/actions";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
 
@@ -191,6 +195,67 @@ describe("import (integration)", () => {
         where: { userId: TEST_USER_ID, description: "BRAND NEW PLACE" },
       });
       expect(novel?.categoryId).toBeNull();
+    });
+
+    // If this is wrong, a user who corrects an older row keeps getting the old
+    // category pencilled on every import, because a newer row still holds it.
+    test("an import follows the user's latest correction, even on an older row", async () => {
+      const { account, groceries } = await seedCategorisedHistory();
+      const eatingOut = await prisma.category.create({
+        data: {
+          userId: TEST_USER_ID,
+          type: "EXPENSE",
+          section: "DISCRETIONARY",
+          label: "Eating out",
+        },
+      });
+      // February's Tesco row was filed under Eating out, and March's was
+      // pencilled the same from it; then the user corrects February's.
+      const older = await prisma.transaction.update({
+        where: {
+          id: (
+            await prisma.transaction.findFirstOrThrow({
+              where: { userId: TEST_USER_ID, description: "TESCO STORES 3421" },
+            })
+          ).id,
+        },
+        data: {
+          categoryId: eatingOut.id,
+          updatedAt: new Date("2026-02-10T00:00:00.000Z"),
+        },
+      });
+      await prisma.transaction.create({
+        data: {
+          userId: TEST_USER_ID,
+          accountId: account.id,
+          date: new Date("2026-03-01T00:00:00.000Z"),
+          amount: -14,
+          description: "TESCO STORES 5555",
+          categoryId: eatingOut.id,
+          isCategoryConfirmed: false,
+          updatedAt: new Date("2026-03-01T00:00:00.000Z"),
+        },
+      });
+      await setTransactionCategory({
+        transactionId: older.id,
+        categoryId: groceries.id,
+      });
+
+      await commitImport({
+        accountId: account.id,
+        newAccountName: null,
+        rows: [
+          ["date", "desc", "amount"],
+          ["2026-04-05", "TESCO STORES 9999", "-15"],
+        ],
+        mapping,
+        skipIndexes: [],
+      });
+
+      const tesco = await prisma.transaction.findFirstOrThrow({
+        where: { userId: TEST_USER_ID, description: "TESCO STORES 9999" },
+      });
+      expect(tesco.categoryId).toBe(groceries.id);
     });
 
     test("a deleted category is never resurrected by an import", async () => {
