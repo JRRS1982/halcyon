@@ -34,9 +34,9 @@ import type {
   LedgerTransaction,
   SortColumn,
 } from "@/lib/transactions/ledger";
+import type { LedgerUrlQuery } from "@/lib/transactions/ledgerUrl";
 import { descriptionKey } from "@/lib/transactions/memory";
 import {
-  type LedgerUrlQuery,
   PAGE_SIZE,
   PAIRS_PER_PAGE,
   pageCount,

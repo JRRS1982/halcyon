@@ -11,7 +11,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 
 const NO_QUICK_COUNTS = {
   uncategorized: 0,
@@ -22,7 +22,7 @@ const NO_QUICK_COUNTS = {
 // Derived from the parser rather than written out, so a new filter added to
 // LedgerUrlQuery cannot leave these fixtures silently behind.
 const queryWith = (params: Record<string, string> = {}) =>
-  parseLedgerSearchParams(params);
+  parseLedgerUrl(params);
 
 const replace = jest.fn();
 jest.mock("next/navigation", () => ({
@@ -150,6 +150,43 @@ describe("Ledger search box", () => {
       );
 
       expect(box).toHaveValue("coffee shop");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  // The URL holds the first 200 characters of a search. The box used to
+  // record the whole of what it sent, so the shorter echo looked like a
+  // navigation and cut the box down mid-typing.
+  test("keeps a search longer than the URL holds when its echo comes back", () => {
+    jest.useFakeTimers();
+    try {
+      const { rerender } = renderWithSearch("");
+      const box = screen.getByPlaceholderText(
+        "Search description, note, category or transfer…",
+      );
+      const long = "x".repeat(250);
+
+      fireEvent.change(box, { target: { value: long } });
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      const sent = new URL(replace.mock.calls.at(-1)?.[0], "http://x");
+
+      rerender(
+        <ThemeProvider theme={theme}>
+          <Ledger
+            quickFilterCounts={NO_QUICK_COUNTS}
+            page={{ items: [], total: 0, pairs: null }}
+            query={parseLedgerUrl(sent.searchParams)}
+            categories={[]}
+            transferAccounts={[]}
+            transfersEnabled={true}
+          />
+        </ThemeProvider>,
+      );
+
+      expect(box).toHaveValue(long);
     } finally {
       jest.useRealTimers();
     }

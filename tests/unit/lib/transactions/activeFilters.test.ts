@@ -2,7 +2,7 @@ const ACCOUNT = "11111111-1111-1111-1111-111111111111";
 const CATEGORY = "22222222-2222-2222-2222-222222222222";
 
 import { activeFilters } from "@/lib/transactions/activeFilters";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 
 const LOOKUP = {
   accounts: [{ id: ACCOUNT, name: "Savings" }],
@@ -10,7 +10,7 @@ const LOOKUP = {
 };
 
 const chips = (params: Record<string, string>) =>
-  activeFilters(parseLedgerSearchParams(params), LOOKUP);
+  activeFilters(parseLedgerUrl(params), LOOKUP);
 
 describe("activeFilters", () => {
   test("the budget's counted filter names the account and the month", () => {
@@ -18,7 +18,7 @@ describe("activeFilters", () => {
       {
         key: "counted",
         label: "Counted in budget: Savings · Mar 2026",
-        clear: { counted: null },
+        clear: { countedIn: null },
       },
     ]);
   });
@@ -50,7 +50,11 @@ describe("activeFilters", () => {
 
   test("showing hidden pairs is its own chip", () => {
     expect(chips({ pairs: "1", hidden: "1" })).toEqual([
-      { key: "hiddenPairs", label: "Hidden pairs", clear: { hidden: null } },
+      {
+        key: "hiddenPairs",
+        label: "Hidden pairs",
+        clear: { showHiddenPairs: false },
+      },
     ]);
   });
 
@@ -71,7 +75,7 @@ describe("activeFilters", () => {
 
   test("an account chip shows the account's name", () => {
     expect(chips({ acct: ACCOUNT })).toEqual([
-      { key: "account", label: "Savings", clear: { acct: null } },
+      { key: "account", label: "Savings", clear: { accountId: null } },
     ]);
   });
 
@@ -88,7 +92,7 @@ describe("activeFilters", () => {
 
   test("a category chip shows the category's label", () => {
     expect(chips({ cat: CATEGORY })).toEqual([
-      { key: "category", label: "Food", clear: { cat: null } },
+      { key: "category", label: "Food", clear: { category: { kind: "any" } } },
     ]);
   });
 

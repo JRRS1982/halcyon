@@ -21,12 +21,8 @@ import {
   narrowsRows,
   rowFiltersKey,
 } from "./filters";
-import {
-  type CountedIn,
-  type LedgerUrlQuery,
-  PAGE_SIZE,
-  PAIRS_PER_PAGE,
-} from "./pagination";
+import type { CountedIn, LedgerUrlQuery } from "./ledgerUrl";
+import { PAGE_SIZE, PAIRS_PER_PAGE } from "./pagination";
 import type { PossiblePair } from "./possibleTransfers";
 import {
   isPressedAlready,

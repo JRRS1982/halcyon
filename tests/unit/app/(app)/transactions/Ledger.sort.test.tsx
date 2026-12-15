@@ -7,7 +7,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { ThemeProvider } from "styled-components";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 
 const replace = jest.fn();
 let currentParams = new URLSearchParams();
@@ -21,9 +21,7 @@ jest.mock("@/app/(app)/transactions/actions", () => ({}));
 
 const renderLedger = (search: string) => {
   currentParams = new URLSearchParams(search);
-  const query = parseLedgerSearchParams(
-    Object.fromEntries(currentParams.entries()),
-  );
+  const query = parseLedgerUrl(Object.fromEntries(currentParams.entries()));
   return render(
     <ThemeProvider theme={theme}>
       <Ledger
@@ -75,7 +73,8 @@ test("a column head sorts by that column, from the top", () => {
 
   clickHead(/^Amount/);
 
-  expect(lastReplaced()).toBe("/transactions?sort=amount&dir=desc");
+  // Largest first is the default direction, so the URL names only the column.
+  expect(lastReplaced()).toBe("/transactions?sort=amount");
 });
 
 test("a second click on the sorted column reverses it", () => {

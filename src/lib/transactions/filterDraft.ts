@@ -1,12 +1,19 @@
-// The filter drawer's draft, and its conversion to and from the URL. The
-// drawer edits a draft and writes the URL once, on Apply. Pure, so the Show
-// strip's pills can be checked against the drawer: each pill's param must
+// The filter drawer's draft, and its conversion to and from the ledger's
+// query. The drawer edits a draft and writes the URL once, on Apply. Pure, so
+// the Show strip's pills can be checked against the drawer: each pill must
 // read back as the drawer's ticked box and be written back unchanged.
 
-import type { LedgerUrlQuery } from "./pagination";
+import {
+  amountOrNull,
+  categoryFilterFrom,
+  idOrNull,
+  isoDateOrNull,
+  type LedgerChange,
+  type LedgerUrlQuery,
+} from "./ledgerUrl";
 
 // The draft, in the shape the form fields speak: every value a string, because
-// that is what an <input> and a <select> hold. It converts back to URL params
+// that is what an <input> and a <select> hold. It converts back to the query
 // on Apply, where an empty field simply means "unset".
 export type Draft = {
   onlyUncategorized: boolean;
@@ -54,18 +61,17 @@ export const EMPTY_DRAFT: Draft = {
   amountMax: "",
 };
 
-// A blank field clears its param rather than sending an empty string, so a
-// cleared filter leaves no trace in the URL.
-export const paramsFrom = (draft: Draft): Record<string, string | null> => ({
-  uncat: draft.onlyUncategorized ? "1" : null,
-  check: draft.onlyToCheck ? "1" : null,
-  pairs: draft.possibleTransfers ? "1" : null,
-  // Hidden pairs are a view of possible transfers, so they go with it.
-  hidden: draft.possibleTransfers && draft.showHiddenPairs ? "1" : null,
-  from: draft.from || null,
-  to: draft.to || null,
-  acct: draft.accountId || null,
-  cat: draft.category || null,
-  min: draft.amountMin || null,
-  max: draft.amountMax || null,
+// Read by the URL's own rules, so a blank or malformed field clears its filter
+// rather than leaving a param the ledger then ignores.
+export const changeFrom = (draft: Draft): LedgerChange => ({
+  onlyUncategorized: draft.onlyUncategorized,
+  onlyToCheck: draft.onlyToCheck,
+  possibleTransfers: draft.possibleTransfers,
+  showHiddenPairs: draft.showHiddenPairs,
+  from: isoDateOrNull(draft.from),
+  to: isoDateOrNull(draft.to),
+  accountId: idOrNull(draft.accountId),
+  category: categoryFilterFrom(draft.category),
+  amountMin: amountOrNull(draft.amountMin),
+  amountMax: amountOrNull(draft.amountMax),
 });

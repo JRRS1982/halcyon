@@ -8,7 +8,7 @@ import { setTransactionNote } from "@/app/(app)/transactions/actions";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
 import type { LedgerTransaction } from "@/lib/transactions/ledger";
-import { parseLedgerSearchParams } from "@/lib/transactions/pagination";
+import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 
 const replace = jest.fn();
 let currentParams = new URLSearchParams();
@@ -61,9 +61,7 @@ const renderLedger = (search = "") => {
     <ThemeProvider theme={theme}>
       <Ledger
         page={{ items: ITEMS, total: ITEMS.length, pairs: null }}
-        query={parseLedgerSearchParams(
-          Object.fromEntries(currentParams.entries()),
-        )}
+        query={parseLedgerUrl(Object.fromEntries(currentParams.entries()))}
         categories={[]}
         transferAccounts={[{ id: ACCOUNT, name: "Current", kind: "ASSET" }]}
         transfersEnabled={true}
@@ -245,6 +243,17 @@ describe("the Details pill", () => {
     expect(pill()).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(pill());
     expect(window.location.search).toBe("?check=1");
+  });
+
+  // If wrong, a user with Details on sorts the ledger and every card shuts:
+  // the new address left the pill behind.
+  test("stays on through a sort", () => {
+    renderLedger("check=1&details=1");
+    fireEvent.click(screen.getByRole("columnheader", { name: /^Amount/ }));
+    expect(replace).toHaveBeenCalledWith(
+      "/transactions?check=1&sort=amount&details=1",
+      { scroll: false },
+    );
   });
 
   // If wrong, the pill shows a count, reading as a filter that narrows the

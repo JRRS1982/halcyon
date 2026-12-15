@@ -8,15 +8,19 @@ import {
   useState,
 } from "react";
 import { useDebouncedCallback } from "@/lib/hooks/useDebouncedCallback";
-import type { SortColumn, SortDir } from "@/lib/transactions/ledger";
-import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
+import type { SortColumn } from "@/lib/transactions/ledger";
+import {
+  type LedgerChange,
+  type LedgerUrlQuery,
+  ledgerHref,
+  parseLedgerView,
+  patchLedgerQuery,
+  sortChange,
+} from "@/lib/transactions/ledgerUrl";
 import {
   type QuickFilterKey,
-  quickFilterPatch,
+  quickFilterChange,
 } from "@/lib/transactions/quickFilters";
-
-/** URL parameters to set; null or empty removes one. */
-export type LedgerUrlPatch = Record<string, string | null>;
 
 export type LedgerUrl = {
   /** What the search box holds: ahead of the URL while a search is pending. */
@@ -26,7 +30,7 @@ export type LedgerUrl = {
   /** Empties the search box and the ledger's search with it. */
   clearSearch: () => void;
   /** Narrows the ledger (a chip cleared, the filter drawer applied), from page 1. */
-  filter: (patch: LedgerUrlPatch) => void;
+  filter: (change: LedgerChange) => void;
   toggleQuickFilter: (key: QuickFilterKey) => void;
   sortBy: (column: SortColumn) => void;
   goToPage: (page: number) => void;
@@ -38,17 +42,22 @@ export type LedgerUrl = {
 
 /**
  * The ledger's query, read from and written to the URL, so the server renders
- * exactly the requested page and back/forward and shared links work. Filter
- * and sort changes replace the history entry (and reset to page 1); turning
- * the page pushes, so the back button steps through pages. Navigations run in
- * `startTransition`, the ledger's own.
+ * exactly the requested page and back/forward and shared links work. Every
+ * change to the query goes through `patchLedgerQuery` and out through
+ * `ledgerHref`, so the rules (back to page one, a clean URL) live in
+ * ledgerUrl.ts; the Details pill changes only the view, so it goes straight
+ * out through `ledgerHref`. Filter and sort
+ * changes replace the history entry; turning the page pushes, so the back
+ * button steps through pages. Navigations run in `startTransition`, the
+ * ledger's own.
  */
 export function useLedgerUrl(
   query: LedgerUrlQuery,
   startTransition: TransitionStartFunction,
 ): LedgerUrl {
   const router = useRouter();
-  const searchParams = useSearchParams();
+  // How the rows look (the Details pill): kept in the URL, outside the query.
+  const view = parseLedgerView(useSearchParams());
   const [search, setSearchBox] = useState(query.search);
   // The search value we last asked the URL for — see the sync effect below.
   const sentSearchRef = useRef(query.search);
@@ -68,26 +77,19 @@ export function useLedgerUrl(
     setSearchBox(query.search);
   }, [query.search]);
 
-  const navigate = (patch: LedgerUrlPatch, mode: "push" | "replace") => {
-    const params = new URLSearchParams(searchParams.toString());
-    for (const [key, value] of Object.entries(patch)) {
-      if (value === null || value === "") params.delete(key);
-      else params.set(key, value);
-    }
-    const qs = params.toString();
+  const navigate = (change: LedgerChange, mode: "push" | "replace") => {
+    const next = patchLedgerQuery(query, change);
     startTransition(() => {
-      router[mode](qs ? `/transactions?${qs}` : "/transactions", {
-        scroll: false,
-      });
+      router[mode](ledgerHref(next, view), { scroll: false });
     });
+    return next;
   };
 
   const runSearch = useDebouncedCallback((value: string) => {
     // Record what the URL is being asked for, so the sync effect above can
-    // recognise the answer as ours. Trimmed, because that is what is sent.
-    const next = value.trim();
-    sentSearchRef.current = next;
-    navigate({ q: next || null, page: null }, "replace");
+    // recognise the answer as ours: the search as the URL holds it, trimmed
+    // and cut to length.
+    sentSearchRef.current = navigate({ search: value }, "replace").search;
   }, 300);
 
   const setSearch = (value: string) => {
@@ -95,31 +97,14 @@ export function useLedgerUrl(
     runSearch(value);
   };
 
-  const sortBy = (column: SortColumn) => {
-    const dir: SortDir =
-      query.sortColumn === column && query.sortDir === "desc" ? "asc" : "desc";
-    // The default order (date desc) keeps a clean URL.
-    if (column === "date" && dir === "desc") {
-      navigate({ sort: null, dir: null, page: null }, "replace");
-    } else {
-      navigate({ sort: column, dir, page: null }, "replace");
-    }
-  };
-
-  // The Details pill lives in the URL, as the strip's other pills do, but it
-  // is not part of the ledger query: it changes how the rows look, not which
-  // rows the server sends. So it rewrites the address (Next folds that into
-  // useSearchParams) rather than navigating.
-  const isDetailsOpen = searchParams.get("details") === "1";
+  // The Details pill: carried through every navigation above, and pressed by
+  // rewriting the address (Next folds that into useSearchParams) rather than
+  // navigating, since it changes how the rows look, not which rows.
   const toggleDetailsOpen = () => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (isDetailsOpen) params.delete("details");
-    else params.set("details", "1");
-    const qs = params.toString();
     window.history.replaceState(
       null,
       "",
-      qs ? `/transactions?${qs}` : "/transactions",
+      ledgerHref(query, { isDetailsOpen: !view.isDetailsOpen }),
     );
   };
 
@@ -127,13 +112,12 @@ export function useLedgerUrl(
     search,
     setSearch,
     clearSearch: () => setSearch(""),
-    filter: (patch) => navigate({ ...patch, page: null }, "replace"),
+    filter: (change) => navigate(change, "replace"),
     toggleQuickFilter: (key) =>
-      navigate(quickFilterPatch(key, query), "replace"),
-    sortBy,
-    goToPage: (page) =>
-      navigate({ page: page <= 1 ? null : String(page) }, "push"),
-    isDetailsOpen,
+      navigate(quickFilterChange(key, query), "replace"),
+    sortBy: (column) => navigate(sortChange(query, column), "replace"),
+    goToPage: (page) => navigate({ page }, "push"),
+    isDetailsOpen: view.isDetailsOpen,
     toggleDetailsOpen,
   };
 }
