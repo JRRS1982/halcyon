@@ -1,4 +1,5 @@
 import type { AccountType } from "@prisma/client";
+import { addRow } from "@test/support/budget";
 import { TEST_USER_ID } from "@test/support/helpers";
 import { createItemForMonth, deleteItem } from "@/app/(app)/budget/actions";
 import { buildAccountData } from "@/lib/accounts/creation";
@@ -107,7 +108,7 @@ describe("createItemForMonth anchor account fence (integration)", () => {
   test("creates a repayment against an owned liability", async () => {
     const debt = await createAccount(TEST_USER_ID, "Mortgage", "MORTGAGE");
 
-    const { item } = await createItemForMonth({
+    const { item } = await addRow({
       year: 2026,
       month: 2,
       type: "REPAYMENT",
@@ -127,7 +128,7 @@ describe("createItemForMonth anchor account fence (integration)", () => {
   test("creates a transfer against an owned asset, keeping its direction", async () => {
     const isa = await createAccount(TEST_USER_ID, "Vanguard ISA", "STOCKS_ISA");
 
-    const { item } = await createItemForMonth({
+    const { item } = await addRow({
       year: 2026,
       month: 2,
       type: "TRANSFER",
@@ -150,7 +151,7 @@ describe("createItemForMonth anchor account fence (integration)", () => {
 // the boundary: it has to hold on its own.
 describe("createItemForMonth one-row-per-account fence (integration)", () => {
   const addTransfer = (accountId: string, label: string, month = 2) =>
-    createItemForMonth({
+    addRow({
       year: 2026,
       month,
       type: "TRANSFER",
@@ -166,6 +167,30 @@ describe("createItemForMonth one-row-per-account fence (integration)", () => {
     await expect(addTransfer(isa.id, "Bonus top-up")).rejects.toThrow(
       /already has a row/,
     );
+
+    expect(
+      await prisma.budgetItem.count({
+        where: { accountId: isa.id, deletedAt: null },
+      }),
+    ).toBe(1);
+  });
+
+  test("two adds on one account at once leave one row", async () => {
+    const isa = await createAccount(TEST_USER_ID, "Vanguard ISA", "STOCKS_ISA");
+    // The month exists already, so nothing but its lock makes them take turns.
+    await addRow({
+      year: 2026,
+      month: 2,
+      type: "EXPENSE",
+      section: "FIXED",
+      label: "Rent",
+    });
+
+    await Promise.allSettled([
+      addTransfer(isa.id, "Once"),
+      addTransfer(isa.id, "Twice"),
+      addTransfer(isa.id, "Thrice"),
+    ]);
 
     expect(
       await prisma.budgetItem.count({

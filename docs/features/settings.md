@@ -33,9 +33,10 @@ Toggle which charts appear on `/dashboard`. Hidden keys are stored in `UserSetti
 `CategoryManager.tsx` → `categoryActions.ts`:
 
 - **Create**: adds a `Category` (type, section, label) through `createWithinCap`
-- **Edit**: changes the label and section
+- **Edit**: changes the label, type and section. A new section takes the category's budget rows with it in every month, past ones included (see [budget.md](budget.md#one-row-per-category-per-month))
+- A create or edit that would give a section two categories of one name is refused where it was typed: "Groceries is already in Variable"
 - **Delete** (soft): sets `Category.deletedAt`. The category leaves the pickers, but transactions keep their `categoryId`, so history still resolves
-- **Merge**: repoints the source's transactions and budget rows to a survivor (combining budgets where both have a row in the same month), then soft-deletes the source, in one `$transaction`
+- **Merge**: repoints the source's transactions and budget rows to a survivor (combining budgets where both have a row in the same month, and moving the rows to the survivor's section), then soft-deletes the source, in one `$transaction`
 
 The UI shows a transaction count per category to inform merge and delete decisions.
 

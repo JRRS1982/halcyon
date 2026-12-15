@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { kindOf } from "@/lib/accounts/accountDraft";
 import { createBudgetItemsWithinCap } from "@/lib/budget/createWithinCap";
-import { ensurePeriodForMonthIn } from "@/lib/budget/ensurePeriod";
+import { ensurePeriodForMonthIn, lockPeriod } from "@/lib/budget/ensurePeriod";
 import {
   currentMonthRange,
   formatYm,
@@ -119,10 +119,6 @@ export default async function BudgetPage(props: PageProps) {
       // request for each of the ~3,600 months parseDate accepts would have
       // reached three times the ceiling, with no gesture from the user and no
       // rate bucket covering a render.
-      const targetPeriod =
-        period ?? (await ensurePeriodForMonthIn(prisma, user.id, range));
-      period = targetPeriod;
-
       const cats = await prisma.category.findMany({
         where: { id: { in: missingIds }, userId: user.id, deletedAt: null },
         select: {
@@ -133,19 +129,31 @@ export default async function BudgetPage(props: PageProps) {
         },
       });
       const baseSort = items.reduce((max, i) => Math.max(max, i.sortOrder), 0);
-      await createBudgetItemsWithinCap(
-        prisma.budgetItem,
-        targetPeriod.id,
-        cats.map((c, idx) => ({
-          periodId: targetPeriod.id,
-          categoryId: c.id,
-          type: c.type,
-          section: c.section,
-          label: c.label,
-          budget: 0,
-          sortOrder: baseSort + 1 + idx,
-        })),
-      );
+      const known = period;
+      const targetPeriod = await prisma.$transaction(async (tx) => {
+        const month =
+          known ?? (await ensurePeriodForMonthIn(tx, user.id, range));
+        await lockPeriod(tx, month.id);
+        await createBudgetItemsWithinCap(
+          tx.budgetItem,
+          month.id,
+          cats.map((c, idx) => ({
+            periodId: month.id,
+            categoryId: c.id,
+            type: c.type,
+            section: c.section,
+            label: c.label,
+            budget: 0,
+            sortOrder: baseSort + 1 + idx,
+          })),
+          // Another render or a copy may have added these rows since they were
+          // found missing: the month arrows alone ask for this page twice.
+          // Whoever is first wins, and the read below picks up their rows.
+          { skipDuplicates: true },
+        );
+        return month;
+      });
+      period = targetPeriod;
       items = await prisma.budgetItem.findMany({
         where: { periodId: targetPeriod.id, deletedAt: null },
         orderBy: [{ type: "asc" }, { sortOrder: "asc" }],

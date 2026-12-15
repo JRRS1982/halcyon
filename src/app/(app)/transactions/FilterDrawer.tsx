@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { DateField } from "@/components/ui/DateField";
 import { Drawer, DrawerSection, Field } from "@/components/ui/Drawer";
+import { categoryNamer } from "@/lib/categories/naming";
 import { hoverFill } from "@/lib/pointer";
 import type { LedgerCategory } from "@/lib/transactions/categories";
 import { datePresets } from "@/lib/transactions/dateRanges";
@@ -105,6 +106,7 @@ export function FilterDrawer({
 }) {
   const [draft, setDraft] = useState<Draft>(() => draftFrom(query));
   const uncategorizedId = useId();
+  const nameOf = categoryNamer(categories);
   const toCheckId = useId();
   const pairsId = useId();
   const hiddenPairsId = useId();
@@ -256,7 +258,7 @@ export function FilterDrawer({
           ) : null}
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.label}
+              {nameOf(category)}
             </option>
           ))}
         </Select>

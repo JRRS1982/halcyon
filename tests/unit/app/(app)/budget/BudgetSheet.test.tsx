@@ -18,6 +18,7 @@ const createItemForMonth = jest.fn();
 const copyPeriodFrom = jest.fn();
 const listCopyablePeriods = jest.fn();
 const deleteItem = jest.fn();
+const updateItem = jest.fn();
 // The transfer picker can open the balance sheet's own Add-account drawer, so
 // that feature's server actions are now in this file's module graph.
 jest.mock("@/app/(app)/balance/accountActions", () => ({
@@ -30,7 +31,7 @@ jest.mock("@/app/(app)/budget/actions", () => ({
   deleteItem: (...args: unknown[]) => deleteItem(...args),
   getActualBreakdown: jest.fn(),
   listCopyablePeriods: (...args: unknown[]) => listCopyablePeriods(...args),
-  updateItem: jest.fn(),
+  updateItem: (...args: unknown[]) => updateItem(...args),
 }));
 
 const period: SerializedPeriod = {
@@ -275,8 +276,78 @@ describe("BudgetSheet — the Add drawer's account picker", () => {
     ).toHaveAttribute("href", "/balance");
   });
 
+  // If this is wrong, a user adds a name the month has, sees nothing happen,
+  // and loses what they typed.
+  test("a refused add says why in the drawer, keeps what was typed and adds no row", async () => {
+    createItemForMonth.mockResolvedValue({
+      ok: false,
+      reason: "Groceries is already in this month",
+    });
+    renderSheet(unanchoredItems);
+    const rows = screen.getAllByRole("row").length;
+
+    await act(async () => {
+      screen.getByRole("button", { name: "+ Add" }).click();
+    });
+    fireEvent.change(screen.getByLabelText("Name"), {
+      target: { value: "Groceries" },
+    });
+    fireEvent.change(screen.getByLabelText("Amount"), {
+      target: { value: "50" },
+    });
+    await act(async () => {
+      screen.getByRole("button", { name: /^Add$/ }).click();
+    });
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Groceries is already in this month",
+    );
+    expect(screen.getByLabelText("Name")).toHaveValue("Groceries");
+    expect(screen.getByLabelText("Amount")).toHaveValue("50");
+    expect(screen.getAllByRole("row")).toHaveLength(rows);
+  });
+
+  // If this is wrong, a user renames a row far down the sheet, the rename is
+  // not saved, and the only word of it is above the fold.
+  test("a refused rename says why on the row itself, until that row's name is saved", async () => {
+    jest.useFakeTimers();
+    try {
+      updateItem.mockResolvedValueOnce({
+        ok: false,
+        reason: "Salary is already in this month",
+      });
+      renderSheet(unanchoredItems);
+      const rename = async (from: string, to: string) => {
+        fireEvent.change(screen.getByDisplayValue(from), {
+          target: { value: to },
+        });
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(600);
+        });
+      };
+
+      await rename("Housing", "Council");
+      const renamed = screen
+        .getAllByRole("row")
+        .find((r) => within(r).queryByDisplayValue("Council"));
+      expect(
+        within(renamed as HTMLElement).getByRole("alert"),
+      ).toHaveTextContent("Salary is already in this month");
+
+      updateItem.mockResolvedValue({ ok: true });
+      await rename("Salary", "Pay");
+      expect(screen.getByRole("alert")).toBeVisible();
+
+      await rename("Council", "Council tax");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test("adding a transfer sends the anchor and defaults the label to the account", async () => {
     createItemForMonth.mockResolvedValue({
+      ok: true,
       periodId: period.id,
       item: {
         id: "5",
@@ -321,6 +392,7 @@ describe("BudgetSheet — the Add drawer's account picker", () => {
 
   test("adding a repayment sends no direction — it is always money at the debt", async () => {
     createItemForMonth.mockResolvedValue({
+      ok: true,
       periodId: period.id,
       item: {
         id: "6",
@@ -436,6 +508,7 @@ describe("BudgetSheet — the Add drawer", () => {
 
   test("an expense carries its section, name and amount", async () => {
     createItemForMonth.mockResolvedValue({
+      ok: true,
       periodId: "p1",
       item: {
         id: "new-1",
@@ -467,6 +540,7 @@ describe("BudgetSheet — the Add drawer", () => {
 
   test("an income carries its section", async () => {
     createItemForMonth.mockResolvedValue({
+      ok: true,
       periodId: "p1",
       item: {
         id: "new-2",
@@ -523,6 +597,7 @@ describe("BudgetSheet — the Add drawer", () => {
 describe("BudgetSheet — Enter at the end of a section", () => {
   test("Enter on the last row of a section adds another row to that section", async () => {
     createItemForMonth.mockResolvedValue({
+      ok: true,
       periodId: "p1",
       item: {
         id: "new-3",

@@ -42,7 +42,7 @@ a parent. Most carry `deletedAt` for soft deletion.
 | `User` | profile row; the owner every other table hangs off |
 | `UserSettings` | per-user preferences and feature flags, created on first read |
 | `FinancialPeriod` | one month — the shared spine for `/budget` and `/balance`. Unique per `(userId, granularity, startDate)`. The enum also allows `WEEK` and `QUARTER`, but every writer creates `MONTH` |
-| `BudgetItem` | a budget row in a period, one of four kinds. `INCOME` and `EXPENSE` link a `Category` and carry its `section`; `TRANSFER` (into an asset account, with a direction) and `REPAYMENT` (at a liability) link an `Account` instead. Budgeted vs actual |
+| `BudgetItem` | a budget row in a period, one of four kinds. `INCOME` and `EXPENSE` link a `Category` and carry its `section`; `TRANSFER` (into an asset account, with a direction) and `REPAYMENT` (at a liability) link an `Account` instead. Budgeted vs actual. The partial unique index `BudgetItem_period_category_live` allows one live row per category per month |
 | `BalanceItem` | one month's value for one `Account`: value, notes, and a `carriedOver` flag for values copied from last month. The partial unique index `BalanceItem_period_account_live` allows one live row per account per month |
 
 `BudgetItem.categoryId` is nullable: transfer and repayment rows key on an
@@ -55,7 +55,7 @@ fallback either way.
 |---|---|
 | `Account` | the registry of everything a user owns or owes — current accounts, savings, ISAs, pensions, property, mortgages, loans. `type` is the one stored fact; asset-or-liability (`kind`) and tax wrapper (`wrapper`) are derived from it in code (`kindOf`/`wrapperOf`), never stored. `section` is the user-editable balance-sheet group. `linkedAccountId` pairs a mortgage with its property. See [features/accounts.md](../features/accounts.md) |
 | `AccountTerms` | 1:1 with `Account` (its `accountId` is the primary key): the projection parameters the account feeds into the Plan — expected return, fees, interest rate, a mortgage's revision terms, a final-salary entitlement. Blank means "take the default", never "unknown" |
-| `Category` | the stable list of income and spending categories that budget rows and transactions are filed under, each with a `section`. See [features/onboarding.md](../features/onboarding.md) for what a new account starts with |
+| `Category` | the stable list of income and spending categories that budget rows and transactions are filed under, each with a `section`. The partial unique index `Category_user_type_section_name_live` allows one live category per type, section and name, ignoring case and extra spaces. See [features/onboarding.md](../features/onboarding.md) for what a new account starts with |
 
 New `Account` and `Category` rows are created only through
 `src/lib/accounts/createWithinCap.ts` and `src/lib/categories/createWithinCap.ts`,

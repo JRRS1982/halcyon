@@ -88,6 +88,46 @@ page scroll or resize, which would otherwise strand it.
 - There are no budget templates. The only copy path is month to month.
 - A period holds at most 500 live rows (`MAX_ITEMS_PER_PERIOD`, `src/lib/budget/limits.ts`).
 
+## One row per category per month
+
+A category's Actual belongs to one row. Two rows on one category each show all of it, and every total above them counts it twice, so the database refuses the second: `BudgetItem_period_category_live` is a partial unique index on `(periodId, categoryId)` over live rows. Deleting a row frees its place, and rows with no category (blank ones, and the account-keyed kinds) never collide.
+
+- **A category is its type, section and name together.** "Insurance" under Fixed and "Insurance" under Variable are two categories with separate transactions. Case and extra spaces do not count. `Category_user_type_section_name_live` enforces it, and `findOrCreateCategory` (`src/lib/categories/createWithinCap.ts`) is how naming a row finds or makes its category.
+- **A row sits in its category's section.** Moving a category (Settings, or `updateItem` with a `section`) moves its rows in every month, past ones included, so past section subtotals and the dashboard's section figures change while each month's total does not (`moveCategory`, `src/lib/categories/move.ts`). Switching a category between expense and income switches its rows too, and that does change past totals. A move onto a name the section already has is refused, "Insurance is already in Variable", and nothing moves.
+- **A refused add or rename** comes back as `{ ok: false, reason: "Groceries is already in this month" }`, shown where the name was typed: in the Add drawer, which opens again with the entry still in it, or under the name on the row. It is a returned value because Next hides the message of an error thrown by a server action in production. After a refused rename the typed name stays in the cell, unsaved, to be corrected.
+- **The page's own fill-in is silent.** It adds missing categories with `skipDuplicates` and uses whatever row is already there. Two renders of one month at once are ordinary: the month arrows ask for the page twice (`router.push`, then `router.refresh`).
+- **Writers that add rows to a month take turns.** Adding, filling from another month and the fill-in all lock the month first (`lockPeriod`, `src/lib/budget/ensurePeriod.ts`).
+
+### The clean-up that came with the rule
+
+The migration `20261215180000_one_live_row_per_category` removes existing duplicates before it adds the indexes. A row is filled when it holds a budget, a note or a typed actual. In each group the filled row stays and the empty ones are soft-deleted; with none filled, the oldest stays. Duplicate categories fold into the one in use, and their transactions, budget rows and plan rows follow it. Last, each row left in another section than its category's moves there, with its amounts and note as they are. A row whose category has since switched between expense and income is left alone, because moving it would change that month's totals; saving that category in Settings moves it.
+
+Where two rows in a group are filled, the migration stops and changes nothing. List everything it would do first, with a query that can only read:
+
+```sh
+read -rs DIRECT_URL && export DIRECT_URL   # paste the direct connection string
+pnpm report:budget-duplicates
+unset DIRECT_URL
+```
+
+Or paste `prisma/reports/budget-duplicates.sql` into the Supabase SQL editor. Each line is one row or category, and `action` says what happens to it:
+
+| `action` | Meaning |
+| --- | --- |
+| `keep` / `remove` | One of a set of duplicates: it stays, or is soft-deleted |
+| `move` | Goes from `section` to `new_section`. A `keep` line with a `new_section` moves too |
+| `leave` | Its category switched between expense and income; nothing changes |
+| `YOU DECIDE` | Two or more filled rows for one category in one month. The migration stops until one is left |
+
+Settle each `YOU DECIDE` group in the app: delete the row you do not want from that month, or rename it. The command exits 0 when nothing is left to decide.
+
+If the migration did stop in production, nothing changed, nothing was released and the old version is still running. Until the failed attempt is cleared, every later migration is refused too. To recover:
+
+1. Settle the groups.
+2. Clear the attempt, with the same `DIRECT_URL`: `pnpm exec prisma migrate resolve --rolled-back 20261215180000_one_live_row_per_category`.
+3. Re-run the failed `migrate-prod` job on GitHub.
+4. Press Redeploy on the production deployment in Vercel. A job re-run never releases code by itself (see [`ci-cd.md`](../engineering/ci-cd.md)).
+
 ## One anchored row per account per period
 
 Two `TRANSFER`/`REPAYMENT` rows on one account would each render the account's whole net and double-count it. The Add drawer filters already-anchored accounts (`eligibleAnchorAccounts`), and `createItemForMonth` enforces the rule server-side.

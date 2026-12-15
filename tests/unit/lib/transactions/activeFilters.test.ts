@@ -6,13 +6,28 @@ import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 
 const LOOKUP = {
   accounts: [{ id: ACCOUNT, name: "Savings" }],
-  categories: [{ id: CATEGORY, label: "Food" }],
+  categories: [{ id: CATEGORY, label: "Food", section: "Variable" }],
 };
 
 const chips = (params: Record<string, string>) =>
   activeFilters(parseLedgerUrl(params), LOOKUP);
 
 describe("activeFilters", () => {
+  // The harm: the chip says "Insurance" and the user reads the other one's rows.
+  test("a category chip says its section when another category has its name", () => {
+    const query = parseLedgerUrl({ cat: CATEGORY });
+    const label = (categories: typeof LOOKUP.categories) =>
+      activeFilters(query, { ...LOOKUP, categories })[0]?.label;
+
+    expect(label(LOOKUP.categories)).toBe("Food");
+    expect(
+      label([
+        ...LOOKUP.categories,
+        { id: ACCOUNT, label: "Food", section: "Fixed" },
+      ]),
+    ).toBe("Food · Variable");
+  });
+
   test("the budget's counted filter names the account and the month", () => {
     expect(chips({ counted: `${ACCOUNT}:2026-03` })).toEqual([
       {

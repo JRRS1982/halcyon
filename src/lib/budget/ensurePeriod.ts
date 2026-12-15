@@ -37,15 +37,14 @@ export async function ensurePeriodForMonthIn(
   userId: string,
   range: MonthRange,
 ) {
-  const existing = await db.financialPeriod.findUnique({
-    where: {
-      userId_granularity_startDate: {
-        userId,
-        granularity: "MONTH",
-        startDate: range.startDate,
-      },
+  const where = {
+    userId_granularity_startDate: {
+      userId,
+      granularity: "MONTH",
+      startDate: range.startDate,
     },
-  });
+  } as const;
+  const existing = await db.financialPeriod.findUnique({ where });
   if (existing) return existing;
 
   // Counted only on the create path, so navigating between months a user
@@ -68,13 +67,34 @@ export async function ensurePeriodForMonthIn(
     );
   }
 
-  return db.financialPeriod.create({
-    data: {
-      userId,
-      granularity: "MONTH",
-      startDate: range.startDate,
-      endDate: range.endDate,
-      label: range.label,
-    },
+  // Two first writes to a month can both get here; the second keeps the row
+  // the first made rather than failing on the unique (user, month).
+  await db.financialPeriod.createMany({
+    data: [
+      {
+        userId,
+        granularity: "MONTH",
+        startDate: range.startDate,
+        endDate: range.endDate,
+        label: range.label,
+      },
+    ],
+    skipDuplicates: true,
   });
+  return db.financialPeriod.findUniqueOrThrow({ where });
+}
+
+/**
+ * Holds a month still until the transaction ends. Whatever adds rows to a month
+ * takes this first, so adds, copies and the page's own fill-in run one after
+ * another. Without it they deadlock: an insert claims its place in the unique
+ * index and then waits for the month, while a copy holding the month waits for
+ * that place.
+ */
+export async function lockPeriod(
+  tx: Prisma.TransactionClient,
+  periodId: string,
+): Promise<void> {
+  await tx.$queryRaw`
+    SELECT 1 FROM "FinancialPeriod" WHERE "id" = ${periodId}::uuid FOR UPDATE`;
 }

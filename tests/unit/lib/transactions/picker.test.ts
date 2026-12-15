@@ -284,3 +284,42 @@ describe("canCreateCategory", () => {
     expect(canCreateCategory(categories, "   ")).toBe(false);
   });
 });
+
+// The harm: two options read the same, and spending lands in the wrong one.
+describe("categories that share a name across sections", () => {
+  const shared = [
+    ...categories,
+    {
+      id: "ins-f",
+      label: "Insurance",
+      type: "EXPENSE" as const,
+      section: "Fixed",
+    },
+    {
+      id: "ins-v",
+      label: "Insurance",
+      type: "EXPENSE" as const,
+      section: "Variable",
+    },
+  ];
+  const metas = (options: PickerGroup["options"] = []) =>
+    options.map((o) => (o.kind === "clear" ? null : o.meta));
+
+  test("Recent and Suggested say which section, for those names only", () => {
+    const groups = pickerGroups(
+      input({
+        categories: shared,
+        suggestion: { categoryId: "ins-v", lastFiled: "2026-10-28" },
+        recentIds: ["ins-f", "fuel"],
+      }),
+    );
+
+    expect(metas(group(groups, "Recent")?.options)).toEqual([
+      "Fixed",
+      undefined,
+    ]);
+    expect(metas(group(groups, "Suggested")?.options)).toEqual([
+      "Variable · Filed here last time (28 Oct)",
+    ]);
+  });
+});

@@ -33,9 +33,9 @@ dormant categories add nothing to it.
 
 **Seeding is gated on the `UserSettings` insert reporting a row.** `User` and
 `UserSettings` are deduped by `skipDuplicates` because their primary key is the
-user id. Nothing makes a category unique per user, so without that gate two
-concurrent first requests — a page and its prefetch — would each insert a full
-set and the user would open Settings to everything twice.
+user id. Without that gate, two concurrent first requests — a page and its
+prefetch — would each insert a full set: every account twice, and a failure on
+the second set of categories, which must be unique per section.
 
 **The starter month is the *current* month, so it outranks anything a test
 seeds for itself.** Code that reads "the latest period" gets the starter sheet:

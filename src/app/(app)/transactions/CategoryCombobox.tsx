@@ -554,13 +554,20 @@ export function CategoryCombobox({
       // No highlight: only an exact name files the row. A new name beside a
       // partial match ("Gas" by "Gas & electric") asks what to create rather
       // than quietly filing under the near miss.
-      const exact = navOptions.find(
+      const exact = navOptions.filter(
         (o) =>
           (o.kind === "category" || o.kind === "account") &&
           o.label.toLowerCase() === needle,
       );
-      if (exact) {
-        run(exact);
+      const [first, second] = exact;
+      // Two of that name, in different sections: highlight the first and leave
+      // the choice to the user, whose next Enter takes the highlighted one.
+      if (first && second) {
+        setActiveIndex(navOptions.indexOf(first));
+        return;
+      }
+      if (first) {
+        run(first);
         return;
       }
       if (canCreate) {

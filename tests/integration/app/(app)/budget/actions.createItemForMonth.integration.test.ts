@@ -1,3 +1,4 @@
+import { addRow } from "@test/support/budget";
 import { TEST_USER_ID } from "@test/support/helpers";
 import { createItemForMonth } from "@/app/(app)/budget/actions";
 import { prisma } from "@/lib/prisma";
@@ -14,7 +15,7 @@ describe("createItemForMonth (integration)", () => {
   test("creates the month's period and the row together", async () => {
     expect(await countPeriods()).toBe(0);
 
-    const { periodId, item } = await createItemForMonth({
+    const { periodId, item } = await addRow({
       year: 2026,
       month: 2, // March, 0-indexed
       type: "EXPENSE",
@@ -33,13 +34,13 @@ describe("createItemForMonth (integration)", () => {
   });
 
   test("reuses the period for the second row rather than making another", async () => {
-    const first = await createItemForMonth({
+    const first = await addRow({
       year: 2026,
       month: 2,
       type: "EXPENSE",
       label: "Rent",
     });
-    const second = await createItemForMonth({
+    const second = await addRow({
       year: 2026,
       month: 2,
       type: "EXPENSE",
@@ -53,7 +54,7 @@ describe("createItemForMonth (integration)", () => {
   });
 
   test("income rows default their section to OTHER", async () => {
-    const { item } = await createItemForMonth({
+    const { item } = await addRow({
       year: 2026,
       month: 2,
       type: "INCOME",

@@ -1,6 +1,7 @@
 "use client";
 
 import { type TransitionStartFunction, useEffect, useState } from "react";
+import { categoryNamer } from "@/lib/categories/naming";
 import { LEAVE_MS } from "@/lib/motion";
 import type { LedgerCategory } from "@/lib/transactions/categories";
 import {
@@ -224,11 +225,11 @@ export function useRowEdits({
     });
   };
 
-  const categoryName = (categoryId: string | null) =>
-    categoryId === null
-      ? "Uncategorised"
-      : (categories.find((category) => category.id === categoryId)?.label ??
-        "a category");
+  const categoryName = (categoryId: string | null) => {
+    if (categoryId === null) return "Uncategorised";
+    const category = categories.find(({ id }) => id === categoryId);
+    return category ? categoryNamer(categories)(category) : "a category";
+  };
 
   const transferName = (accountId: string) =>
     `Transfer to ${transferAccounts.find((account) => account.id === accountId)?.name ?? "another account"}`;
@@ -294,8 +295,10 @@ export function useRowEdits({
         transactionIds: ids,
         ...input,
       });
+      // A name that already existed answers with that category, which the list
+      // may hold.
       setCategories((prev) =>
-        [...prev, created].sort(
+        [...prev.filter(({ id }) => id !== created.id), created].sort(
           (a, b) =>
             a.type.localeCompare(b.type) || a.label.localeCompare(b.label),
         ),

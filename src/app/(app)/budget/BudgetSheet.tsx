@@ -459,6 +459,25 @@ const RowTarget = styled.span`
   `}
 `;
 
+// The name with anything said about it beneath, so a message never squeezes
+// the name it is about.
+const LabelStack = styled.div`
+  width: 100%;
+  min-width: 0;
+`;
+
+// Why a name was refused, said where it was typed: the status beside the
+// toolbar is off screen from most of the sheet.
+const Refusal = styled.div`
+  ${({ theme }) => `
+    padding: ${theme.spacing.xs} 0;
+    font-family: ${theme.typography.bodyMd.family};
+    font-size: 13px;
+    color: ${theme.colors.negative};
+    white-space: normal;
+  `}
+`;
+
 // A quiet line under the toolbar for something the user should know but that
 // isn't a failure — a copy that left rows behind, say.
 const SheetNotice = styled.div`
@@ -825,6 +844,17 @@ export function BudgetSheet({
   const [pendingCount, setPendingCount] = useState(0);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // The last refused name and the row it was typed in; null is the Add drawer.
+  const [refusal, setRefusal] = useState<{
+    itemId: string | null;
+    reason: string;
+  } | null>(null);
+  // Only its own: a row's name is still unsaved while others are edited.
+  const clearRefusal = useCallback(
+    (itemId: string | null) =>
+      setRefusal((prev) => (prev?.itemId === itemId ? null : prev)),
+    [],
+  );
   const [, startTransition] = useTransition();
   const [now, setNow] = useState(() => new Date());
 
@@ -997,7 +1027,15 @@ export function BudgetSheet({
       pendingSavesRef.current += 1;
       setPendingCount(pendingSavesRef.current);
       try {
-        await updateItem({ itemId, ...patch });
+        const outcome = await updateItem({ itemId, ...patch });
+        // The typed name stays in the cell to be finished or corrected; the
+        // stored one is unchanged until a save goes through.
+        if (!outcome.ok) {
+          setSaveError(outcome.reason);
+          setRefusal({ itemId, reason: outcome.reason });
+          return;
+        }
+        if (patch.label !== undefined) clearRefusal(itemId);
         setLastSavedAt(new Date());
         setSaveError(null);
       } catch (e) {
@@ -1007,7 +1045,7 @@ export function BudgetSheet({
         setPendingCount(pendingSavesRef.current);
       }
     },
-    [],
+    [clearRefusal],
   );
 
   const debouncedUpdate = useDebouncedCallback(
@@ -1054,7 +1092,7 @@ export function BudgetSheet({
           // The anchor is spread in only for the kinds that have one: zod
           // rejects an accountId on an INCOME/EXPENSE row, so an explicit
           // null would be a rejected write rather than an absent field.
-          const { periodId, item: created } = await createItemForMonth({
+          const outcome = await createItemForMonth({
             year,
             month,
             type,
@@ -1066,6 +1104,13 @@ export function BudgetSheet({
               direction: anchor.direction,
             }),
           });
+          if (!outcome.ok) {
+            // Back to the drawer, which still holds what was typed.
+            setRefusal({ itemId: null, reason: outcome.reason });
+            setAddOpen(true);
+            return;
+          }
+          const { periodId, item: created } = outcome;
           if (!periodState.id) {
             setPeriodState((prev) => ({ ...prev, id: periodId }));
           }
@@ -1138,10 +1183,11 @@ export function BudgetSheet({
   }, [addOpen]);
 
   const toggleAddDrawer = useCallback(() => {
+    clearRefusal(null);
     setAddAccountId(null);
     setAddDirection("INFLOW");
     setAddOpen((open) => !open);
-  }, []);
+  }, [clearRefusal]);
 
   // Switching kind clears the account chosen for the previous one — the
   // candidate list differs per kind, so a carried-over id could name an
@@ -1193,6 +1239,7 @@ export function BudgetSheet({
 
   const confirmAdd = useCallback(() => {
     if (!addComplete) return;
+    clearRefusal(null);
     const budget = Number(addValue);
 
     if (isAnchoredKind(addKind)) {
@@ -1228,6 +1275,7 @@ export function BudgetSheet({
     addLabel,
     addValue,
     onAddRow,
+    clearRefusal,
   ]);
 
   // ─── Derived data ─────────────────────────────────────────────────────────
@@ -1689,10 +1737,15 @@ export function BudgetSheet({
               <RowTarget>{target}</RowTarget>
             </RowLabel>
           ) : (
-            <DotLabel>
-              {dot}
-              {labelInput}
-            </DotLabel>
+            <LabelStack>
+              <DotLabel>
+                {dot}
+                {labelInput}
+              </DotLabel>
+              {refusal?.itemId === item.id && (
+                <Refusal role="alert">{refusal.reason}</Refusal>
+              )}
+            </LabelStack>
           )
         }
         amounts={{
@@ -1968,6 +2021,10 @@ export function BudgetSheet({
                   placeholder="0"
                   onChange={(e) => setAddValue(e.target.value)}
                 />
+
+                {refusal?.itemId === null && (
+                  <Refusal role="alert">{refusal.reason}</Refusal>
+                )}
 
                 <CopyActions>
                   <Button

@@ -9,6 +9,7 @@ import type { AccountKind } from "@prisma/client";
 import { cache } from "react";
 import { kindOf } from "@/lib/accounts/accountDraft";
 import { monthRangeFor } from "@/lib/budget/period";
+import { sectionLabel } from "@/lib/categories/sections";
 import { prisma } from "@/lib/prisma";
 import type { FilterLookup } from "./activeFilters";
 import { getTransferBreakdown } from "./breakdownLines";
@@ -412,11 +413,17 @@ export async function getFilterNames(
     categoryId
       ? prisma.category.findMany({
           where: { userId, id: categoryId },
-          select: { id: true, label: true },
+          select: { id: true, label: true, section: true },
         })
       : [],
   ]);
-  return { accounts, categories };
+  return {
+    accounts,
+    categories: categories.map((c) => ({
+      ...c,
+      section: sectionLabel(c.section),
+    })),
+  };
 }
 
 // Active accounts for the ledger's transfer picker (id + name + kind, the
