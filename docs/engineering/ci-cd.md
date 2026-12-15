@@ -2,7 +2,7 @@
 
 **What:** GitHub Actions runs lint/tests/migration; Vercel deploys independently; production only promotes when both agree.  
 **Key points:**
-- Seven CI jobs: `lint-and-test`, `integration-tests`, `e2e-tests`, `mixed-schema-check`, `security-audit`, `lighthouse`, `migrate-prod`
+- Eight CI jobs: `lint-and-test`, `integration-tests`, `e2e` (one leg per browser, side by side), `e2e-tests` (passes only when every `e2e` leg did), `mixed-schema-check`, `security-audit`, `lighthouse`, `migrate-prod`
 - `migrate-prod` runs `prisma migrate deploy` against production Supabase before Vercel promotes — this is what prevents code reaching an un-migrated schema
 - `mixed-schema-check` rejects PRs that bundle migration files with application code changes
 - Required checks live in the Vercel dashboard (not this repo) — changing that list changes the release guarantee
@@ -25,10 +25,10 @@ gate, "no" leaves production exactly as it was.
 ```mermaid
 flowchart TD
   PR["Pull request opened or pushed"] --> CI
-  CI["CI runs · ci.yml (event: pull_request)<br/>lint-and-test starts at once · mixed-schema-check answers in ~30s<br/>integration-tests and e2e-tests run only if it did not fail · migrate-prod does not run on a PR"]
+  CI["CI runs · ci.yml (event: pull_request)<br/>lint-and-test starts at once · mixed-schema-check answers in ~30s<br/>integration-tests and the e2e legs run only if it did not fail · migrate-prod does not run on a PR"]
   CI --> G1
   G1{{"GATE 1 · GitHub ruleset master<br/>Required checks: lint-and-test · integration-tests · e2e-tests · migrate-prod · mixed-schema-check<br/>Branch must be up to date with master · no bypass actors, owner included<br/>Also blocks deleting master and force-pushing to it"}}
-  G1 -- "a required check is red" --> X1["PR cannot merge<br/>mixed-schema-check fails in ~30s → both test suites skip, PR blocked"]
+  G1 -- "a required check is red" --> X1["PR cannot merge<br/>mixed-schema-check fails in ~30s → both test suites skip, e2e-tests goes red, PR blocked"]
   G1 --> M["Merged to master (event: push)"]
   M -- "two systems react to the same push, independently" --> GH
   M --> V
@@ -101,14 +101,16 @@ fixes that, and nothing here can verify you followed it.
 
 ### It must be a required check (and has been since 23 Sep 2026)
 
-`integration-tests` and `e2e-tests` declare `needs: [mixed-schema-check]`, so a
-violating PR is rejected in ~30s rather than after ~5 and ~14 minutes.
+`integration-tests` and the `e2e` legs declare `needs: [mixed-schema-check]`, so a
+violating PR is rejected in ~30s rather than after ~2 and ~8 minutes.
 `lint-and-test` stays unchained — fastest job, likeliest to fail, should always
 report.
 
-When the check fails those two are **skipped**, and GitHub counts a skipped
-required check as *satisfied*. So without `mixed-schema-check` in the required
-list, a violating PR is mergeable having run only lint — worse than not chaining.
+When the check fails, `integration-tests` and the `e2e` legs are **skipped**,
+and GitHub counts a skipped required check as *satisfied*. (`e2e-tests` goes red
+instead, since it fails unless every leg passed, but `integration-tests` would
+still read as satisfied.) So without `mixed-schema-check` in the required list,
+a violating PR could merge without its integration tests ever running.
 
 Both chained jobs carry:
 
@@ -205,7 +207,7 @@ deploy succeeds)` so they explain themselves.
 runs `tests/e2e/` against a local dev server and mock Supabase;
 `playwright.smoke.config.ts` runs `tests/smoke/` against a deployed URL with no
 `webServer`. The folder split (`tests/smoke/` versus `tests/e2e/`) keeps them
-apart. Both `e2e-tests` and `smoke.yml` run in the pinned
+apart. Both the `e2e` legs and `smoke.yml` run in the pinned
 `mcr.microsoft.com/playwright` image, so no browser install step can hang.
 **A 401 means `CRON_SECRET` in GitHub does not match
 Vercel's — a drifted secret, not an outage.** `smoke.yml` additionally checks
