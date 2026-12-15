@@ -54,6 +54,9 @@ async function seed(page: Page, db: PrismaClient) {
     userId: user.id,
     accountId: account.id,
     date: new Date(`2026-03-${day}`),
+    // Filed on the day it happened: the picker dates a suggestion by when the
+    // row was saved.
+    updatedAt: new Date(`2026-03-${day}`),
     amount,
     description,
   });

@@ -894,10 +894,11 @@ export async function loadCategoryHistory(
       description: true,
       categoryId: true,
       date: true,
+      updatedAt: true,
       isCategoryConfirmed: true,
     },
   });
-  return history.flatMap(({ categoryId, ...row }) =>
-    categoryId ? [{ ...row, categoryId }] : [],
+  return history.flatMap(({ categoryId, updatedAt, ...row }) =>
+    categoryId ? [{ ...row, categoryId, filedAt: updatedAt }] : [],
   );
 }
