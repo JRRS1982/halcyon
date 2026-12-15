@@ -1,7 +1,7 @@
 // One-click shortcuts to filters the drawer also holds, shown as the ledger's
-// "Show" strip under the search. Each one is the drawer's own URL param, not a
-// second copy of it: whether it is lit is read off the query itself, and
-// pressing it again clears that param. A lit pill is the only sign the filter
+// "Show" strip under the search. Each one is the drawer's own query field, not
+// a second copy of it: whether it is lit is read off the query itself, and
+// pressing it again turns that field off (`off`). A lit pill is the only sign the filter
 // is on — it has no chip and is not in the Filters badge — so the pill and the
 // drawer checkbox can never disagree.
 //

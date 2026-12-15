@@ -223,7 +223,7 @@ export function serialiseLedgerUrl(query: LedgerUrlQuery): URLSearchParams {
  */
 export type LedgerView = { isDetailsOpen: boolean };
 
-export const DEFAULT_LEDGER_VIEW: Readonly<LedgerView> = {
+const DEFAULT_LEDGER_VIEW: Readonly<LedgerView> = {
   isDetailsOpen: false,
 };
 

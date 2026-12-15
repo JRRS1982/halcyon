@@ -43,8 +43,10 @@ export type LedgerUrl = {
 /**
  * The ledger's query, read from and written to the URL, so the server renders
  * exactly the requested page and back/forward and shared links work. Every
- * change goes through `patchLedgerQuery` and out through `ledgerHref`, so the
- * rules (back to page one, a clean URL) live in ledgerUrl.ts. Filter and sort
+ * change to the query goes through `patchLedgerQuery` and out through
+ * `ledgerHref`, so the rules (back to page one, a clean URL) live in
+ * ledgerUrl.ts; the Details pill changes only the view, so it goes straight
+ * out through `ledgerHref`. Filter and sort
  * changes replace the history entry; turning the page pushes, so the back
  * button steps through pages. Navigations run in `startTransition`, the
  * ledger's own.
