@@ -580,7 +580,7 @@ Actions are one line in reading order, so the tab order matches what is seen; a 
 - **Destructive:** `canvas-soft` fill, red label, red border; hover fills `hover`. A hairline edge read as disabled beside Cancel. Always behind a confirm step or, for account-level actions, a type-to-confirm panel. An inline confirm reads "Remove? **Yes, remove** · Cancel", the yes in red.
 - **Disabled:** 50% opacity, not-allowed cursor.
 - **Text buttons** (Edit, Remove, a table's inline links) have no box to fill, so under the pointer their words turn ink. A red one stays red. Set beside boxed buttons (Undo import… after Import… and Add…), a text button is the `text` variant of `Button`: `body` words, underlined, no side padding, and the boxed buttons' height, so the row stays level.
-- **Small controls** (the info "i", a filter chip's ×, Note and Details) reach 4px past their drawn edge, 8px on touch, so a 16px button is a 24px target.
+- **Small controls** (the info "i", a filter chip's ×, a ledger row's Details) reach 4px past their drawn edge, 8px on touch, so a 16px button is a 24px target.
 
 ### Toolbar
 

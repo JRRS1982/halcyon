@@ -30,6 +30,10 @@ export type LedgerUrl = {
   toggleQuickFilter: (key: QuickFilterKey) => void;
   sortBy: (column: SortColumn) => void;
   goToPage: (page: number) => void;
+  /** The Details pill: every row's card open at once (`?details=1`). */
+  isDetailsOpen: boolean;
+  /** Presses the Details pill, without asking the server for the page. */
+  toggleDetailsOpen: () => void;
 };
 
 /**
@@ -102,6 +106,23 @@ export function useLedgerUrl(
     }
   };
 
+  // The Details pill lives in the URL, as the strip's other pills do, but it
+  // is not part of the ledger query: it changes how the rows look, not which
+  // rows the server sends. So it rewrites the address (Next folds that into
+  // useSearchParams) rather than navigating.
+  const isDetailsOpen = searchParams.get("details") === "1";
+  const toggleDetailsOpen = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (isDetailsOpen) params.delete("details");
+    else params.set("details", "1");
+    const qs = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `/transactions?${qs}` : "/transactions",
+    );
+  };
+
   return {
     search,
     setSearch,
@@ -112,5 +133,7 @@ export function useLedgerUrl(
     sortBy,
     goToPage: (page) =>
       navigate({ page: page <= 1 ? null : String(page) }, "push"),
+    isDetailsOpen,
+    toggleDetailsOpen,
   };
 }
