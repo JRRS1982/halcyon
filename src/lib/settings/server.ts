@@ -62,9 +62,9 @@ import {
 // The starter data (categories, accounts, first budget sheet) goes in the same
 // transaction, gated on the UserSettings insert having actually happened. That
 // gate is load-bearing: `skipDuplicates` can dedupe User and UserSettings
-// because their primary key is the userId, but nothing makes a category unique
-// per user, so two concurrent first-time requests would each insert a full set
-// and the user would open Settings to every category twice. `createMany`
+// because their primary key is the userId, but nothing makes an account unique
+// per user, so two concurrent first-time requests would each insert a full set,
+// and the second would fail outright on the categories. `createMany`
 // returns the row count, so the request that created the settings row is the
 // one that seeds; the loser sees 0 and leaves it alone.
 async function provisionUserSettings(userId: string) {

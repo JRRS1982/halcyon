@@ -10,6 +10,7 @@
 // invisible state that hides rows is exactly what the chips exist to prevent.
 
 import { MONTH_LABELS_SHORT } from "@/lib/budget/period";
+import { categoryNamer } from "@/lib/categories/naming";
 import { humanDate } from "@/lib/date/humanDate";
 import type { LedgerChange, LedgerUrlQuery } from "./ledgerUrl";
 
@@ -22,7 +23,7 @@ export type ActiveFilter = {
 
 export type FilterLookup = {
   accounts: { id: string; name: string }[];
-  categories: { id: string; label: string }[];
+  categories: { id: string; label: string; section: string }[];
 };
 
 function dateLabel(from: string | null, to: string | null): string | null {
@@ -82,11 +83,16 @@ export function activeFilters(
   // closure passed to find().
   const category = query.category;
   if (category.kind !== "any") {
+    const chosen =
+      category.kind === "transfers"
+        ? undefined
+        : lookup.categories.find((c) => c.id === category.categoryId);
     const label =
       category.kind === "transfers"
         ? "Transfers"
-        : (lookup.categories.find((c) => c.id === category.categoryId)?.label ??
-          "Unknown category");
+        : chosen
+          ? categoryNamer(lookup.categories)(chosen)
+          : "Unknown category";
     filters.push({
       key: "category",
       label,

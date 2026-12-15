@@ -100,6 +100,6 @@ describe("storage ceilings (integration)", () => {
         type: "EXPENSE",
         section: "VARIABLE",
       }),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ ok: true });
   });
 });

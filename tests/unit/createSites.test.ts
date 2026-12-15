@@ -110,7 +110,7 @@ describe.each(Object.entries(OWNERS))(
 describe("the owning helpers still create, and still check", () => {
   it.each([...new Set(Object.values(OWNERS))])("%s writes", (owner) => {
     const source = readFileSync(join(process.cwd(), owner), "utf8");
-    expect(source).toMatch(/\b(create|createMany)\(/);
+    expect(source).toMatch(new RegExp(`\\b(${WRITES})\\(`));
   });
 
   it.each([...new Set(Object.values(OWNERS))])(

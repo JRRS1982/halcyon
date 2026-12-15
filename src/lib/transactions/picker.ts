@@ -5,8 +5,11 @@
  * last time, then (on spending) the user's last few picks, then the groups in
  * the order the row's sign makes likely. Searching drops those shortcuts and
  * lists plain matches, each with its section, since a match can come from any
- * group. Rendering is the component's job; this decides only the list.
+ * group. A shortcut or income option also carries its section when another
+ * category has the same name. Rendering is the component's job; this decides
+ * only the list.
  */
+import { categoryNamer } from "@/lib/categories/naming";
 import { EXPENSE_SECTIONS } from "@/lib/categories/sections";
 import { shortDate } from "@/lib/date/humanDate";
 import type { LedgerCategory } from "@/lib/transactions/categories";
@@ -123,9 +126,10 @@ export function pickerGroups(input: PickerInput): PickerGroup[] {
       meta: meta?.(c),
       isCurrent: c.id === input.value,
     });
-  const sectionMeta = isSearching
-    ? (c: LedgerCategory) => c.section
-    : undefined;
+  const nameOf = categoryNamer(input.categories);
+  const isNameShared = (c: LedgerCategory) => nameOf(c) !== c.label;
+  const sectionMeta = (c: LedgerCategory) =>
+    isSearching || isNameShared(c) ? c.section : undefined;
 
   const live = input.categories.filter((c) => !isSearching || matches(c.label));
   const ofType = (type: LedgerCategory["type"]) =>
@@ -173,8 +177,11 @@ export function pickerGroups(input: PickerInput): PickerGroup[] {
             {
               heading: "Suggested",
               options: [
-                categoryOption("suggested", () =>
-                  hintReason(hint, input.today),
+                categoryOption("suggested", (c) =>
+                  [
+                    ...(isNameShared(c) ? [c.section] : []),
+                    hintReason(hint, input.today),
+                  ].join(" · "),
                 )(suggested),
               ],
             },
@@ -186,7 +193,10 @@ export function pickerGroups(input: PickerInput): PickerGroup[] {
         .flatMap((id) => byId.get(id) ?? [])
         .slice(0, RECENT_PICKS);
       return [
-        { heading: "Recent", options: recent.map(categoryOption("recent")) },
+        {
+          heading: "Recent",
+          options: recent.map(categoryOption("recent", sectionMeta)),
+        },
       ];
     },
     expenses: () => expenseGroups,

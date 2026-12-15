@@ -26,7 +26,9 @@ const expenseItem = (periodId: string, label: string) =>
   });
 
 describe("getOrProvisionCategories (integration)", () => {
-  test("backfills categories from budget labels, deduped, and links items", async () => {
+  // Linking both of a month's "Groceries" rows to one category would show its
+  // whole actual on each, and count it twice.
+  test("backfills categories from budget labels, deduped, linking one row a month", async () => {
     const period = await makePeriod();
     await expenseItem(period.id, "Groceries");
     await expenseItem(period.id, "groceries "); // case/space variant → same
@@ -39,7 +41,21 @@ describe("getOrProvisionCategories (integration)", () => {
       where: { period: { userId: TEST_USER_ID } },
       select: { categoryId: true },
     });
-    expect(items.every((i) => i.categoryId !== null)).toBe(true);
+    const linked = items.flatMap((i) => i.categoryId ?? []);
+    expect(linked.sort()).toEqual(cats.map((c) => c.id).sort());
+  });
+
+  test("two first visits at once make one set of categories", async () => {
+    const period = await makePeriod();
+    await expenseItem(period.id, "Groceries");
+    await expenseItem(period.id, "Rent");
+
+    await Promise.all([
+      getOrProvisionCategories(TEST_USER_ID),
+      getOrProvisionCategories(TEST_USER_ID),
+    ]);
+
+    expect(await prisma.category.count()).toBe(2);
   });
 
   test("is idempotent — a second call creates nothing new", async () => {

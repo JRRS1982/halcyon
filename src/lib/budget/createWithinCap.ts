@@ -13,11 +13,13 @@ export type BudgetItemDelegate = {
   count(args: {
     where: { periodId: string; deletedAt?: null };
   }): Promise<number>;
-  create(args: {
-    data: Prisma.BudgetItemUncheckedCreateInput;
-  }): Promise<BudgetItem>;
+  createManyAndReturn(args: {
+    data: Prisma.BudgetItemUncheckedCreateInput[];
+    skipDuplicates: true;
+  }): Promise<BudgetItem[]>;
   createMany(args: {
     data: Prisma.BudgetItemUncheckedCreateInput[];
+    skipDuplicates?: boolean;
   }): Promise<{ count: number }>;
 };
 
@@ -30,22 +32,33 @@ const roomFor = (db: BudgetItemDelegate, periodId: string, adding: number) =>
     adding,
   });
 
+/**
+ * Creates a row, or returns null when the month already has one for its
+ * category. The database decides (BudgetItem_period_category_live), so two
+ * requests at once cannot both add it.
+ */
 export async function createBudgetItemWithinCap(
   db: BudgetItemDelegate,
   data: Prisma.BudgetItemUncheckedCreateInput,
-): Promise<BudgetItem> {
+): Promise<BudgetItem | null> {
   await roomFor(db, data.periodId, 1);
-  return db.create({ data });
+  const [created] = await db.createManyAndReturn({
+    data: [data],
+    skipDuplicates: true,
+  });
+  return created ?? null;
 }
 
 // The bulk path. `data` is allowed to be empty — the budget page materialises
-// whatever is missing, which is often nothing.
+// whatever is missing, which is often nothing. `skipDuplicates` keeps a row the
+// month already has for a category; without it, such a row is an error.
 export async function createBudgetItemsWithinCap(
   db: BudgetItemDelegate,
   periodId: string,
   data: Prisma.BudgetItemUncheckedCreateInput[],
+  { skipDuplicates = false }: { skipDuplicates?: boolean } = {},
 ): Promise<void> {
   if (data.length === 0) return;
   await roomFor(db, periodId, data.length);
-  await db.createMany({ data });
+  await db.createMany({ data, skipDuplicates });
 }

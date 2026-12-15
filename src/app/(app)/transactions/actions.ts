@@ -9,7 +9,7 @@ import { buildAccountData } from "@/lib/accounts/creation";
 import { findAccountNamed } from "@/lib/accounts/uniqueName";
 import { calendarDate } from "@/lib/budget/period";
 import { categorySectionSchema } from "@/lib/budget/schemas";
-import { createCategoryWithinCap } from "@/lib/categories/createWithinCap";
+import { findOrCreateCategory } from "@/lib/categories/createWithinCap";
 import { cleanLabel } from "@/lib/categories/normalize";
 import { sectionFor, sectionLabel } from "@/lib/categories/sections";
 import { money14 } from "@/lib/money/bounds";
@@ -805,9 +805,11 @@ export async function createAndAssignCategory(
     }) => {
       const resolvedSection = sectionFor(type, section);
 
-      const newCategory = await createCategoryWithinCap(tx.category, {
+      // A name the section already has (made in another tab, say) files the
+      // rows under that category: it is what the user asked for.
+      const category = await findOrCreateCategory(tx.category, {
         userId,
-        label: cleanLabel(label),
+        label,
         type,
         section: resolvedSection,
       });
@@ -815,16 +817,16 @@ export async function createAndAssignCategory(
       const result = await tx.transaction.updateMany({
         where: { id: { in: transactionIds }, userId, deletedAt: null },
         // Category and transfer are mutually exclusive — see setTransactionCategory.
-        data: toTag(choose(newCategory.id)),
+        data: toTag(choose(category.id)),
       });
       if (result.count === 0) throw new Error("Transaction not found");
 
       return {
-        id: newCategory.id,
-        label: newCategory.label,
-        // type (not newCategory.type): the value we asked Prisma to write
+        id: category.id,
+        label: category.label,
+        // type (not category.type): the value we asked Prisma to write
         // is already the schema-narrowed "INCOME" | "EXPENSE";
-        // newCategory.type comes back typed as the full ItemType because
+        // category.type comes back typed as the full ItemType because
         // that's the Category model's column type, regardless of what was
         // written.
         type,

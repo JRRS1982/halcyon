@@ -208,9 +208,8 @@ account back.
 
 Deliberately **not** a database unique index on `(periodId, accountId)`:
 soft-deleted `BudgetItem`s keep their `accountId`, so the constraint would
-reject a legitimate re-add. Two concurrent creates could in principle still
-race past the action fence; for a single-user finance app that is recorded
-rather than solved.
+reject a legitimate re-add. Two concurrent creates cannot race past the fence:
+`createItemForMonth` locks the month (`lockPeriod`) before it looks.
 
 ## Reaching the plan
 

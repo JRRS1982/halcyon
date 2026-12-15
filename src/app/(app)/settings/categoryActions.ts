@@ -6,8 +6,10 @@ import { requireUserId } from "@/lib/auth/requireUserId";
 import { categorySectionSchema } from "@/lib/budget/schemas";
 import { createCategoryWithinCap } from "@/lib/categories/createWithinCap";
 import { planItemMerge } from "@/lib/categories/merge";
+import { alreadyInSection, moveCategory } from "@/lib/categories/move";
 import { cleanLabel } from "@/lib/categories/normalize";
 import { sectionFor } from "@/lib/categories/sections";
+import { isUniqueViolation } from "@/lib/db/uniqueViolation";
 import { prisma } from "@/lib/prisma";
 
 // Categories are managed in Settings and exist regardless of the transactions
@@ -26,38 +28,56 @@ const upsertSchema = z.object({
   section: categorySectionSchema,
 });
 
+// A refusal comes back as a value: a thrown message is replaced by Next in
+// production, so the user would never read it.
+export type CategoryOutcome = { ok: true } | { ok: false; reason: string };
+
 export async function createManagedCategory(
   input: z.input<typeof upsertSchema>,
-): Promise<void> {
+): Promise<CategoryOutcome> {
   const userId = await requireUserId("/settings");
   const { label, type, section } = upsertSchema.parse(input);
 
-  await createCategoryWithinCap(prisma.category, {
+  const created = await createCategoryWithinCap(prisma.category, {
     userId,
-    label: cleanLabel(label),
+    label,
     type,
     section: sectionFor(type, section),
   });
+  if (!created) return alreadyInSection(label, section);
   revalidateAll();
+  return { ok: true };
 }
 
 const updateSchema = upsertSchema.extend({ categoryId: z.string().uuid() });
 
+// A change of section takes the category's budget rows with it in every month;
+// see moveCategory.
 export async function updateCategory(
   input: z.input<typeof updateSchema>,
-): Promise<void> {
+): Promise<CategoryOutcome> {
   const userId = await requireUserId("/settings");
   const { categoryId, label, type, section } = updateSchema.parse(input);
-  const result = await prisma.category.updateMany({
+  const owned = await prisma.category.findFirst({
     where: { id: categoryId, userId, deletedAt: null },
-    data: {
-      label: cleanLabel(label),
-      type,
-      section: sectionFor(type, section),
-    },
+    select: { id: true },
   });
-  if (result.count === 0) throw new Error("Category not found");
+  if (!owned) throw new Error("Category not found");
+
+  try {
+    await prisma.$transaction((tx) =>
+      moveCategory(tx, owned.id, {
+        label: cleanLabel(label),
+        type,
+        section: sectionFor(type, section),
+      }),
+    );
+  } catch (error) {
+    if (isUniqueViolation(error)) return alreadyInSection(label, section);
+    throw error;
+  }
   revalidateAll();
+  return { ok: true };
 }
 
 const idSchema = z.object({ categoryId: z.string().uuid() });
@@ -66,7 +86,7 @@ const idSchema = z.object({ categoryId: z.string().uuid() });
 // link so historical budget actuals still compute.
 export async function deleteCategory(
   input: z.input<typeof idSchema>,
-): Promise<void> {
+): Promise<CategoryOutcome> {
   const userId = await requireUserId("/settings");
   const { categoryId } = idSchema.parse(input);
   const result = await prisma.category.updateMany({
@@ -75,6 +95,7 @@ export async function deleteCategory(
   });
   if (result.count === 0) throw new Error("Category not found");
   revalidateAll();
+  return { ok: true };
 }
 
 const mergeSchema = z.object({
@@ -87,7 +108,7 @@ const mergeSchema = z.object({
 // then soft-delete the source. Runs in one transaction.
 export async function mergeCategories(
   input: z.input<typeof mergeSchema>,
-): Promise<void> {
+): Promise<CategoryOutcome> {
   const userId = await requireUserId("/settings");
   const { sourceId, survivorId } = mergeSchema.parse(input);
   if (sourceId === survivorId) {
@@ -101,7 +122,7 @@ export async function mergeCategories(
     }),
     prisma.category.findFirst({
       where: { id: survivorId, userId, deletedAt: null },
-      select: { id: true },
+      select: { id: true, type: true, section: true },
     }),
   ]);
   if (!source || !survivor) throw new Error("Category not found");
@@ -130,38 +151,56 @@ export async function mergeCategories(
   );
 
   const now = new Date();
-  await prisma.$transaction([
-    prisma.transaction.updateMany({
-      where: { userId, categoryId: sourceId },
-      data: { categoryId: survivorId },
-    }),
-    ...(plan.repointIds.length > 0
-      ? [
-          prisma.budgetItem.updateMany({
-            where: { id: { in: plan.repointIds } },
-            data: { categoryId: survivorId },
-          }),
-        ]
-      : []),
-    ...plan.combine.map((c) =>
-      prisma.budgetItem.update({
-        where: { id: c.survivorItemId },
-        data: { budget: { increment: c.addBudget } },
+  try {
+    await prisma.$transaction([
+      prisma.transaction.updateMany({
+        where: { userId, categoryId: sourceId },
+        data: { categoryId: survivorId },
       }),
-    ),
-    ...(plan.deleteIds.length > 0
-      ? [
-          prisma.budgetItem.updateMany({
-            where: { id: { in: plan.deleteIds } },
-            data: { deletedAt: now },
-          }),
-        ]
-      : []),
-    prisma.category.update({
-      where: { id: sourceId },
-      data: { deletedAt: now },
-    }),
-  ]);
+      ...(plan.repointIds.length > 0
+        ? [
+            prisma.budgetItem.updateMany({
+              where: { id: { in: plan.repointIds } },
+              // A row sits in its category's section; see moveCategory.
+              data: {
+                categoryId: survivorId,
+                type: survivor.type,
+                section: survivor.section,
+              },
+            }),
+          ]
+        : []),
+      ...plan.combine.map((c) =>
+        prisma.budgetItem.update({
+          where: { id: c.survivorItemId },
+          data: { budget: { increment: c.addBudget } },
+        }),
+      ),
+      ...(plan.deleteIds.length > 0
+        ? [
+            prisma.budgetItem.updateMany({
+              where: { id: { in: plan.deleteIds } },
+              data: { deletedAt: now },
+            }),
+          ]
+        : []),
+      prisma.category.update({
+        where: { id: sourceId },
+        data: { deletedAt: now },
+      }),
+    ]);
+  } catch (error) {
+    // The survivor gained a row in one of these months after they were read:
+    // the budget page adds one for any category with spending.
+    if (isUniqueViolation(error)) {
+      return {
+        ok: false,
+        reason: "The budget changed during the merge. Try again.",
+      };
+    }
+    throw error;
+  }
 
   revalidateAll();
+  return { ok: true };
 }

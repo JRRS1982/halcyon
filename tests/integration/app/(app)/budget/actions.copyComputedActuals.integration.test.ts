@@ -1,5 +1,6 @@
+import { addRow } from "@test/support/budget";
 import { TEST_USER_ID } from "@test/support/helpers";
-import { copyPeriodFrom, createItemForMonth } from "@/app/(app)/budget/actions";
+import { copyPeriodFrom } from "@/app/(app)/budget/actions";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
 
@@ -42,13 +43,13 @@ describe("copyPeriodFrom computed actuals (integration)", () => {
       },
     });
 
-    const { periodId: sourcePeriodId } = await createItemForMonth({
+    const { periodId: sourcePeriodId } = await addRow({
       ...SOURCE,
       type: "REPAYMENT",
       label: "Mortgage",
       accountId: mortgage.id,
     });
-    await createItemForMonth({
+    await addRow({
       ...SOURCE,
       type: "TRANSFER",
       label: "ISA saving",

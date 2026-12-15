@@ -1,5 +1,6 @@
+import { addRow } from "@test/support/budget";
 import { TEST_USER_ID } from "@test/support/helpers";
-import { createItemForMonth, updateItem } from "@/app/(app)/budget/actions";
+import { updateItem } from "@/app/(app)/budget/actions";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { latestReality } from "@/lib/plan/reality";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 // invisible to their forecast, however carefully it was filled in.
 describe("a budget row reaches the plan", () => {
   it("when it is created with a name", async () => {
-    await createItemForMonth({
+    await addRow({
       year: 2026,
       month: 2,
       type: "INCOME",
@@ -25,7 +26,7 @@ describe("a budget row reaches the plan", () => {
   // The path that actually happens: the Add drawer creates the row blank and
   // the name is typed into the sheet afterwards.
   it("when it is added blank and named afterwards", async () => {
-    const { item } = await createItemForMonth({
+    const { item } = await addRow({
       year: 2026,
       month: 2,
       type: "EXPENSE",
@@ -40,14 +41,14 @@ describe("a budget row reaches the plan", () => {
   });
 
   it("reuses the category when a second month names the same row", async () => {
-    const a = await createItemForMonth({
+    const a = await addRow({
       year: 2026,
       month: 2,
       type: "EXPENSE",
       section: "FIXED",
       label: "Rent",
     });
-    const b = await createItemForMonth({
+    const b = await addRow({
       year: 2026,
       month: 3,
       type: "EXPENSE",
@@ -74,7 +75,7 @@ describe("a budget row reaches the plan", () => {
         ...buildAccountData({ type: "STOCKS_ISA" }),
       },
     });
-    const { item } = await createItemForMonth({
+    const { item } = await addRow({
       year: 2026,
       month: 2,
       type: "TRANSFER",

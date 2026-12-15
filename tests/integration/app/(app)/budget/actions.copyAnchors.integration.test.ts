@@ -1,6 +1,7 @@
 import type { AccountType } from "@prisma/client";
+import { addRow } from "@test/support/budget";
 import { TEST_USER_ID } from "@test/support/helpers";
-import { copyPeriodFrom, createItemForMonth } from "@/app/(app)/budget/actions";
+import { copyPeriodFrom } from "@/app/(app)/budget/actions";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
 
@@ -33,7 +34,7 @@ const targetItems = (periodId: string) =>
 
 const seedSourceTransfer = async () => {
   const isa = await createAccount(TEST_USER_ID, "Vanguard ISA", "STOCKS_ISA");
-  const created = await createItemForMonth({
+  const created = await addRow({
     ...SOURCE,
     type: "TRANSFER",
     label: "ISA saving",
@@ -47,7 +48,7 @@ describe("copyPeriodFrom anchor handling (integration)", () => {
   test("carries accountId and direction onto the copied rows", async () => {
     const debt = await createAccount(TEST_USER_ID, "Mortgage", "MORTGAGE");
     const { isa, periodId: sourcePeriodId } = await seedSourceTransfer();
-    await createItemForMonth({
+    await addRow({
       ...SOURCE,
       type: "REPAYMENT",
       label: "Mortgage",
@@ -83,7 +84,7 @@ describe("copyPeriodFrom anchor handling (integration)", () => {
 
   test("skips a row whose account was archived after it was written", async () => {
     const { isa, periodId: sourcePeriodId } = await seedSourceTransfer();
-    await createItemForMonth({
+    await addRow({
       ...SOURCE,
       type: "EXPENSE",
       label: "Rent",
@@ -160,7 +161,7 @@ describe("copyPeriodFrom anchor handling (integration)", () => {
         ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
       },
     });
-    const { item, periodId: sourcePeriodId } = await createItemForMonth({
+    const { item, periodId: sourcePeriodId } = await addRow({
       ...SOURCE,
       type: "EXPENSE",
       label: "Rent",
@@ -190,7 +191,7 @@ describe("copyPeriodFrom anchor handling (integration)", () => {
   // created — but a REPAYMENT is valid without it, so clean rather than drop.
   test("cleans a stray direction off a repayment instead of dropping it", async () => {
     const debt = await createAccount(TEST_USER_ID, "Mortgage", "MORTGAGE");
-    const { item, periodId: sourcePeriodId } = await createItemForMonth({
+    const { item, periodId: sourcePeriodId } = await addRow({
       ...SOURCE,
       type: "REPAYMENT",
       label: "Mortgage",

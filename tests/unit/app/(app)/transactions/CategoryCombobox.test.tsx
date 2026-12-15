@@ -399,6 +399,25 @@ describe("CategoryCombobox keyboard navigation", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
+  test("Enter on a name two sections share waits for the user to pick one", () => {
+    const { onSelect } = renderit({
+      categories: [
+        ...categories,
+        { id: "i1", label: "Insurance", type: "EXPENSE", section: "Fixed" },
+        { id: "i2", label: "Insurance", type: "EXPENSE", section: "Variable" },
+      ],
+    });
+    const input = openPopup();
+    fireEvent.change(input, { target: { value: "insurance" } });
+
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledWith("i2");
+  });
+
   test("Enter on a highlighted account commits the transfer", () => {
     const { onTransfer } = renderit({ transfersEnabled: true });
     const input = openPopup();

@@ -4,11 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import styled from "styled-components";
 import { Button } from "@/components/ui/Button";
+import { categoryNamer } from "@/lib/categories/naming";
 import type { CategorySection } from "@/lib/categories/sections";
 import { sectionsFor } from "@/lib/categories/sections";
 import { boxedField } from "@/lib/field";
 import { hoverInk } from "@/lib/pointer";
 import {
+  type CategoryOutcome,
   createManagedCategory,
   deleteCategory,
   mergeCategories,
@@ -142,6 +144,13 @@ const Empty = styled.p`
   color: ${({ theme }) => theme.colors.body};
 `;
 
+const Alert = styled.p`
+  margin: ${({ theme }) => theme.spacing.sm} 0;
+  font-family: ${({ theme }) => theme.typography.bodyMd.family};
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.negative};
+`;
+
 type Mode = { kind: "edit" | "merge" | "delete"; id: string } | null;
 
 const TYPES = [
@@ -182,7 +191,9 @@ export function CategoryManager({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [mode, setMode] = useState<Mode>(null);
+  const [mode, setModeState] = useState<Mode>(null);
+  // Why the last save was refused, shown beside the form it came from.
+  const [error, setError] = useState<{ at: string; text: string } | null>(null);
   const [query, setQuery] = useState("");
 
   // Create form.
@@ -202,23 +213,42 @@ export function CategoryManager({
   // Merge target.
   const [mergeTarget, setMergeTarget] = useState("");
 
-  const run = (fn: () => Promise<unknown>) =>
+  const setMode = (next: Mode) => {
+    setModeState(next);
+    setError(null);
+  };
+
+  const run = (
+    at: string,
+    fn: () => Promise<CategoryOutcome>,
+    onSaved?: () => void,
+  ) =>
     startTransition(async () => {
-      await fn();
+      const outcome = await fn();
+      if (!outcome.ok) {
+        setError({ at, text: outcome.reason });
+        return;
+      }
       setMode(null);
+      onSaved?.();
       router.refresh();
     });
 
+  const errorAt = (at: string) =>
+    error?.at === at ? <Alert role="alert">{error.text}</Alert> : null;
+
   const onCreate = () => {
     if (!newLabel.trim()) return;
-    run(() =>
-      createManagedCategory({
-        label: newLabel,
-        type: newType,
-        section: newSection,
-      }),
+    run(
+      "new",
+      () =>
+        createManagedCategory({
+          label: newLabel,
+          type: newType,
+          section: newSection,
+        }),
+      () => setNewLabel(""),
     );
-    setNewLabel("");
   };
 
   const startEdit = (c: ManagedCategory) => {
@@ -227,6 +257,10 @@ export function CategoryManager({
     setEditType(c.type);
     setEditSection(c.section);
   };
+
+  const name = categoryNamer(categories);
+  const nameOf = (c: ManagedCategory) =>
+    name({ label: c.label, section: c.sectionLabel });
 
   const renderRow = (c: ManagedCategory) => {
     if (mode?.kind === "edit" && mode.id === c.id) {
@@ -256,7 +290,7 @@ export function CategoryManager({
             type="button"
             disabled={pending || !editLabel.trim()}
             onClick={() =>
-              run(() =>
+              run(c.id, () =>
                 updateCategory({
                   categoryId: c.id,
                   label: editLabel,
@@ -271,6 +305,7 @@ export function CategoryManager({
           <TextButton type="button" onClick={() => setMode(null)}>
             Cancel
           </TextButton>
+          {errorAt(c.id)}
         </Row>
       );
     }
@@ -283,7 +318,7 @@ export function CategoryManager({
       return (
         <Row key={c.id}>
           <Grow>
-            Merge <strong>{c.label}</strong> into:
+            Merge <strong>{nameOf(c)}</strong> into:
           </Grow>
           <Select
             value={mergeTarget}
@@ -300,7 +335,7 @@ export function CategoryManager({
             type="button"
             disabled={pending || !mergeTarget}
             onClick={() =>
-              run(() =>
+              run(c.id, () =>
                 mergeCategories({ sourceId: c.id, survivorId: mergeTarget }),
               )
             }
@@ -310,6 +345,7 @@ export function CategoryManager({
           <TextButton type="button" onClick={() => setMode(null)}>
             Cancel
           </TextButton>
+          {errorAt(c.id)}
         </Row>
       );
     }
@@ -318,7 +354,7 @@ export function CategoryManager({
       return (
         <Row key={c.id}>
           <Grow>
-            Remove <strong>{c.label}</strong>?
+            Remove <strong>{nameOf(c)}</strong>?
             {c.txnCount > 0
               ? ` ${c.txnCount} transaction(s) keep it for history.`
               : ""}
@@ -327,7 +363,9 @@ export function CategoryManager({
             type="button"
             $danger
             disabled={pending}
-            onClick={() => run(() => deleteCategory({ categoryId: c.id }))}
+            onClick={() =>
+              run(c.id, () => deleteCategory({ categoryId: c.id }))
+            }
           >
             Remove
           </TextButton>
@@ -415,6 +453,7 @@ export function CategoryManager({
             Add
           </Button>
         </CreateRow>
+        {errorAt("new")}
 
         {categories.length > 0 && (
           <Search

@@ -4,7 +4,7 @@
 
 import "server-only";
 
-import { createCategoryWithinCap } from "@/lib/categories/createWithinCap";
+import { findOrCreateCategory } from "@/lib/categories/createWithinCap";
 import { categoryKey, cleanLabel } from "@/lib/categories/normalize";
 import { sectionLabel } from "@/lib/categories/sections";
 import { prisma } from "@/lib/prisma";
@@ -21,10 +21,10 @@ export type LedgerCategory = {
 
 // Returns the user's categories, lazily provisioning them from existing budget
 // line items the first time (when none exist yet). This is the one-time
-// backfill described in the spec: distinct (type, normalized-label) pairs across
-// all BudgetItems become Category rows, and each item is linked to its
-// category so budget actuals can later roll up by categoryId. Idempotent — once
-// any category exists it's a plain read.
+// backfill described in the spec: distinct (type, section, normalized-label)
+// sets across all BudgetItems become Category rows, and one item per month is
+// linked to each so budget actuals can later roll up by categoryId. Idempotent —
+// once any category exists it's a plain read.
 export async function getOrProvisionCategories(
   userId: string,
 ): Promise<LedgerCategory[]> {
@@ -61,15 +61,19 @@ export async function getOrProvisionCategories(
 
   const items = await prisma.budgetItem.findMany({
     // Categories are never transfers or repayments, so this backfill —
-    // which mints a Category per distinct BudgetItem (type, label) pair —
+    // which mints a Category per distinct BudgetItem (type, section, label) —
     // only ever considers the item types a Category can actually hold.
     where: {
       period: { userId },
       deletedAt: null,
       type: { in: ["INCOME", "EXPENSE"] },
     },
+    // A month may hold a name twice, and only one row can carry the category:
+    // the one with the larger budget, then the older.
+    orderBy: [{ budget: "desc" }, { createdAt: "asc" }, { id: "asc" }],
     select: {
       id: true,
+      periodId: true,
       type: true,
       section: true,
       label: true,
@@ -80,7 +84,7 @@ export async function getOrProvisionCategories(
     type: "INCOME" | "EXPENSE";
     section: NonNullable<(typeof items)[number]["section"]>;
     label: string;
-    itemIds: string[];
+    itemIdByPeriod: Map<string, string>;
   };
   const groups = new Map<string, Group>();
   for (const item of items) {
@@ -93,14 +97,16 @@ export async function getOrProvisionCategories(
     // an INCOME/EXPENSE row always carries a section; null here would be
     // corrupt data, not a case to silently seed a category for.
     if (item.section === null) continue;
-    const key = `${item.type}::${categoryKey(item.label)}`;
+    const key = `${item.type}::${item.section}::${categoryKey(item.label)}`;
     const group = groups.get(key) ?? {
       type: item.type,
       section: item.section,
       label: cleanLabel(item.label),
-      itemIds: [],
+      itemIdByPeriod: new Map<string, string>(),
     };
-    group.itemIds.push(item.id);
+    if (!group.itemIdByPeriod.has(item.periodId)) {
+      group.itemIdByPeriod.set(item.periodId, item.id);
+    }
     groups.set(key, group);
   }
 
@@ -108,7 +114,7 @@ export async function getOrProvisionCategories(
 
   const created: LedgerCategory[] = [];
   for (const [i, group] of groupList.entries()) {
-    const category = await createCategoryWithinCap(prisma.category, {
+    const category = await findOrCreateCategory(prisma.category, {
       userId,
       type: group.type,
       section: group.section,
@@ -116,7 +122,7 @@ export async function getOrProvisionCategories(
       sortOrder: i,
     });
     await prisma.budgetItem.updateMany({
-      where: { id: { in: group.itemIds } },
+      where: { id: { in: [...group.itemIdByPeriod.values()] } },
       data: { categoryId: category.id },
     });
     created.push({

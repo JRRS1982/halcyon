@@ -19,7 +19,7 @@ import {
   createBudgetItemsWithinCap,
   createBudgetItemWithinCap,
 } from "@/lib/budget/createWithinCap";
-import { ensurePeriodForMonthIn } from "@/lib/budget/ensurePeriod";
+import { ensurePeriodForMonthIn, lockPeriod } from "@/lib/budget/ensurePeriod";
 import { MAX_ITEMS_PER_PERIOD, periodFullError } from "@/lib/budget/limits";
 import {
   calendarMonth,
@@ -38,8 +38,11 @@ import {
   type UpdateItemInput,
   updateItemSchema,
 } from "@/lib/budget/schemas";
-import { createCategoryWithinCap } from "@/lib/categories/createWithinCap";
+import { findOrCreateCategory } from "@/lib/categories/createWithinCap";
+import { alreadyInSection, moveCategory } from "@/lib/categories/move";
+import { categoryKey, cleanLabel } from "@/lib/categories/normalize";
 import { sectionFor } from "@/lib/categories/sections";
+import { isUniqueViolation } from "@/lib/db/uniqueViolation";
 import { prisma } from "@/lib/prisma";
 import {
   accountActual,
@@ -150,12 +153,9 @@ async function requireAnchorAccount(
 // Not a database unique index on (periodId, accountId): a soft-deleted
 // BudgetItem keeps its accountId, so the constraint would reject a legitimate
 // re-add after a delete. Clearing the link on delete would fix that and needs
-// a migration; it is disproportionate here.
-//
-// Residual race, accepted: two creates in flight at once can both read no
-// existing row and both write. It needs the same user submitting the same
-// gesture twice in the same instant, and the outcome is two rows the user can
-// see and delete — not silent corruption.
+// a migration; it is disproportionate here. Two creates at once cannot both
+// read "no row": the caller holds the month (lockPeriod) across this check and
+// the write.
 async function requireAccountUnbudgeted(
   tx: Prisma.TransactionClient,
   periodId: string,
@@ -237,9 +237,10 @@ async function withValidAnchorsOnly(
 // ever carried the link, which meant every row a user added themselves silently
 // never reached their forecast.
 //
-// Matched on label alone within a type, deliberately: moving a row from Fixed
-// to Variable should not fork "Groceries" into two categories that then compete
-// for the same spending.
+// Matched on type, section and name: "Insurance" under Fixed and "Insurance"
+// under Variable are two categories, each with its own transactions. Matched
+// on the name alone, both rows carried one category and each showed its whole
+// actual.
 //
 // Returns null for the anchored kinds. A transfer or repayment keys on an
 // account, and giving it a categoryId would double-count it — once on the
@@ -254,28 +255,32 @@ async function categoryIdForRow(
     section: CategorySection | null;
   },
 ): Promise<string | null> {
-  const label = row.label.trim();
-  if (label === "") return null;
+  if (row.label.trim() === "" || row.section === null) return null;
   if (row.type !== "INCOME" && row.type !== "EXPENSE") return null;
 
-  const existing = await tx.category.findFirst({
-    where: { userId, deletedAt: null, type: row.type, label },
-    select: { id: true },
-  });
-  if (existing) return existing.id;
-
-  if (row.section === null) return null;
-
-  const created = await createCategoryWithinCap(tx.category, {
+  const category = await findOrCreateCategory(tx.category, {
     userId,
     type: row.type,
-    label,
     section: row.section,
+    label: row.label,
   });
-  return created.id;
+  return category.id;
 }
 
-export async function createItemForMonth(input: CreateItemForMonthInput) {
+// A refusal comes back as a value, not a throw: Next replaces the message of
+// an error thrown by a server action in production, so the user would never
+// read it.
+export type Refused = { ok: false; reason: string };
+type ClientItem = ReturnType<typeof toClientItem>;
+
+const alreadyInMonth = (label: string): Refused => ({
+  ok: false,
+  reason: `${cleanLabel(label)} is already in this month`,
+});
+
+export async function createItemForMonth(
+  input: CreateItemForMonthInput,
+): Promise<{ ok: true; periodId: string; item: ClientItem } | Refused> {
   const userId = await requireUserId("/budget");
   const parsed = createItemForMonthSchema.parse(input);
   const range = monthRangeFor(parsed.year, parsed.month);
@@ -295,6 +300,7 @@ export async function createItemForMonth(input: CreateItemForMonthInput) {
     }
 
     const period = await ensurePeriodForMonthIn(tx, userId, range);
+    await lockPeriod(tx, period.id);
 
     if (parsed.accountId) {
       await requireAccountUnbudgeted(tx, period.id, parsed.accountId);
@@ -323,17 +329,24 @@ export async function createItemForMonth(input: CreateItemForMonthInput) {
       sortOrder: (last?.sortOrder ?? 0) + 1,
     });
 
-    return { periodId: period.id, item: toClientItem(item) };
+    // Only a category can clash here: it already has a row this month.
+    if (!item) return alreadyInMonth(parsed.label);
+    return { ok: true, periodId: period.id, item: toClientItem(item) };
   });
 }
 
-export async function updateItem(input: UpdateItemInput) {
+export async function updateItem(
+  input: UpdateItemInput,
+): Promise<{ ok: true; item: ClientItem } | Refused> {
   const userId = await requireUserId("/budget");
   const parsed = updateItemSchema.parse(input);
 
   const item = await prisma.budgetItem.findFirst({
     where: { id: parsed.itemId, deletedAt: null },
-    include: { period: { select: { userId: true } } },
+    include: {
+      period: { select: { userId: true } },
+      linkedCategory: true,
+    },
   });
   if (!item || item.period.userId !== userId) {
     throw new Error("Item not found");
@@ -351,22 +364,49 @@ export async function updateItem(input: UpdateItemInput) {
   // Naming a row is what gives it a category, and therefore what makes it
   // visible to the plan. Rows are added blank from the Add drawer and named
   // afterwards, so this — not create — is where the link is usually made.
-  // Re-resolved whenever the label changes so a rename follows the row.
-  return toClientItem(
-    await prisma.$transaction(async (tx) => {
-      const label = parsed.label ?? item.label;
-      const relink =
-        parsed.label !== undefined || item.categoryId === null
-          ? {
-              categoryId: await categoryIdForRow(tx, userId, {
-                type: item.type,
-                label,
-                section: parsed.section ?? item.section,
-              }),
-            }
-          : {};
+  // Re-resolved whenever the name changes so a rename follows the row; a
+  // change of case or spacing is the same name and keeps its category.
+  const isRename =
+    parsed.label !== undefined &&
+    categoryKey(parsed.label) !== categoryKey(item.label);
+  const label = parsed.label ?? item.label;
 
-      return tx.budgetItem.update({
+  // A new section for a row that keeps its name is its category moving, so
+  // every month's row goes too. With a new name as well, the row alone leaves
+  // for the category that name has there.
+  const moving =
+    parsed.section !== undefined && !isRename && item.linkedCategory
+      ? { category: item.linkedCategory, section: parsed.section }
+      : null;
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const categoryId =
+        isRename || item.categoryId === null
+          ? await categoryIdForRow(tx, userId, {
+              type: item.type,
+              label,
+              section: parsed.section ?? item.section,
+            })
+          : item.categoryId;
+
+      const isTaken =
+        categoryId !== null &&
+        categoryId !== item.categoryId &&
+        (await tx.budgetItem.findFirst({
+          where: { periodId: item.periodId, categoryId, deletedAt: null },
+          select: { id: true },
+        })) !== null;
+      if (isTaken && isRename) return alreadyInMonth(label);
+
+      if (moving) {
+        await moveCategory(tx, moving.category.id, {
+          type: moving.category.type,
+          section: moving.section,
+        });
+      }
+
+      const updated = await tx.budgetItem.update({
         where: { id: parsed.itemId },
         data: {
           ...(parsed.label !== undefined && { label: parsed.label }),
@@ -374,11 +414,22 @@ export async function updateItem(input: UpdateItemInput) {
           ...(parsed.actual !== undefined && { actual: parsed.actual }),
           ...(parsed.section !== undefined && { section: parsed.section }),
           ...(parsed.notes !== undefined && { notes: parsed.notes }),
-          ...relink,
+          // An old unlinked row whose category is taken stays unlinked, so
+          // typing its budget still saves.
+          categoryId: isTaken ? item.categoryId : categoryId,
         },
       });
-    }),
-  );
+      return { ok: true as const, item: toClientItem(updated) };
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return moving
+        ? alreadyInSection(moving.category.label, moving.section)
+        : // Another request took the category between the check and the write.
+          alreadyInMonth(label);
+    }
+    throw error;
+  }
 }
 
 // Soft-delete an item.
@@ -533,6 +584,10 @@ export async function copyPeriodFrom(input: CopyPeriodFromInput) {
   if (copied.length > MAX_ITEMS_PER_PERIOD) throw periodFullError();
 
   await prisma.$transaction(async (tx) => {
+    // So the delete below sees every row, and the month ends with exactly the
+    // copied ones.
+    await lockPeriod(tx, target.id);
+
     // Hard delete, not a deletedAt stamp. These rows are being replaced, and
     // nothing in the app ever reads a soft-deleted budget item back, so a
     // tombstone is storage with no reader. Stamping them also made this action
