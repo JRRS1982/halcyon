@@ -8,12 +8,12 @@ import {
   useState,
 } from "react";
 import { useDebouncedCallback } from "@/lib/hooks/useDebouncedCallback";
+import type { SortColumn, SortDir } from "@/lib/transactions/ledger";
 import type { LedgerUrlQuery } from "@/lib/transactions/pagination";
 import {
   type QuickFilterKey,
   quickFilterPatch,
 } from "@/lib/transactions/quickFilters";
-import type { SortColumn, SortDir } from "@/lib/transactions/server";
 
 /** URL parameters to set; null or empty removes one. */
 export type LedgerUrlPatch = Record<string, string | null>;

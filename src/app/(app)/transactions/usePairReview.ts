@@ -1,6 +1,11 @@
 "use client";
 
 import { type TransitionStartFunction, useState, useTransition } from "react";
+import type {
+  LedgerPage,
+  LedgerPair,
+  LedgerTransaction,
+} from "@/lib/transactions/ledger";
 import { MAX_PAIRS_PER_ACTION } from "@/lib/transactions/limits";
 import {
   approvalState,
@@ -15,11 +20,6 @@ import {
   withdrawNotice,
   withHeldPairs,
 } from "@/lib/transactions/possibleTransfers";
-import type {
-  LedgerPage,
-  LedgerPair,
-  LedgerTransaction,
-} from "@/lib/transactions/server";
 import {
   dismissPairs,
   markPairsAsTransfer,

@@ -2,6 +2,7 @@
 
 import { type TransitionStartFunction, useEffect, useState } from "react";
 import { LEAVE_MS } from "@/lib/motion";
+import type { LedgerCategory } from "@/lib/transactions/categories";
 import {
   approve,
   type Categorisation,
@@ -19,12 +20,8 @@ import {
   restoredTags,
   undoNotice,
 } from "@/lib/transactions/categoryUndo";
+import type { LedgerPage, LedgerTransaction } from "@/lib/transactions/ledger";
 import type { TaggedRow } from "@/lib/transactions/possibleTransfers";
-import type {
-  LedgerCategory,
-  LedgerPage,
-  LedgerTransaction,
-} from "@/lib/transactions/server";
 import {
   bulkDeleteTransactions,
   bulkSetTransactionCategory,

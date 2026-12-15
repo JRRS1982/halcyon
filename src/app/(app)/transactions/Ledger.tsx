@@ -27,6 +27,13 @@ import {
   activeFilters,
   type FilterLookup,
 } from "@/lib/transactions/activeFilters";
+import type { LedgerCategory } from "@/lib/transactions/categories";
+import type {
+  LedgerPage,
+  LedgerPair,
+  LedgerTransaction,
+  SortColumn,
+} from "@/lib/transactions/ledger";
 import { descriptionKey } from "@/lib/transactions/memory";
 import {
   type LedgerUrlQuery,
@@ -45,13 +52,6 @@ import {
   type QuickFilterCounts,
   quickFilterViews,
 } from "@/lib/transactions/quickFilters";
-import type {
-  LedgerCategory,
-  LedgerPage,
-  LedgerPair,
-  LedgerTransaction,
-  SortColumn,
-} from "@/lib/transactions/server";
 import { ledgerFooter, pairFooter } from "@/lib/transactions/totals";
 import { visuallyHidden } from "@/lib/visuallyHidden";
 import { CategoryCombobox, type NewCategoryInput } from "./CategoryCombobox";

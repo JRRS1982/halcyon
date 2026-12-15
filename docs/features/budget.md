@@ -39,7 +39,7 @@ A "Past months" table under the sheet lists income, expenses and net for each re
 
 ## Actuals
 
-With the transactions feature off, `BudgetItem.actual` is stored and editable. With it on (Settings toggle), the page overlays a computed figure for display and the stored column is left alone. Category-keyed rows net their category's transactions in the month; account-keyed rows net their account's transfer flow. When transactions mode is on, any category with a categorised transaction in the month gets a £0 budget row materialised on page load, so categorised spend always appears.
+With the transactions feature off, `BudgetItem.actual` is stored and editable. With it on (Settings toggle), the page overlays a computed figure for display and the stored column is left alone. Category-keyed rows net their category's transactions in the month; account-keyed rows net their account's transfer flow. Which transactions a category's Actual counts is decided in one place, `loadCategoryAmounts` (`src/lib/transactions/categoryAmounts.ts`), which the dashboard and the month brief read too: the user's own, not deleted, filed under the category (pencilled or approved; a transfer-tagged row never counts), dated from the month's first day through its last. When transactions mode is on, any category with a categorised transaction in the month gets a £0 budget row materialised on page load, so categorised spend always appears.
 
 ### What makes up an Actual
 
@@ -63,8 +63,10 @@ A leg recorded on the other account's side is labelled "Recorded on <account>'s
 side" and sign-flipped, so the list nets to the figure.
 
 **The list and the figure come from one calculation.** The breakdown is read
-through the same queries the page's overlay uses (`categoryActualWhere`,
-`transferLegs`), the transfer legs through the same rule
+through the same queries the page's overlay uses (`categoryActualWhere` in
+`src/lib/transactions/categoryAmounts.ts`, `transferLegs` in
+`src/lib/transactions/transferAmounts.ts`, both on the same half-open
+`DateSpan`), the transfer legs through the same rule
 (`countedTransferLegs`, which `netTransfersForAccounts` sums), and the footer's
 figure is derived from the listed amounts by the same `netActual` /
 `accountActual` (`breakdownActual`, `src/lib/transactions/breakdown.ts`).

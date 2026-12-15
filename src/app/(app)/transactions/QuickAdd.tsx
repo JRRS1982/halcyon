@@ -8,7 +8,7 @@ import { DateField } from "@/components/ui/DateField";
 import { Drawer } from "@/components/ui/Drawer";
 import { useDebouncedCallback } from "@/lib/hooks/useDebouncedCallback";
 import { hoverFill } from "@/lib/pointer";
-import type { LedgerCategory } from "@/lib/transactions/server";
+import type { LedgerCategory } from "@/lib/transactions/categories";
 import { parseLine } from "@/lib/transactions/writeLine";
 import { createTransaction, suggestCategory } from "./actions";
 

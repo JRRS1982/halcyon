@@ -4,8 +4,8 @@
 import { TEST_USER_ID } from "@test/support/helpers";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
+import { loadCategoryHistory } from "@/lib/transactions/categories";
 import { pickerHints } from "@/lib/transactions/memory";
-import { loadCategoryHistory } from "@/lib/transactions/server";
 
 const hintsFor = async (descriptions: string[] = []) =>
   pickerHints(await loadCategoryHistory(TEST_USER_ID), descriptions);

@@ -16,7 +16,7 @@ import {
 } from "@/lib/settings/dateFormat";
 import { getCurrentUserSettings } from "@/lib/settings/server";
 import { getCurrentUser } from "@/lib/supabase/user";
-import { getOrProvisionCategories } from "@/lib/transactions/server";
+import { getOrProvisionCategories } from "@/lib/transactions/categories";
 import { AccountManager, type ManagedAccount } from "./AccountManager";
 import { updateSettings } from "./actions";
 import { CategoryManager, type ManagedCategory } from "./CategoryManager";

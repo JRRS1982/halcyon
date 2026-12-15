@@ -17,13 +17,13 @@ import {
 import type { CategorySection } from "@/lib/categories/sections";
 import { appear } from "@/lib/motion";
 import { hoverFill } from "@/lib/pointer";
+import type { LedgerCategory } from "@/lib/transactions/categories";
 import {
   canCreateCategory,
   type PickerHint,
   type PickerOption,
   pickerGroups,
 } from "@/lib/transactions/picker";
-import type { LedgerCategory } from "@/lib/transactions/server";
 import { PHONE_QUERY, PickerPanel } from "./PickerPanel";
 
 // $fill: the picker takes the whole width of its slot and the size of a
