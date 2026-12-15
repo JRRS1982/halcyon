@@ -14,11 +14,42 @@ All actions in `src/app/(app)/transactions/actions.ts` call `requireTransactions
 
 ## Ledger
 
-Columns: select, date, description, account, amount, category, note. Dates read the UK way (`28 Oct`, with the year only when it isn't this year; `shortDate` in `src/lib/date/humanDate.ts`), and amounts go through `formatAmount`, so they follow the user's currency and number format. The page size is `PAGE_SIZE` (50). The footer nets the rows on screen and is labelled `Total ·` when every matching row fits the page, `This page ·` otherwise.
+Columns: select, date, description, account, amount, category, details. Dates read the UK way (`28 Oct`, with the year only when it isn't this year; `shortDate` in `src/lib/date/humanDate.ts`), and amounts go through `formatAmount`, so they follow the user's currency and number format. The page size is `PAGE_SIZE` (50). The footer nets the rows on screen and is labelled `Total ·` when every matching row fits the page, `This page ·` otherwise.
 
 The page headline says what the ledger needs from you: `N transactions to approve` counts rows with no category plus rows still in pencil, and the standfirst splits the two.
 
 Amount filters match **magnitude**, not sign: filtering for £50 matches a £50 debit and a £50 credit.
+
+### Details and notes
+
+Each row ends with one toggle, always labelled **Details**, with a dot after it
+(`Details ●`, named "Details, with a note") when the row holds a note. It is
+accent and bold when the row has a note or kept import columns, dim otherwise.
+
+- **Details opens a read-only card**, the `DetailCard` hanging off the row with
+  its notch under the toggle: the columns the import kept (`ExtraColumns`, with
+  a line saying where they came from), then the note as plain text. No text box
+  is showing.
+- **Add note**, or **Edit note** when there is one, sits at the foot of the
+  card. It swaps the note text for the editor with Cancel and Save. Cancel goes
+  back to the read-only card and stores nothing; Save stores the note
+  (`setTransactionNote`, trimmed, empty clears it) and goes back to the card,
+  which now shows it. A row with no kept columns and no note opens to a card
+  holding only Add note.
+- **One editor at a time.** Opening another note's editor closes the first,
+  and folding a card away closes its editor; an unsaved draft is dropped.
+- **The Details pill** in the Show strip (`?details=1`) opens the card on every
+  row at once, each with its own Add note or Edit note button. A row's own
+  toggle still folds its card away. With the pill on, the import-columns line
+  is left out, as it would repeat down the page. See
+  [ledger-filters.md](ledger-filters.md#the-details-pill).
+- **In the possible-transfers view** a row offers Details only when its import
+  kept columns, and shows no note and no Add note: the job there is matching
+  the two sides.
+
+The toggle is in a fixed 76px column on a desktop and a fixed 4rem track on a
+phone, wide enough for `Details ●`, so every row's category box ends in the
+same place.
 
 ## CSV import
 
