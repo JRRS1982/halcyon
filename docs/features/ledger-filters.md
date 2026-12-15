@@ -5,7 +5,7 @@
 - All filter state lives in the URL — shareable, bookmarkable, back-button aware
 - Amount filter matches magnitude (absolute value), not sign — £50 matches both debit and credit
 - The drawer badge counts the chips: active filters other than the search and the Show pills
-- A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, counting the rows pressing it would show under every other filter; a lit pill is the only sign its filter is on
+- A **Show** strip under the search holds one-click pills (Uncategorised, To approve, Possible transfers), each the drawer's own param, counting the rows pressing it would show under every other filter; a lit pill is the only sign its filter is on. A last pill, **Details**, is a view switch rather than a filter: it opens every row's details card (see [transactions.md](transactions.md#details-and-notes))
 - `ledgerWhere()` in `src/lib/transactions/` is the single pure predicate composing all filters
 - Possible transfers are found on read across every row, shown pair by pair, and never change a total
 - Each pair's transfer is suggested in pencil and approved in one click; a second click puts the rows back
@@ -427,6 +427,21 @@ ones are lit changes.
 
 Adding a pill is one entry in `QUICK_FILTERS` (its param, its `clear` and how
 it reads the query) plus its count from the server.
+
+#### The Details pill
+
+The strip ends with a **Details** pill that is not a filter: it narrows
+nothing, so it carries no count and is not in `QUICK_FILTERS`. Pressed, it
+opens every row's [details card](transactions.md#details-and-notes) at once.
+It is kept in the URL as `?details=1`, so a reload or a shared link keeps the
+view, and every other control carries it along because they all patch the
+current params. It is **not** part of `LedgerUrlQuery`: it changes how the rows
+look, not which rows the server sends, so pressing it rewrites the address
+with `history.replaceState` (which Next folds into `useSearchParams`) rather
+than navigating, and the server is not asked for the page again. Keeping it
+out of the query also keeps the pairs view's held rows, which reset whenever
+the query changes. Lit, it keeps the strip on screen through a selection, as
+a lit filter does.
 
 ## The table's own chrome
 

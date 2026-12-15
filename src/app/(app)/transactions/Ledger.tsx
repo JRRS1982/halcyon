@@ -355,8 +355,9 @@ const Row = styled.tr<{
   @media (max-width: 767px) {
     display: grid;
     /* The note has a fixed track of its own: sharing the amount's meant the
-       category box ended wherever that line's amount happened to. */
-    grid-template-columns: 32px auto minmax(0, 1fr) auto 3.25rem;
+       category box ended wherever that line's amount happened to. Wide
+       enough for "Details ●", the toggle's longest label. */
+    grid-template-columns: 32px auto minmax(0, 1fr) auto 4rem;
     grid-template-areas:
       "check date account account account"
       "check description description amount amount"
@@ -534,8 +535,9 @@ const TdCheck = styled.td`
   ${stickySelect}
 `;
 
-// Toggles the per-transaction detail panel. Accent when there's something
-// saved to see (interaction/wayfinding per DESIGN.md), dim otherwise.
+// Toggles the per-transaction details card. Accent when there's something
+// saved to see (interaction/wayfinding per DESIGN.md), dim otherwise; a dot
+// after it marks a row that holds a note.
 const NoteToggle = styled.button<{ $has: boolean }>`
   border: none;
   background: none;
@@ -544,7 +546,8 @@ const NoteToggle = styled.button<{ $has: boolean }>`
   white-space: nowrap;
   font-family: ${({ theme }) => theme.typography.control.family};
   font-size: ${({ theme }) => theme.typography.control.size};
-  /* Bold only once there is a note: fifty bold "+ Note"s outshout the rows. */
+  /* Bold only once there is something to see: fifty bold toggles outshout
+     the rows. */
   font-weight: ${({ $has, theme }) =>
     $has ? theme.typography.control.weight : 400};
   color: ${({ $has, theme }) =>
@@ -576,6 +579,25 @@ const DetailTd = styled.td`
   }
 `;
 
+// In a pair the job is matching the two sides, so a row offers only what its
+// import kept, and no note.
+const hasNote = (tx: LedgerTransaction, inPair: LedgerPair | null) =>
+  !inPair && Boolean(tx.note);
+const hasDetails = (tx: LedgerTransaction, inPair: LedgerPair | null) =>
+  !inPair || Boolean(tx.extra);
+
+// The row holding a details card. On a phone the tbody is a block, so a plain
+// row would shrink to its card's content; this one spans the line.
+const DetailRow = styled.tr`
+  @media (max-width: 767px) {
+    display: block;
+
+    > td {
+      display: block;
+    }
+  }
+`;
+
 // Under the note toggle: centred on "Details" in the 76px note column, or on
 // the toggle at the end of a phone's statement line.
 const DETAIL_NOTCH = "27px";
@@ -593,6 +615,22 @@ const NoteRow = styled.div`
   display: flex;
   gap: ${({ theme }) => theme.spacing.sm};
   align-items: flex-start;
+`;
+
+// The note as read-only text in its card, keeping the line breaks typed.
+const NoteText = styled.p`
+  margin: 0;
+  font-family: ${({ theme }) => theme.typography.bodyMd.family};
+  font-size: ${({ theme }) => theme.typography.bodyMd.size};
+  line-height: ${({ theme }) => theme.typography.bodyMd.lineHeight};
+  color: ${({ theme }) => theme.colors.ink};
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+`;
+
+// Add note / Edit note: words only, at the card's start, not stretched across.
+const NoteAction = styled(Button)`
+  justify-self: start;
 `;
 
 const DetailHint = styled.p`
@@ -977,8 +1015,16 @@ export function Ledger({
   const toastRef = useRef<HTMLDivElement>(null);
   // The search value we last asked the URL for — see the sync effect below.
   const sentSearchRef = useRef(query.search);
-  // Which row's detail panel (kept import columns + editable note) is open.
+  // The Details pill: every row's card open at once. It lives in the URL, as
+  // the strip's other pills do, but it is not part of the ledger query: it
+  // changes how the rows look, not which rows the server sends.
+  const isDetailsOpen = searchParams.get("details") === "1";
+  // Which row's details card is open while the pill is off; while it is on,
+  // the rows whose card has been folded away.
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [foldedIds, setFoldedIds] = useState<ReadonlySet<string>>(new Set());
+  // The one row whose note is being written, if any.
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   // What the last pair action did, while it is on screen. Each notice has
   // its own id, so one that repeats the last still replaces it on the page.
@@ -1419,12 +1465,44 @@ export function Ledger({
     resetSearchForNextBatch();
   };
 
+  const isExpanded = (id: string) =>
+    isDetailsOpen ? !foldedIds.has(id) : expandedId === id;
+
+  // A card opens read-only, so folding one away, or opening another with the
+  // pill off, also closes the editor in it.
   const toggleExpanded = (tx: LedgerTransaction) => {
-    if (expandedId === tx.id) {
-      setExpandedId(null);
+    if (isDetailsOpen) {
+      setFoldedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(tx.id)) next.delete(tx.id);
+        else next.add(tx.id);
+        return next;
+      });
+      if (editingId === tx.id) setEditingId(null);
       return;
     }
-    setExpandedId(tx.id);
+    setExpandedId(expandedId === tx.id ? null : tx.id);
+    setEditingId(null);
+  };
+
+  // A view switch, so it rewrites the address without asking the server for
+  // the page again. A note being written stays open through it.
+  const toggleDetailsOpen = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (isDetailsOpen) params.delete("details");
+    else params.set("details", "1");
+    const qs = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `/transactions?${qs}` : "/transactions",
+    );
+    setFoldedIds(new Set());
+    setExpandedId(editingId);
+  };
+
+  const startEditing = (tx: LedgerTransaction) => {
+    setEditingId(tx.id);
     setNoteDraft(tx.note ?? "");
   };
 
@@ -1435,7 +1513,7 @@ export function Ledger({
         t.id === transactionId ? { ...t, note: note || null } : t,
       ),
     );
-    setExpandedId(null);
+    setEditingId(null);
     startTransition(async () => {
       await setTransactionNote({ transactionId, note });
     });
@@ -1793,7 +1871,7 @@ export function Ledger({
       <Row
         data-row-id={tx.id}
         $leaving={leavingIds.has(tx.id)}
-        $isOpen={expandedId === tx.id}
+        $isOpen={hasDetails(tx, inPair) && isExpanded(tx.id)}
         $isFresh={freshIds.has(tx.id)}
         $isSettled={isSettled(tx.id)}
         onClick={() => (inPair ? togglePair(inPair) : toggleRow(tx.id))}
@@ -1902,42 +1980,38 @@ export function Ledger({
             )}
           </CategoryCell>
         </Td>
-        {/* In a pair the job is matching the two sides, so a row offers
-            only what its import kept, and no note. */}
         <Td onClick={(e) => e.stopPropagation()}>
-          {inPair && !tx.extra ? null : (
+          {hasDetails(tx, inPair) ? (
             <NoteToggle
               type="button"
-              $has={Boolean(tx.note || tx.extra)}
-              aria-expanded={expandedId === tx.id}
+              $has={hasNote(tx, inPair) || Boolean(tx.extra)}
+              aria-expanded={isExpanded(tx.id)}
+              aria-label={
+                hasNote(tx, inPair) ? "Details, with a note" : undefined
+              }
               onClick={() => toggleExpanded(tx)}
             >
-              {inPair
-                ? "Details"
-                : tx.note
-                  ? "Note ●"
-                  : tx.extra
-                    ? "Details"
-                    : "+ Note"}
+              Details
+              {hasNote(tx, inPair) ? <span aria-hidden="true"> ●</span> : null}
             </NoteToggle>
-          )}
+          ) : null}
         </Td>
       </Row>
-      {expandedId === tx.id && (
-        <tr>
+      {hasDetails(tx, inPair) && isExpanded(tx.id) && (
+        <DetailRow>
           <DetailSpacer colSpan={2} />
           <DetailTd colSpan={5}>
             <LedgerDetailCard $notchRight={DETAIL_NOTCH}>
-              {tx.extra ? (
-                <>
-                  <ExtraColumns extra={tx.extra} />
-                  <DetailHint>
-                    Showing only the columns ticked under “Also keep” when this
-                    statement was imported.
-                  </DetailHint>
-                </>
+              {tx.extra ? <ExtraColumns extra={tx.extra} /> : null}
+              {/* Said once on the card opened on its own; on every card at
+                  once it would repeat down the page. */}
+              {tx.extra && !isDetailsOpen ? (
+                <DetailHint>
+                  Showing only the columns ticked under “Also keep” when this
+                  statement was imported.
+                </DetailHint>
               ) : null}
-              {inPair ? null : (
+              {inPair ? null : editingId === tx.id ? (
                 <NoteRow>
                   <NoteArea
                     value={noteDraft}
@@ -1948,7 +2022,7 @@ export function Ledger({
                   <Button
                     variant="outline"
                     type="button"
-                    onClick={() => setExpandedId(null)}
+                    onClick={() => setEditingId(null)}
                   >
                     Cancel
                   </Button>
@@ -1956,10 +2030,22 @@ export function Ledger({
                     Save
                   </Button>
                 </NoteRow>
+              ) : (
+                <>
+                  {tx.note ? <NoteText>{tx.note}</NoteText> : null}
+                  <NoteAction
+                    variant="text"
+                    type="button"
+                    aria-label={`${tx.note ? "Edit" : "Add"} note for ${tx.description}`}
+                    onClick={() => startEditing(tx)}
+                  >
+                    {tx.note ? "Edit note" : "Add note"}
+                  </NoteAction>
+                </>
               )}
             </LedgerDetailCard>
           </DetailTd>
-        </tr>
+        </DetailRow>
       )}
     </Fragment>
   );
@@ -2000,6 +2086,8 @@ export function Ledger({
           isPairView && !query.showHiddenPairs ? approveAll : reviewAction
         }
         selectionActions={pairActions}
+        isDetailsOpen={isDetailsOpen}
+        onToggleDetails={toggleDetailsOpen}
         categorizer={
           <CategoryCombobox
             categories={categories}
