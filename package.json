@@ -16,6 +16,7 @@
     "postinstall": "prisma generate && simple-git-hooks",
     "db:seed": "tsx prisma/seed.ts",
     "check:mixed-schema": "tsx scripts/check-mixed-schema.ts",
+    "report:budget-duplicates": "tsx scripts/budget-duplicates-report.ts",
     "test:smoke": "playwright test --config=playwright.smoke.config.ts",
     "db:reset": "prisma migrate reset --force && pnpm db:seed",
     "test": "jest",
