@@ -52,12 +52,12 @@ describe("buildCategoryMemory", () => {
       {
         description: "TESCO STORES 1111",
         categoryId: "groceries",
-        date: day("2026-06-02"),
+        filedAt: day("2026-06-02"),
       },
       {
         description: "SHELL PETROL",
         categoryId: "travel",
-        date: day("2026-06-03"),
+        filedAt: day("2026-06-03"),
       },
     ]);
     expect(memory.get(descriptionKey("TESCO STORES 9999"))).toBe("groceries");
@@ -69,21 +69,43 @@ describe("buildCategoryMemory", () => {
       {
         description: "AMAZON",
         categoryId: "household",
-        date: day("2026-05-01"),
+        filedAt: day("2026-05-01"),
       },
-      { description: "AMAZON", categoryId: "gifts", date: day("2026-07-01") },
+      {
+        description: "AMAZON",
+        categoryId: "gifts",
+        filedAt: day("2026-07-01"),
+      },
       {
         description: "AMAZON",
         categoryId: "household",
-        date: day("2026-06-01"),
+        filedAt: day("2026-06-01"),
       },
     ]);
     expect(memory.get("amazon")).toBe("gifts");
   });
 
+  // A user who corrects last month's row, not this month's, expects the next
+  // import to follow the correction.
+  test("the latest filing wins, not the row with the latest transaction date", () => {
+    const memory = buildCategoryMemory([
+      {
+        description: "TESCO STORES 2222",
+        categoryId: "eating out",
+        filedAt: day("2026-10-01"),
+      },
+      {
+        description: "TESCO STORES 1111",
+        categoryId: "groceries",
+        filedAt: day("2026-10-20"),
+      },
+    ]);
+    expect(memory.get("tesco stores")).toBe("groceries");
+  });
+
   test("a keyless description is never remembered", () => {
     const memory = buildCategoryMemory([
-      { description: "12345", categoryId: "misc", date: day("2026-06-01") },
+      { description: "12345", categoryId: "misc", filedAt: day("2026-06-01") },
     ]);
     expect(memory.size).toBe(0);
   });
@@ -93,7 +115,7 @@ describe("buildCategoryMemory", () => {
       {
         description: "TESCO",
         categoryId: "groceries",
-        date: day("2026-06-01"),
+        filedAt: day("2026-06-01"),
       },
     ]);
     expect(memory.get(descriptionKey("BRAND NEW PLACE"))).toBeUndefined();
@@ -106,14 +128,14 @@ describe("buildCategoryHints", () => {
     {
       description: "TESCO 1",
       categoryId: "groceries",
-      date: day("2026-09-01"),
+      filedAt: day("2026-09-01"),
     },
     {
       description: "TESCO 2",
       categoryId: "household",
-      date: day("2026-10-28"),
+      filedAt: day("2026-10-28"),
     },
-    { description: "SHELL", categoryId: "travel", date: day("2026-10-01") },
+    { description: "SHELL", categoryId: "travel", filedAt: day("2026-10-01") },
   ];
 
   test("gives each asked merchant its latest category and that filing's date", () => {
@@ -137,6 +159,7 @@ describe("pickerHints", () => {
     description: `SHOP ${categoryId}`,
     categoryId,
     date: day(date),
+    filedAt: day(date),
     isCategoryConfirmed,
   });
 

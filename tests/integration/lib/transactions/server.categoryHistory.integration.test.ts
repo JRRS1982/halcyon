@@ -24,11 +24,13 @@ const seed = async (userId = TEST_USER_ID) => {
     prisma.category.create({
       data: { userId, label, type: "EXPENSE", section: "VARIABLE" },
     });
+  // Filed on its own transaction date unless `filedAt` says otherwise.
   const filed = (
     description: string,
     categoryId: string,
     date: string,
     isCategoryConfirmed = true,
+    filedAt = date,
   ) =>
     prisma.transaction.create({
       data: {
@@ -39,6 +41,7 @@ const seed = async (userId = TEST_USER_ID) => {
         date: new Date(date),
         categoryId,
         isCategoryConfirmed,
+        updatedAt: new Date(filedAt),
       },
     });
   return { category, filed };
@@ -59,6 +62,26 @@ describe("loadCategoryHistory feeding the picker (integration)", () => {
 
     expect(suggestions).toEqual({
       "tesco stores": { categoryId: household.id, lastFiled: "2026-10-28" },
+    });
+  });
+
+  test("a correction to an older row is the suggestion, dated when it was made", async () => {
+    const { category, filed } = await seed();
+    const groceries = await category("Groceries");
+    const eatingOut = await category("Eating out");
+    await filed("TESCO STORES 2222", eatingOut.id, "2026-10-01");
+    await filed(
+      "TESCO STORES 1111",
+      groceries.id,
+      "2026-09-01",
+      true,
+      "2026-10-20",
+    );
+
+    const { suggestions } = await hintsFor(["TESCO STORES 9999"]);
+
+    expect(suggestions).toEqual({
+      "tesco stores": { categoryId: groceries.id, lastFiled: "2026-10-20" },
     });
   });
 

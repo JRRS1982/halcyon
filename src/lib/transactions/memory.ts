@@ -50,7 +50,8 @@ export function descriptionKey(description: string): string {
 export type CategorisedRow = {
   description: string;
   categoryId: string;
-  date: Date;
+  // When the row was last saved: for a categorised row, when it was filed.
+  filedAt: Date;
 };
 
 function latestFilings(history: CategorisedRow[]): Map<string, CategorisedRow> {
@@ -59,15 +60,16 @@ function latestFilings(history: CategorisedRow[]): Map<string, CategorisedRow> {
     const key = descriptionKey(row.description);
     if (!key) continue;
     const current = latest.get(key);
-    if (!current || row.date > current.date) latest.set(key, row);
+    if (!current || row.filedAt > current.filedAt) latest.set(key, row);
   }
   return latest;
 }
 
 /**
- * description key → the categoryId it most recently had. Last-used wins, which
- * is the same rule the user applies by hand: however they filed it last month
- * is how they expect it filed this month.
+ * description key → the categoryId it was most recently filed under. Last
+ * filed wins, which is the same rule the user applies by hand: however they
+ * filed it last is how they expect it filed this time, even when the row they
+ * corrected is an older one.
  */
 export function buildCategoryMemory(
   history: CategorisedRow[],
@@ -95,14 +97,17 @@ export function buildCategoryHints(
     if (!row) continue;
     hints[key] = {
       categoryId: row.categoryId,
-      lastFiled: row.date.toISOString().slice(0, 10),
+      lastFiled: row.filedAt.toISOString().slice(0, 10),
     };
   }
   return hints;
 }
 
-/** A categorised row as the history read returns it: with whether the user confirmed it. */
-export type HistoryRow = CategorisedRow & { isCategoryConfirmed: boolean };
+/** A categorised row as the history read returns it: with its transaction date and whether the user confirmed it. */
+export type HistoryRow = CategorisedRow & {
+  date: Date;
+  isCategoryConfirmed: boolean;
+};
 
 /**
  * What the ledger's category picker offers first, from the same history the
