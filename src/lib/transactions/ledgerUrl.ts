@@ -12,7 +12,7 @@
 // what the URL would not.
 
 import { formatYm, parseYm } from "@/lib/budget/period";
-import type { SortColumn, SortDir } from "./server";
+import type { SortColumn, SortDir } from "./ledger";
 
 const SORT_COLUMNS: SortColumn[] = [
   "date",
@@ -214,10 +214,36 @@ export function serialiseLedgerUrl(query: LedgerUrlQuery): URLSearchParams {
   );
 }
 
-/** The ledger's address for a query: a bare /transactions when it is all defaults. */
-export function ledgerHref(query: LedgerUrlQuery): string {
-  const params = serialiseLedgerUrl(query).toString();
-  return params ? `/transactions?${params}` : "/transactions";
+/**
+ * How the rows look, as opposed to which rows: the Details pill, every row's
+ * card open at once. It rides in the URL beside the query but is never part
+ * of it, so pressing it changes no query and asks the server for nothing (and
+ * the pairs view, which starts over whenever the query changes, keeps its
+ * held rows).
+ */
+export type LedgerView = { isDetailsOpen: boolean };
+
+export const DEFAULT_LEDGER_VIEW: Readonly<LedgerView> = {
+  isDetailsOpen: false,
+};
+
+/** Reads the view from the ledger's URL. */
+export function parseLedgerView(params: LedgerUrlParams): LedgerView {
+  return { isDetailsOpen: reader(params)("details") === "1" };
+}
+
+/**
+ * The ledger's address for a query, and the view to keep: a bare
+ * /transactions when both are at their defaults. The view goes last.
+ */
+export function ledgerHref(
+  query: LedgerUrlQuery,
+  view: LedgerView = DEFAULT_LEDGER_VIEW,
+): string {
+  const params = serialiseLedgerUrl(query);
+  if (view.isDetailsOpen) params.set("details", "1");
+  const qs = params.toString();
+  return qs ? `/transactions?${qs}` : "/transactions";
 }
 
 /**

@@ -7,7 +7,7 @@
 //
 // Each pill counts the rows pressing it would show: the current query with
 // that one filter turned on (`on`), totalled by the same code that totals
-// the page (countQuickFilters in server.ts). The counts type makes a count
+// the page (countQuickFilters in ledger.ts). The counts type makes a count
 // required for every entry.
 
 import type { LedgerChange, LedgerUrlQuery } from "./ledgerUrl";

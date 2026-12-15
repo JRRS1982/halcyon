@@ -59,23 +59,45 @@ export type DatedCategoryAmount = {
 
 // Key for one category's amounts within one calendar month. Both transaction
 // dates and period start dates resolve to the same key via the UTC month.
-export function monthCategoryKey(date: Date, categoryId: string): string {
-  return `${date.getUTCFullYear()}-${date.getUTCMonth()}:${categoryId}`;
-}
+const monthCategoryKey = (date: Date, categoryId: string): string =>
+  `${date.getUTCFullYear()}-${date.getUTCMonth()}:${categoryId}`;
 
-// Buckets signed transaction amounts by (UTC month, category), so a multi-month
-// window can be overlaid onto budget rows with one query — each period's item
-// looks up monthCategoryKey(period.startDate, item.categoryId) and feeds the
-// amounts to netActual.
-export function amountsByMonthAndCategory(
+export type CategoryMonth = {
+  // The first of the UTC month.
+  month: Date;
+  categoryId: string;
+  amounts: number[];
+};
+
+export type CategoryAmounts = {
+  /** The signed amounts filed under a category in the UTC month holding `month`. */
+  of: (month: Date, categoryId: string) => number[];
+  /** Every category-month with at least one amount. */
+  buckets: CategoryMonth[];
+};
+
+// Buckets signed transaction amounts by (UTC month, category), so one query
+// can feed a single month or a multi-month window — each period's item looks
+// up of(period.startDate, item.categoryId) and feeds the amounts to netActual.
+export function groupCategoryAmounts(
   txns: DatedCategoryAmount[],
-): Map<string, number[]> {
-  const grouped = new Map<string, number[]>();
+): CategoryAmounts {
+  const grouped = new Map<string, CategoryMonth>();
   for (const tx of txns) {
     const key = monthCategoryKey(tx.date, tx.categoryId);
-    const arr = grouped.get(key) ?? [];
-    arr.push(tx.amount);
-    grouped.set(key, arr);
+    const bucket = grouped.get(key) ?? {
+      month: new Date(
+        Date.UTC(tx.date.getUTCFullYear(), tx.date.getUTCMonth(), 1),
+      ),
+      categoryId: tx.categoryId,
+      amounts: [],
+    };
+    bucket.amounts.push(tx.amount);
+    grouped.set(key, bucket);
   }
-  return grouped;
+  return {
+    of: (month, categoryId) =>
+      grouped.get(monthCategoryKey(month, categoryId))?.amounts ?? [],
+    buckets: [...grouped.values()],
+  };
 }

@@ -107,9 +107,9 @@ export type DatedTransferLeg = TransferLeg & { date: Date };
 const utcMonth = (date: Date): string =>
   `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
 
-// Key for one account's flow within one calendar month. Mirrors
-// monthCategoryKey in ./actual — both a transaction date and a period start
-// date resolve to the same key via the UTC month.
+// Key for one account's flow within one calendar month. Mirrors the category
+// key in ./actual — both a transaction date and a period start date resolve to
+// the same key via the UTC month.
 export function monthAccountKey(date: Date, accountId: string): string {
   return `${utcMonth(date)}:${accountId}`;
 }

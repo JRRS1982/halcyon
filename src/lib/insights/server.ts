@@ -3,6 +3,7 @@ import type { ItemType } from "@prisma/client";
 import { formatYm } from "@/lib/budget/period";
 import { prisma } from "@/lib/prisma";
 import { netActual } from "@/lib/transactions/actual";
+import { loadCategoryAmounts } from "@/lib/transactions/categoryAmounts";
 import {
   type CategoryHistory,
   type HistoryEntry,
@@ -73,38 +74,18 @@ export async function getCategoryHistory({
     return historyByCategory(entries, months);
   }
 
-  const txns = await prisma.transaction.findMany({
-    where: {
-      userId,
-      deletedAt: null,
-      categoryId: { in: categoryIds },
-      date: { gte: oldest.startDate, lt: before },
-    },
-    select: { categoryId: true, amount: true, date: true },
-  });
+  const amounts = await loadCategoryAmounts(
+    userId,
+    { start: oldest.startDate, before },
+    categoryIds,
+  );
 
   // Net each category-month the way the sheet nets a month's actual.
-  const amounts = new Map<
-    string,
-    { categoryId: string; ym: string; values: number[] }
-  >();
-  for (const tx of txns) {
-    if (!tx.categoryId) continue;
-    const ym = ymOf(tx.date);
-    const key = `${tx.categoryId}|${ym}`;
-    const bucket = amounts.get(key) ?? {
-      categoryId: tx.categoryId,
-      ym,
-      values: [],
-    };
-    bucket.values.push(Number(tx.amount));
-    amounts.set(key, bucket);
-  }
-  const entries: HistoryEntry[] = [...amounts.values()].map((bucket) => ({
+  const entries: HistoryEntry[] = amounts.buckets.map((bucket) => ({
     categoryId: bucket.categoryId,
-    ym: bucket.ym,
+    ym: ymOf(bucket.month),
     actual: netActual(
-      bucket.values,
+      bucket.amounts,
       categoryTypes.get(bucket.categoryId) ?? "EXPENSE",
     ),
   }));

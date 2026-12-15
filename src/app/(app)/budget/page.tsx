@@ -20,9 +20,10 @@ import {
   netActual,
 } from "@/lib/transactions/actual";
 import {
-  getAmountsByCategory,
-  getTransferFlowByAccount,
-} from "@/lib/transactions/server";
+  loadCategoryAmounts,
+  spanOf,
+} from "@/lib/transactions/categoryAmounts";
+import { getTransferFlowByAccount } from "@/lib/transactions/transferAmounts";
 import {
   type BudgetMonthSummary,
   BudgetSheet,
@@ -90,28 +91,26 @@ export default async function BudgetPage(props: PageProps) {
       })
     : [];
 
+  // When transactions mode is on, a category's actual is the net sum of its
+  // transactions in this month (see src/lib/transactions/actual.ts) rather than
+  // the manually-typed value. The stored `actual` column is left untouched — we
+  // only overlay the computed figure for display.
+  const categoryAmounts = transactionsEnabled
+    ? await loadCategoryAmounts(user.id, spanOf(range))
+    : null;
+
   // Force-show: when transactions mode is on, any category with spend this
   // month must appear on the budget. For categories that have transactions but
   // no line item yet, materialise a budget=0 row in the category's own section
   // (type + section); the actual is filled by the overlay below. This is what
   // makes categorised spend show up on the budget even if it was never budgeted.
-  if (transactionsEnabled) {
-    const transacted = await prisma.transaction.findMany({
-      where: {
-        userId: user.id,
-        deletedAt: null,
-        categoryId: { not: null },
-        date: { gte: range.startDate, lte: range.endDate },
-      },
-      select: { categoryId: true },
-      distinct: ["categoryId"],
-    });
+  if (categoryAmounts) {
     const existing = new Set(
       items.map((i) => i.categoryId).filter((id): id is string => id !== null),
     );
-    const missingIds = transacted
-      .map((t) => t.categoryId)
-      .filter((id): id is string => id !== null && !existing.has(id));
+    const missingIds = [
+      ...new Set(categoryAmounts.buckets.map((b) => b.categoryId)),
+    ].filter((id) => !existing.has(id));
 
     if (missingIds.length > 0) {
       // Through ensurePeriodForMonthIn, not a bare create. This is a GET
@@ -165,29 +164,13 @@ export default async function BudgetPage(props: PageProps) {
     endDate: range.endDate.toISOString(),
   };
 
-  // When transactions mode is on, a category's actual is the net sum of its
-  // transactions in this month (see src/lib/transactions/actual.ts) rather than
-  // the manually-typed value. The stored `actual` column is left untouched — we
-  // only overlay the computed figure for display.
-  const amountsByCategory =
-    transactionsEnabled && period
-      ? await getAmountsByCategory(
-          user.id,
-          items
-            .map((i) => i.categoryId)
-            .filter((id): id is string => id !== null),
-          range.startDate,
-          range.endDate,
-        )
-      : new Map<string, number[]>();
-
   // A TRANSFER/REPAYMENT row's actual is netted by account, not by category —
   // one query, and only when there is a row that needs it. Routed on the row's
   // kind rather than on whether it happens to carry an accountId: an accident
   // is not a boundary.
   const transferFlow =
     transactionsEnabled && items.some((i) => isAccountKeyed(i.type))
-      ? await getTransferFlowByAccount(user.id, range.startDate, range.endDate)
+      ? await getTransferFlowByAccount(user.id, spanOf(range))
       : new Map<string, number>();
 
   const serializedItems: SerializedItem[] = items.map((i) => ({
@@ -208,7 +191,10 @@ export default async function BudgetPage(props: PageProps) {
             i.type,
             i.direction,
           )
-        : netActual(amountsByCategory.get(i.categoryId ?? "") ?? [], i.type)
+        : netActual(
+            categoryAmounts?.of(range.startDate, i.categoryId ?? "") ?? [],
+            i.type,
+          )
       : Number(i.actual),
     sortOrder: i.sortOrder,
     notes: i.notes,

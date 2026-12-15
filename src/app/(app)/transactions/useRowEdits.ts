@@ -2,6 +2,7 @@
 
 import { type TransitionStartFunction, useEffect, useState } from "react";
 import { LEAVE_MS } from "@/lib/motion";
+import type { LedgerCategory } from "@/lib/transactions/categories";
 import {
   approve,
   type Categorisation,
@@ -19,12 +20,8 @@ import {
   restoredTags,
   undoNotice,
 } from "@/lib/transactions/categoryUndo";
+import type { LedgerPage, LedgerTransaction } from "@/lib/transactions/ledger";
 import type { TaggedRow } from "@/lib/transactions/possibleTransfers";
-import type {
-  LedgerCategory,
-  LedgerPage,
-  LedgerTransaction,
-} from "@/lib/transactions/server";
 import {
   bulkDeleteTransactions,
   bulkSetTransactionCategory,
@@ -74,12 +71,22 @@ export type RowEdits = {
   remove: (ids: string[]) => void;
   /** Puts back the rows a category change touched. */
   undo: (changes: RowChange[]) => void;
-  /** Which row's details are open, and its note as it is being typed. */
-  openId: string | null;
+  /** Whether a row's details card is open: the one opened while the Details
+   *  pill is off, or every card not folded away while it is on. */
+  isExpanded: (id: string) => boolean;
+  /** Opens or folds a row's card. A card opens read-only, so this also
+   *  closes any note editor in it. */
+  toggleDetails: (tx: LedgerTransaction) => void;
+  /** After the Details pill is pressed: no card folded, and the one whose
+   *  note is being written stays open. */
+  resetCards: () => void;
+  /** The one row whose note is being written, and the note as it is typed. */
+  editingId: string | null;
   noteDraft: string;
   setNoteDraft: (note: string) => void;
-  toggleDetails: (tx: LedgerTransaction) => void;
-  closeDetails: () => void;
+  startEditing: (tx: LedgerTransaction) => void;
+  cancelEditing: () => void;
+  /** Saves the note and goes back to the card, which now shows it. */
   saveNote: (id: string) => void;
   /** Sets the category cell of the rows named, leaving the rest as they are. */
   tagRows: (tags: TaggedRow[]) => void;
@@ -101,6 +108,7 @@ export type RowEdits = {
 export function useRowEdits({
   page,
   view,
+  isDetailsOpen,
   categories: initialCategories,
   transferAccounts: initialTransferAccounts,
   startTransition,
@@ -108,6 +116,8 @@ export function useRowEdits({
 }: {
   page: LedgerPage;
   view: string;
+  /** The Details pill: every row's card open at once. */
+  isDetailsOpen: boolean;
   categories: LedgerCategory[];
   transferAccounts: LedgerAccount[];
   startTransition: TransitionStartFunction;
@@ -121,8 +131,12 @@ export function useRowEdits({
     initialTransferAccounts,
   );
   const [leavingIds, setLeavingIds] = useState<Set<string>>(new Set());
-  // Which row's detail panel (kept import columns + editable note) is open.
-  const [openId, setOpenId] = useState<string | null>(null);
+  // Which row's details card is open while the pill is off; while it is on,
+  // the rows whose card has been folded away.
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [foldedIds, setFoldedIds] = useState<ReadonlySet<string>>(new Set());
+  // The one row whose note is being written, if any.
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
   // The rows changed in this view: they stay on screen until the query
   // changes, even when a filter stops listing them, so the user sees what
@@ -330,12 +344,31 @@ export function useRowEdits({
     });
   };
 
+  const isExpanded = (id: string) =>
+    isDetailsOpen ? !foldedIds.has(id) : expandedId === id;
+
   const toggleDetails = (tx: LedgerTransaction) => {
-    if (openId === tx.id) {
-      setOpenId(null);
+    if (isDetailsOpen) {
+      setFoldedIds((prev) => {
+        const next = new Set(prev);
+        if (next.has(tx.id)) next.delete(tx.id);
+        else next.add(tx.id);
+        return next;
+      });
+      if (editingId === tx.id) setEditingId(null);
       return;
     }
-    setOpenId(tx.id);
+    setExpandedId(expandedId === tx.id ? null : tx.id);
+    setEditingId(null);
+  };
+
+  const resetCards = () => {
+    setFoldedIds(new Set());
+    setExpandedId(editingId);
+  };
+
+  const startEditing = (tx: LedgerTransaction) => {
+    setEditingId(tx.id);
     setNoteDraft(tx.note ?? "");
   };
 
@@ -346,7 +379,7 @@ export function useRowEdits({
         t.id === transactionId ? { ...t, note: note || null } : t,
       ),
     );
-    setOpenId(null);
+    setEditingId(null);
     startTransition(async () => {
       await setTransactionNote({ transactionId, note });
     });
@@ -369,11 +402,14 @@ export function useRowEdits({
     approve: approveRow,
     remove,
     undo,
-    openId,
+    isExpanded,
+    toggleDetails,
+    resetCards,
+    editingId,
     noteDraft,
     setNoteDraft,
-    toggleDetails,
-    closeDetails: () => setOpenId(null),
+    startEditing,
+    cancelEditing: () => setEditingId(null),
     saveNote,
     tagRows,
     fade,

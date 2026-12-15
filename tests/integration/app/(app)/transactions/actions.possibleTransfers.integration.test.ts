@@ -11,9 +11,9 @@ import {
 } from "@/app/(app)/transactions/actions";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
+import { getTransactionsPage } from "@/lib/transactions/ledger";
 import { MAX_DISMISSED_PAIRS_PER_USER } from "@/lib/transactions/limits";
 import { UNTAGGED } from "@/lib/transactions/possibleTransfers";
-import { getTransactionsPage } from "@/lib/transactions/server";
 
 const OTHER_USER = "00000000-0000-0000-0000-0000000000bb";
 

@@ -1,7 +1,8 @@
 // Each query in the categorisation module must pick exactly the rows its
 // predicate does. If one drifts, category memory learns from an AI guess the
-// user never approved, the AI writes over a row the user already filed, or
-// Approve changes a row that has nothing to approve.
+// user never approved, the AI writes over a row the user already filed,
+// Approve changes a row that has nothing to approve, or a budget Actual
+// counts a transfer as spending.
 import { TEST_USER_ID } from "@test/support/helpers";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { prisma } from "@/lib/prisma";
@@ -10,8 +11,10 @@ import {
   approve,
   type CategorisationColumns,
   EMPTY_WHERE,
+  FILED_UNDER_CATEGORY_WHERE,
   fromColumns,
   isEmpty,
+  isFiledUnderCategory,
   isLearnable,
   LEARNABLE_WHERE,
   withdraw,
@@ -108,6 +111,17 @@ describe("categorisation queries (integration)", () => {
     expect(await idsMatching(EMPTY_WHERE)).toEqual(
       rows
         .filter((row) => isEmpty(row.categorisation))
+        .map((row) => row.id)
+        .sort(),
+    );
+  });
+
+  test("FILED_UNDER_CATEGORY_WHERE picks exactly the filed rows", async () => {
+    const rows = await seedEveryCombination();
+
+    expect(await idsMatching(FILED_UNDER_CATEGORY_WHERE)).toEqual(
+      rows
+        .filter((row) => isFiledUnderCategory(row.categorisation))
         .map((row) => row.id)
         .sort(),
     );

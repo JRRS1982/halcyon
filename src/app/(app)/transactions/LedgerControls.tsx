@@ -250,6 +250,8 @@ export function LedgerControls({
   reviewAction,
   selectionActions,
   categorizer,
+  isDetailsOpen,
+  onToggleDetails,
 }: {
   search: string;
   searchRef: RefObject<HTMLInputElement | null>;
@@ -272,18 +274,26 @@ export function LedgerControls({
   selectionActions?: ReactNode;
   /** The bulk CategoryCombobox, rendered into the search box's slot. */
   categorizer: ReactNode;
+  /** The strip's Details pill: every row's details card open at once. A view
+   *  switch, not a filter, so it narrows nothing and carries no count. */
+  isDetailsOpen: boolean;
+  onToggleDetails: () => void;
 }) {
   const hasSelection = selectedCount > 0;
   // A lit pill is the only sign its filter is on, so the strip steps aside for
   // a selection only when none is lit.
   const isStripHidden =
-    hasSelection && !quickFilters.some((filter) => filter.isPressed);
+    hasSelection &&
+    !isDetailsOpen &&
+    !quickFilters.some((filter) => filter.isPressed);
 
   const stripRef = useRef<HTMLDivElement>(null);
-  const litKeys = quickFilters
-    .filter((filter) => filter.isPressed)
-    .map((filter) => filter.key)
-    .join();
+  const litKeys = [
+    ...quickFilters
+      .filter((filter) => filter.isPressed)
+      .map((filter) => filter.key),
+    ...(isDetailsOpen ? ["details"] : []),
+  ].join();
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-reveal only when which pills are lit changes, not on every render.
   useLayoutEffect(() => {
     if (stripRef.current) revealLitPills(stripRef.current);
@@ -364,6 +374,14 @@ export function LedgerControls({
             <PillCount aria-hidden="true">{filter.countLabel}</PillCount>
           </Pill>
         ))}
+        <Pill
+          type="button"
+          aria-pressed={isDetailsOpen}
+          onClick={onToggleDetails}
+        >
+          {isDetailsOpen ? <span aria-hidden="true">✓</span> : null}
+          Details
+        </Pill>
       </Strip>
 
       {chips.length > 0 && (

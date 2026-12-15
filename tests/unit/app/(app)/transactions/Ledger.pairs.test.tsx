@@ -12,17 +12,17 @@ import {
 } from "@/app/(app)/transactions/actions";
 import { Ledger } from "@/app/(app)/transactions/Ledger";
 import { theme } from "@/lib/theme";
+import type {
+  LedgerPage,
+  LedgerPair,
+  LedgerTransaction,
+} from "@/lib/transactions/ledger";
 import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 import {
   type MarkedPair,
   type RowTag,
   UNTAGGED,
 } from "@/lib/transactions/possibleTransfers";
-import type {
-  LedgerPage,
-  LedgerPair,
-  LedgerTransaction,
-} from "@/lib/transactions/server";
 
 const NO_QUICK_COUNTS = {
   uncategorized: 0,
