@@ -51,15 +51,15 @@ import {
   breakdownLedgerHref,
 } from "@/lib/transactions/breakdown";
 import {
-  loadCategoryAmounts,
-  spanOf,
-} from "@/lib/transactions/categoryAmounts";
-import {
   type BreakdownLine,
   getCategoryBreakdown,
   getTransferBreakdown,
-  getTransferFlowByAccount,
-} from "@/lib/transactions/server";
+} from "@/lib/transactions/breakdownLines";
+import {
+  loadCategoryAmounts,
+  spanOf,
+} from "@/lib/transactions/categoryAmounts";
+import { getTransferFlowByAccount } from "@/lib/transactions/transferAmounts";
 
 // Prisma `Decimal` can't cross the server→client boundary (it serialises to
 // `{}`); the budget sheet consumes budget/actual as numbers (`SerializedItem`),
@@ -442,17 +442,13 @@ export async function getActualBreakdown(
 
   const year = item.period.startDate.getUTCFullYear();
   const month = item.period.startDate.getUTCMonth();
-  const { startDate, endDate } = monthRangeFor(year, month);
+  const span = spanOf(monthRangeFor(year, month));
   const lines = isAccountKeyed(item.type)
     ? item.accountId
-      ? await getTransferBreakdown(userId, item.accountId, startDate, endDate)
+      ? await getTransferBreakdown(userId, item.accountId, span)
       : []
     : item.categoryId
-      ? await getCategoryBreakdown(
-          userId,
-          item.categoryId,
-          spanOf({ startDate, endDate }),
-        )
+      ? await getCategoryBreakdown(userId, item.categoryId, span)
       : [];
 
   return {
@@ -602,7 +598,7 @@ async function withComputedActuals(
     items.map((i) => i.categoryId).filter((id): id is string => id !== null),
   );
   const transferFlow = items.some((i) => isAccountKeyed(i.type))
-    ? await getTransferFlowByAccount(userId, range.startDate, range.endDate)
+    ? await getTransferFlowByAccount(userId, spanOf(range))
     : new Map<string, number>();
 
   return items.map((i) => ({

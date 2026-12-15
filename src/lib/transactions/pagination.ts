@@ -5,7 +5,7 @@
 // page, and back/forward + shareable links work. Pure helpers only.
 
 import { formatYm, parseYm } from "@/lib/budget/period";
-import type { SortColumn, SortDir } from "./server";
+import type { SortColumn, SortDir } from "./ledger";
 
 export const PAGE_SIZE = 50;
 
