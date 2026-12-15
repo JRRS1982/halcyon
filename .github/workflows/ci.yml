@@ -59,11 +59,12 @@ jobs:
   # PR-only: on a push to master the merge has already happened and there is
   # nothing left to reject.
   #
-  # This MUST be on the ruleset's required checks, and since e2e-tests was
-  # chained behind it that is load-bearing rather than tidy. A failing check
-  # skips e2e-tests, and GitHub counts a skipped required check as satisfied —
-  # so without this one required too, a violating PR would be mergeable *and*
-  # would never have run the browser suite.
+  # This MUST be on the ruleset's required checks, and since integration-tests
+  # is chained behind it that is load-bearing rather than tidy. A failing check
+  # skips integration-tests, and GitHub counts a skipped required check as
+  # satisfied — so without this one required too, a violating PR would be
+  # mergeable *and* would never have run its integration tests. (It skips the
+  # e2e legs too, but e2e-tests goes red on a skipped leg.)
   #
   # Do NOT wire this into migrate-prod with `needs:`, and do not add it to
   # Vercel's Deployment Checks. The two jobs are mutually exclusive by
@@ -189,12 +190,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    # Behind the cheap gate, for the same reason as e2e-tests, and with the same
-    # mandatory guard — a skipped dependency skips its dependents by default,
+    # Behind the cheap gate, for the same reason as the e2e legs, and with the
+    # same mandatory guard — a skipped dependency skips its dependents by default,
     # and mixed-schema-check is skipped on every push to master.
     #
-    # Free in wall-clock terms: e2e-tests is the critical path at ~14 minutes, so
-    # delaying a ~5 minute job by the gate's ~30 seconds changes nothing for a
+    # Free in wall-clock terms: the e2e legs are the critical path at ~8 minutes,
+    # so delaying a ~2 minute job by the gate's ~30 seconds changes nothing for a
     # PR that passes. lint-and-test deliberately stays unchained — it is the
     # fastest job and the likeliest to fail, so it should always report.
     needs: [mixed-schema-check]
@@ -237,17 +238,33 @@ jobs:
       - name: Run integration tests
         run: pnpm test:integration
 
-  e2e-tests:
+  # One job per browser, running side by side. The three used to run one after
+  # another in a single job, which made this the slowest check by far (~17
+  # minutes for 501 tests). Each leg keeps its own Postgres service and its own
+  # servers, and still runs one test at a time: every test truncates the
+  # database and the mock auth server keeps its users in memory, so tests
+  # within a leg must not overlap. The legs share nothing, so they can.
+  #
+  # Nothing outside this file names these legs. The ruleset, Vercel's
+  # Deployment Checks and migrate-prod all wait on `e2e-tests` below, which
+  # passes only when every leg did.
+  e2e:
     runs-on: ubuntu-latest
+    strategy:
+      # Let every browser finish, so one run shows whether a failure is
+      # specific to one engine or happens everywhere.
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
 
     # Chained behind mixed-schema-check so a PR that mixes a migration with code
-    # does not burn ~13 minutes of browser tests before being rejected.
+    # does not burn three runners' worth of browser tests before being rejected.
     #
     # The explicit condition is NOT optional. By default a job whose dependency
     # was *skipped* is skipped too, and mixed-schema-check is skipped on every
-    # push to master (it is PR-only) — which would take e2e-tests with it, and
-    # then migrate-prod, which needs e2e-tests. Releases would silently stop
-    # migrating. So: run unless the check actually failed.
+    # push to master (it is PR-only) — which would take these legs with it, then
+    # e2e-tests, then migrate-prod, which needs e2e-tests. Releases would
+    # silently stop migrating. So: run unless the check actually failed.
     needs: [mixed-schema-check]
     if: ${{ !cancelled() && needs.mixed-schema-check.result != 'failure' }}
     # The official Playwright image, pinned to the version in pnpm-lock.yaml —
@@ -265,7 +282,7 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
 
     # A wedged runner once sat for GitHub's 6h default before being killed, so
-    # this stays bounded; the suite itself takes ~11 minutes.
+    # this stays bounded; one browser's share of the suite takes a few minutes.
     timeout-minutes: 30
 
     # Authed pages (e.g. the dashboard) server-render Prisma queries, so e2e
@@ -352,15 +369,39 @@ jobs:
           # Scoped to this step so the rest of the job keeps the HOME that
           # actions/setup-node and pnpm set their caches up against.
           HOME: /root
-        run: pnpm test:e2e
+        # `pnpm exec`, not `pnpm test:e2e --`: pnpm passes a literal `--`
+        # through, and Playwright reads everything after it as a file filter.
+        run: pnpm exec playwright test --project=${{ matrix.browser }}
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: playwright-report/
           retention-days: 7
+
+  # The one e2e check everything else names: the ruleset, Vercel's Deployment
+  # Checks and migrate-prod. It passes only when every browser leg succeeded.
+  #
+  # The result test is the whole point. A required check that is *skipped*
+  # counts as satisfied, and a job that merely depends on a skipped or
+  # cancelled one is skipped too, so leaning on `needs` alone would let a
+  # missing leg through as green. This runs whatever the legs did and fails
+  # unless they all actually passed.
+  #
+  # `always()`, not `!cancelled()`: if the run is cancelled mid-suite, this
+  # must still run and go red. Under `!cancelled()` it would be skipped, and a
+  # skipped required check reads as passed.
+  e2e-tests:
+    runs-on: ubuntu-latest
+    needs: [e2e]
+    if: ${{ always() }}
+    steps:
+      - name: Every browser passed
+        run: |
+          echo "e2e legs: ${{ needs.e2e.result }}"
+          test "${{ needs.e2e.result }}" = "success"
 
   # Applies pending Prisma migrations to the production Supabase database.
   # Runs only on push to master (never on PRs) and only after lint/test,
@@ -383,8 +424,8 @@ jobs:
     needs: [lint-and-test, integration-tests, e2e-tests]
     # The explicit result checks are load-bearing, not belt-and-braces. Without
     # a status function here the implicit success() applies, and success()
-    # inspects the WHOLE upstream graph: integration-tests and e2e-tests both
-    # need mixed-schema-check, which is skipped on every push to master, so
+    # inspects the WHOLE upstream graph: integration-tests and the e2e legs
+    # behind e2e-tests both need mixed-schema-check, which is skipped on every push to master, so
     # this job inherited that skip on 22 Sep 2026 (run 35783204285) even
     # though all three direct dependencies had succeeded. A skipped check
     # satisfies Vercel's Deployment Checks, so the deploy promoted with no
