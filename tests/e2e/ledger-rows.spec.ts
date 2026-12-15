@@ -1,8 +1,9 @@
 // tests/e2e/ledger-rows.spec.ts
 //
-// Two things about a ledger row that only the rendered table can answer: that
-// clicking the row selects it, and that opening a row's details leaves every
-// column exactly where it was. Both are layout/local-state only — no server
+// What about a ledger row only the rendered table can answer: that clicking
+// the row selects it, that opening a row's details leaves every column exactly
+// where it was, and that the Show strip's Details pill opens every row's card
+// and keeps it open through a reload. All layout/local state — no server
 // action — so they run on every engine.
 import { buildAccountData } from "@/lib/accounts/creation";
 import { expect, signedInUser, signIn, test } from "./_helpers/fixtures";
@@ -76,7 +77,10 @@ test.describe("Ledger rows", () => {
 
   test("opening a row's details moves no column", async ({ page }) => {
     const headers = page.locator("thead th");
-    const details = page.getByRole("button", { name: /details/i }).first();
+    const details = page
+      .locator("tbody")
+      .getByRole("button", { name: /^Details/ })
+      .first();
     await expect(details).toBeVisible();
 
     const columnWidths = () =>
@@ -101,8 +105,12 @@ test.describe("Ledger rows", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page
-      .getByRole("button", { name: /details/i })
+      .locator("tbody")
+      .getByRole("button", { name: /^Details/ })
       .first()
+      .click();
+    await page
+      .getByRole("button", { name: "Add note for Supermarket weekly shop" })
       .click();
     const save = page.getByRole("button", { name: "Save", exact: true });
     await expect(save).toBeVisible();
@@ -110,5 +118,29 @@ test.describe("Ledger rows", () => {
     const box = await save.boundingBox();
     expect(box).not.toBeNull();
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+  });
+
+  // The pill rewrites the address without a server round trip, so only the
+  // real router can show that Next picks the change up and keeps it.
+  test("the Details pill opens every row's card, and a reload keeps it", async ({
+    page,
+  }) => {
+    const strip = page.getByRole("group", { name: "Show" });
+    await strip.getByRole("button", { name: "Details" }).click();
+
+    await expect(page).toHaveURL(/[?&]details=1/);
+    await expect(page.getByText("Gallaghers Retail Park")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Add note for Coffee and pastry" }),
+    ).toBeVisible();
+
+    await page.reload();
+    await expect(
+      strip.getByRole("button", { name: "Details" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Gallaghers Retail Park")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Add note for Coffee and pastry" }),
+    ).toBeVisible();
   });
 });

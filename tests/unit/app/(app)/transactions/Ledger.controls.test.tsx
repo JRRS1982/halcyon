@@ -242,13 +242,21 @@ describe("Show strip", () => {
   const strip = () => screen.getByRole("group", { name: "Show" });
   const pill = (name: RegExp) => within(strip()).getByRole("button", { name });
 
-  test("offers Uncategorised, To approve and Possible transfers with their counts", () => {
+  test("offers Uncategorised, To approve and Possible transfers with their counts, then Details", () => {
     renderLedger();
     const pills = within(strip()).getAllByRole("button");
+    expect(pills.map((p) => p.textContent)).toEqual([
+      "Uncategorised12",
+      "To approve15",
+      "Possible transfers2",
+      // A view switch, not a filter: it narrows nothing, so it counts nothing.
+      "Details",
+    ]);
     expect(pills.map((p) => p.getAttribute("aria-label"))).toEqual([
       "Uncategorised, 12",
       "To approve, 15",
       "Possible transfers, 2",
+      null,
     ]);
     for (const p of pills) expect(p).toHaveAttribute("aria-pressed", "false");
   });
@@ -303,6 +311,15 @@ describe("Show strip", () => {
     // aria-hidden takes them out of the accessibility tree.
     expect(strip).toHaveAttribute("inert");
     expect(strip).toHaveAttribute("aria-hidden", "true");
+  });
+
+  // If wrong, selecting a row hides the only control that turns every open
+  // card off again.
+  test("stays while Details is on, as it does for a lit filter", () => {
+    renderLedger("details=1");
+    selectRow("Greggs");
+    const strip = screen.getByRole("group", { name: "Show" });
+    expect(strip).not.toHaveAttribute("inert");
   });
 
   test("comes back when the selection clears", () => {
