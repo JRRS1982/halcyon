@@ -15,10 +15,10 @@
 
 ## Variance and share
 
-- **vs budget:** `describeVariance` (`src/lib/budget/totals.ts`) says how far a row landed from its budget in its kind's words: spending runs `over`/`under`, income comes in `above`/`below`, transfers move `more`/`less`. Green when the variance helped, red when it didn't, `On budget` when level.
+- **vs budget:** `describeVariance` (`src/lib/budget/totals.ts`) says how far a row landed from its budget in its kind's words: spending runs `over`/`under`, income comes in `above`/`below`, transfers move `more`/`less`. Green when the variance helped, red when it didn't, `On budget` when level. A row with a budget draws its progress under the figure as a thin bar. A row with no budget or no figure keeps the room for both, so every row stays one height as a value is typed.
 - **Share:** expense and repayment rows show their share of the month's actual spending, and income rows their share of the month's actual income (`shareOf`), as a bar in their section's colour. Each expense section has one colour wherever it appears (`sectionFixed`, `sectionVariable`, `sectionDiscretionary` in `src/lib/palette.ts`), including the dashboard's charts; each income section takes the plan cash-flow chart's hue for the same kind of income. Transfers take no share.
 
-A "Past months" table under the sheet lists income, expenses and net for each recorded month.
+A "Past months" table under the sheet lists income, expenses and net for each of the last twelve recorded months (`loadPastMonths`, `src/lib/budget/pastMonths.ts`). Each month's income and expenses equal the Income and Expenses totals on that month's own sheet. In transactions mode they are read from the transactions by the same rule as the sheet (`loadCategoryAmounts`, and the transfer flow for repayment rows), in one query for the whole window, and they count a category that has transactions in the month but no row yet. With transactions off they are the typed Actuals. Net is income minus expenses, and transfers are in neither, as on the sheet.
 
 ## Four row kinds
 
@@ -79,6 +79,14 @@ fixed-positioned, like the sheet's info popover, so the sheet's overflow cannot
 clip it. It closes on a click outside, on focus moving elsewhere on the page,
 on Esc (focus returns to the figure), on a second click of the figure, and on a
 page scroll or resize, which would otherwise strand it.
+
+## Saving edits
+
+A cell saves half a second after the last keystroke (`updateItem`, debounced per row in `BudgetSheet.tsx`).
+
+- **Edits to one row inside that half second go as one request.** A rename followed at once by a budget saves both. If the name is refused, which saves nothing sent with it, the rest is sent again without the name.
+- **Changing month or leaving the page sends what is still waiting**, to the month it was typed in (`flushOnUnmount` in `src/lib/hooks/useDebouncedCallback.ts`). The ledger search and the add dialog's suggestions use the same hook without it, and drop what is waiting.
+- **Closing the tab or reloading inside the half second loses that edit.** The browser does not run the sheet's clean-up then, and a request started while the page is going away is not guaranteed to arrive.
 
 ## Period management
 
