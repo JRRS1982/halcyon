@@ -61,9 +61,9 @@ export function renderReminderText(content: ReminderContent): string {
   ].join("\n");
 }
 
-// The app's own face is a web font, and a web font is a request to someone
-// else's server each time the mail is opened. The system faces cost nothing
-// and tell nobody.
+// The app's own face is a web font, and a web font has to be fetched each
+// time the mail is opened: a record, on some server, of who opened it and
+// when. The system faces cost nothing and tell nobody.
 const FONT =
   "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif";
 

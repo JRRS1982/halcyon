@@ -69,8 +69,7 @@ set of words. Mail clients are not browsers, which shapes the HTML:
   `<!--[if mso]>` comments stands in; it ignores padding on a link, so the
   button's cell carries `mso-padding-alt`.
 - **Brand colours, system fonts.** Colours come from `src/lib/palette.ts`. The
-  app's own face is a web font, which would be a request to a third party on
-  every open.
+  app's own face is a web font, which would have to be fetched on every open.
 - **Dark mode.** Clients that honour `prefers-color-scheme` (Apple Mail among
   them) get the dark palette from a `<style>` block. Clients that recolour mail
   themselves (Gmail's apps, for one) work from the inline colours, so every
