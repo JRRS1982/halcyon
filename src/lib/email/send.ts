@@ -22,6 +22,8 @@ export type Email = {
   html: string;
   /** Surfaced as List-Unsubscribe, so clients can offer their own opt-out. */
   unsubscribeUrl?: string;
+  /** Where a reply goes, when the sending address is not a mailbox. */
+  replyTo?: string;
 };
 
 /**
@@ -64,6 +66,7 @@ export async function sendEmail(email: Email): Promise<SendResult> {
         subject: email.subject,
         text: email.text,
         html: email.html,
+        reply_to: email.replyTo,
         headers,
       }),
     });

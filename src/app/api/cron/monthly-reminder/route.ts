@@ -104,6 +104,7 @@ export async function GET(request: Request) {
       text: message.text,
       html: message.html,
       unsubscribeUrl: message.unsubscribeUrl,
+      replyTo: message.replyTo,
     });
 
     if (!result.ok) {
