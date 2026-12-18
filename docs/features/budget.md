@@ -35,6 +35,8 @@ A "Past months" table under the sheet lists income, expenses and net for each re
 
 - `EXPENSE` rows carry a `CategorySection`: `FIXED`, `VARIABLE` or `DISCRETIONARY`.
 - `INCOME` rows carry one of `SALARY`, `SIDE_INCOME`, `INVESTMENTS`, `PENSIONS` or `OTHER`.
+  - Income is entered as it reaches the bank, so `SALARY` and `PENSIONS` are take-home figures, after tax. The Salary subhead says "take-home pay" beside its name, and beneath it where the column is narrow.
+  - Plan Sync adds those two sections to a plan as already taxed and the other three as before tax. The reasons are in [`income-tax.md`](income-tax.md#which-budget-sections-arrive-already-taxed).
 - `TRANSFER` and `REPAYMENT` rows carry no section. They anchor to an account.
 
 ## Actuals

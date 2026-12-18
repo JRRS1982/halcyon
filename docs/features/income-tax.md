@@ -5,6 +5,7 @@
 - Bands live in `src/lib/tax/` for the `RUK` (rest of UK) and `SCOTLAND` regimes. The user picks a regime and whether thresholds inflate.
 - A year's income and its withdrawals are taxed as one income, so the personal allowance applies once.
 - Pension and GIA withdrawals stack on top of the year's other income instead of being taxed independently.
+- Pay that arrives already taxed, such as a budgeted salary, is spent as it is. Other income in the same year is taxed on top of it.
 - The Prisma enum `TaxRegime` stores `RUK` and `SCOTLAND`. Renaming `RUK` needs a migration.
 
 The projection applies real UK income tax from shipped band data, not a
@@ -117,14 +118,24 @@ const taxCtx = taxContextFor({
   inflationPct: input.inflationPct,
   inflationLinked: input.thresholdsInflationLinked,
 });
-const incTax = taxOn({ income: income.taxableTotal, ...taxCtx }).tax;
+const payBeforeTax = grossFor({
+  net: income.alreadyTaxedTotal, alreadyTaxed: 0, ...taxCtx,
+}).gross;
+const taxedBeforeWithdrawals = payBeforeTax + income.taxableTotal;
+const incTax =
+  taxOn({ income: taxedBeforeWithdrawals, ...taxCtx }).tax -
+  taxOn({ income: payBeforeTax, ...taxCtx }).tax;
 // … expenses, liabilities, contributions unchanged …
 const fund = fundDeficit(
   runAssets, assetBal, -cashflow,
-  { alreadyTaxed: income.taxableTotal, ...taxCtx },
+  { alreadyTaxed: taxedBeforeWithdrawals, ...taxCtx },
   age,
 );
 ```
+
+`payBeforeTax` is £0 in a year with no already-taxed pay, which leaves
+`incTax` as the tax on the year's taxable income alone. See "Pay that arrives
+already taxed," below.
 
 `fundDeficit` (`src/lib/plan/assets.ts`) passes that `alreadyTaxed` through
 to `grossFor`/`taxOn` for every taxable pot it drains, and **accumulates
@@ -138,6 +149,94 @@ allowance once between a year's income and its first withdrawal; `taxedSoFar`
 inside `fundDeficit` grants it once again across multiple withdrawals in the
 same year. Losing either one reintroduces the double-allowance defect for a
 different pair of numbers.
+
+## Pay that arrives already taxed
+
+The Budget records what lands in the bank. A salary there is take-home pay,
+and a pension there has had its tax taken by whoever pays it. Taxing either
+again understates what the user has to spend: £4,000 a month of take-home
+salary lost £7,086 a year (rest-of-UK, 2025/26) before this was built.
+
+An income row has one of three treatments. `taxTreatmentOf`
+([`src/lib/plan/tax.ts`](../../src/lib/plan/tax.ts)) reads it from two things
+the row already stores, `kind` and `taxable`:
+
+| Treatment | Stored as | What the plan does |
+|---|---|---|
+| Before tax | `taxable: true` | Takes income tax off it |
+| Already taxed | `taxable: false`, any kind but `OTHER` | Uses it as it is, and taxes the year's other income on top of it |
+| Tax-free | `taxable: false`, kind `OTHER` | Uses it as it is. It uses no allowance and no band |
+
+A salary, a pension, self-employment profit and rent all count towards the
+allowance and the bands, so an untaxed row of one of those kinds can only mean
+the tax has been paid. Income that counts towards neither, such as a gift or
+child benefit, has no better kind than `OTHER`.
+
+The income drawer's Tax section shows the treatment and offers the two that
+fit the row's kind: "Before tax" and "Already taxed", or "Before tax" and
+"Tax-free" for an `OTHER` row.
+
+### Other income is taxed on top of it
+
+Already-taxed pay is not tax-free: it has used the personal allowance and the
+lower bands. Treating it as tax-free would hand both to the year's taxable
+income a second time, which is the defect this feature exists to close.
+
+So `project.ts` works the year's already-taxed pay back to the before-tax
+figure it came from with `grossFor`, then taxes the year's taxable income, and
+any withdrawal, on top of that figure. Only the tax on the top slice is
+charged. The tax inside the pay was taken before the money arrived, and it is
+in none of the plan's figures.
+
+Two examples, rest-of-UK 2025/26:
+
+| Year | Pay treated as tax-free | Taxed on top of the pay |
+|---|---|---|
+| £48,000 take-home salary (£59,053 before tax) and £10,000 of side income | £0 tax on the side income | £4,000 |
+| £18,000 pension after tax (£19,357 before tax) and a SIPP withdrawal to put £12,000 in hand | £12,000 withdrawn, £0 tax | £15,000 withdrawn, £3,000 tax |
+
+A year's already-taxed pay is worked back as one sum. That suits a state
+pension paid in full with its tax collected through a private pension's tax
+code: the two rows together are the after-tax total.
+
+### Which budget sections arrive already taxed
+
+Sync sets `taxable` from the category's section when it **adds** a row
+(`incomeTaxableFor`,
+[`src/lib/plan/realityDefaults.ts`](../../src/lib/plan/realityDefaults.ts)).
+It is an addition-time default, so Sync never rewrites it and the user's own
+choice in the drawer stands — see
+[`plan-sync.md`](plan-sync.md#addition-time-defaults-are-not-updates).
+
+| Budget section | Added as | Why |
+|---|---|---|
+| Salary | Already taxed | PAYE takes the tax before pay day |
+| Pensions | Already taxed | The payer takes the tax under PAYE too |
+| Side income | Before tax | Paid in full; the tax is settled later through self-assessment |
+| Investments | Before tax | Interest, dividends and rent are paid in full |
+| Other | Before tax | Unknown. Over-taxing makes a plan look tighter than it is, which is the safer error |
+
+A second job paid through PAYE but budgeted under Side income is therefore
+added as before tax. Switching its plan row to "Already taxed" corrects it.
+
+Migration `20261218120000_mark_synced_pay_already_taxed` brought plans made
+before this into line: it set `taxable = false` on the income rows Sync had
+made (`categoryId` set) from a Salary or Pensions category. A row added by
+hand in the plan has no `categoryId` and was not touched.
+
+### Limits
+
+- **The work-back knows income tax only.** National Insurance and workplace
+  pension contributions also come off pay before it lands, so the real
+  before-tax salary is higher than the one the plan infers. That changes the
+  result only when a band edge sits between the two figures, and it can only
+  under-tax the income on top. Example: £40,000 of take-home pay is inferred
+  as £46,857 before tax, under the £50,270 higher-rate threshold. With
+  National Insurance the real salary is about £50,670, over it. The plan taxes
+  £5,000 of side income beside it £1,318; all of it at 40% would be £2,000.
+- **Already-taxed pay follows its growth setting, not the thresholds.** With
+  thresholds frozen, a real pay packet loses a larger share to tax each year.
+  The plan does not shrink an already-taxed amount for that.
 
 ## Which wrappers are taxed on withdrawal
 
@@ -273,13 +372,16 @@ Named so nobody builds these by accident:
 | `Regime`, `Band`, `TaxYear`, `TaxContext` | [`src/lib/tax/types.ts`](../../src/lib/tax/types.ts) |
 | Band data (`2025/26`, `RUK`/`SCOTLAND`), `taxYearFor`, `bandsFor`, `taxContextFor` | [`src/lib/tax/bands.ts`](../../src/lib/tax/bands.ts) |
 | `taxOn` (forward), `grossFor` (inverse) | [`src/lib/tax/compute.ts`](../../src/lib/tax/compute.ts) |
-| Which wrappers are taxed on withdrawal (`PENSION`, `GIA`) | [`src/lib/plan/tax.ts`](../../src/lib/plan/tax.ts) |
-| One tax context per year; `incTax` from income, threaded into `fundDeficit` | [`src/lib/plan/project.ts`](../../src/lib/plan/project.ts) |
+| Which wrappers are taxed on withdrawal (`PENSION`, `GIA`); an income row's treatment (`taxTreatmentOf`) | [`src/lib/plan/tax.ts`](../../src/lib/plan/tax.ts) |
+| A year's income split into taxable, already taxed and neither | [`src/lib/plan/streams.ts`](../../src/lib/plan/streams.ts) |
+| One tax context per year; the work-back from already-taxed pay; `incTax`, threaded into `fundDeficit` | [`src/lib/plan/project.ts`](../../src/lib/plan/project.ts) |
+| Which budget sections Sync adds as already taxed (`incomeTaxableFor`) | [`src/lib/plan/realityDefaults.ts`](../../src/lib/plan/realityDefaults.ts) |
 | `fundDeficit`: drains taxable pots, accumulates `taxedSoFar` across pots | [`src/lib/plan/assets.ts`](../../src/lib/plan/assets.ts) |
 | Published-rates view derived from the band table | [`src/lib/tax/published.ts`](../../src/lib/tax/published.ts) |
 | `Plan.taxRegime`, `Plan.thresholdsInflationLinked`, `TaxRegime` enum | [`prisma/schema.prisma`](../../prisma/schema.prisma) |
 | Regime picker + inflation-linked checkbox | [`src/app/(app)/plan/AssumptionsPanel.tsx`](<../../src/app/(app)/plan/AssumptionsPanel.tsx>) |
 | Published bands card on the plan page | [`src/app/(app)/plan/TaxBandsCard.tsx`](<../../src/app/(app)/plan/TaxBandsCard.tsx>) |
+| The income drawer's Tax section | [`src/app/(app)/plan/IncomesTable.tsx`](<../../src/app/(app)/plan/IncomesTable.tsx>) |
 
 ### Testing
 
@@ -293,15 +395,26 @@ Named so nobody builds these by accident:
   - [`tests/unit/lib/tax/published.test.ts`](../../tests/unit/lib/tax/published.test.ts):
     the stored figures really are the published ones.
   - [`tests/unit/lib/plan/tax.test.ts`](../../tests/unit/lib/plan/tax.test.ts):
-    `isTaxableOnWithdrawal`.
+    `isTaxableOnWithdrawal` and `taxTreatmentOf`.
+  - [`tests/unit/lib/plan/project.alreadyTaxed.test.ts`](../../tests/unit/lib/plan/project.alreadyTaxed.test.ts):
+    take-home pay spent in full, side income and a withdrawal taxed on top of
+    it, tax-free income left out of the bands, and the work-back under the
+    plan's own regime and the year's inflated thresholds.
+  - [`tests/unit/app/(app)/plan/IncomesTable.test.tsx`](<../../tests/unit/app/(app)/plan/IncomesTable.test.tsx>):
+    the drawer's wording for each treatment, and what choosing one saves.
   - [`tests/unit/lib/plan/project.test.ts`](../../tests/unit/lib/plan/project.test.ts)
     and [`tests/unit/lib/plan/assets.test.ts`](../../tests/unit/lib/plan/assets.test.ts):
     the double-allowance case (a second taxable pot stacks on the first; a draw
     inside the unused allowance costs nothing), the inflation toggle, and the
     regime case (SCOTLAND and RUK tax the same income differently).
-- **Integration** —
-  [`tests/integration/schema.taxRegime.integration.test.ts`](../../tests/integration/schema.taxRegime.integration.test.ts):
-  a plan round-trips `taxRegime` and `thresholdsInflationLinked`, and
-  `taxRegime` defaults to `RUK`. It does not run the projection.
+- **Integration**
+  - [`tests/integration/schema.taxRegime.integration.test.ts`](../../tests/integration/schema.taxRegime.integration.test.ts):
+    a plan round-trips `taxRegime` and `thresholdsInflationLinked`, and
+    `taxRegime` defaults to `RUK`. It does not run the projection.
+  - [`tests/integration/app/(app)/plan/syncActions.takeHomePay.integration.test.ts`](<../../tests/integration/app/(app)/plan/syncActions.takeHomePay.integration.test.ts>):
+    a budgeted salary through `createPlan` and `syncPlan` into the projection,
+    each income section's default, and a Sync leaving the user's choice alone.
+  - [`tests/integration/prisma/migration.markSyncedPayAlreadyTaxed.integration.test.ts`](../../tests/integration/prisma/migration.markSyncedPayAlreadyTaxed.integration.test.ts):
+    the migration's SQL against rows it must change and rows it must not.
 - **No e2e.** It is arithmetic behind the existing Assumptions panel and
   projection screens.

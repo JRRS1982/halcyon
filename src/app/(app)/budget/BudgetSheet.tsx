@@ -424,10 +424,11 @@ const SheetHint = styled.p`
 `;
 
 // Category subhead label cell content: the section name + an info "i" button.
-const SubheadLabel = styled.span`
+const SubheadLabel = styled.span<{ $wraps: boolean }>`
   display: inline-flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing.sm};
+  ${({ $wraps }) => $wraps && "flex-wrap: wrap;"}
 `;
 
 // An anchored row's label cell: the editable name, then the account it points
@@ -457,6 +458,13 @@ const RowTarget = styled.span`
     font-size: 12px;
     white-space: nowrap;
   `}
+`;
+
+// The same quiet aside beside a subhead, whose display face it must not take.
+// It drops beneath the name where the column is too narrow for both.
+const SubheadNote = styled(RowTarget)`
+  font-weight: 400;
+  letter-spacing: normal;
 `;
 
 // The name with anything said about it beneath, so a message never squeezes
@@ -723,12 +731,14 @@ const EXPENSE_SECTION_META: {
 const INCOME_SECTION_META: {
   key: IncomeSection;
   label: string;
+  note?: string;
   help: string;
 }[] = [
   {
     key: "SALARY",
     label: "Salary",
-    help: "Your primary employment income — net of tax and pension (what actually lands in your account).",
+    note: "take-home pay",
+    help: "Your take-home pay: what lands in your account after tax and pension, not your gross salary. The plan uses it as it is.",
   },
   {
     key: "SIDE_INCOME",
@@ -743,7 +753,7 @@ const INCOME_SECTION_META: {
   {
     key: "PENSIONS",
     label: "Pensions",
-    help: "State pension, workplace pension drawdown, SIPP withdrawals, annuities.",
+    help: "State pension, workplace pension drawdown, SIPP withdrawals, annuities — as paid into your account, after tax.",
   },
   {
     key: "OTHER",
@@ -1650,12 +1660,13 @@ export function BudgetSheet({
     totals: ItemAmounts,
     kind: VarianceKind,
     accent?: string,
+    note?: string,
   ) => (
     <SheetSubheadRow
       accent={accent}
       insight={insightFor(kind, totals, accent)}
       label={
-        <SubheadLabel>
+        <SubheadLabel $wraps={note !== undefined}>
           {label}
           <InfoButton
             type="button"
@@ -1674,6 +1685,7 @@ export function BudgetSheet({
           >
             i
           </InfoButton>
+          {note ? <SubheadNote>{note}</SubheadNote> : null}
         </SubheadLabel>
       }
       amounts={{
@@ -2160,6 +2172,7 @@ export function BudgetSheet({
               totals,
               INCOME_KIND,
               SECTION_COLOR[cat.key],
+              cat.note,
             )}
             {rows.map((item) => renderItemRow(item))}
           </div>

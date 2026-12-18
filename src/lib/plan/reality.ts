@@ -21,7 +21,11 @@ import {
   wrapperOf,
 } from "@/lib/accounts/accountDraft";
 import { isExpenseSection } from "@/lib/categories/sections";
-import { drawdownPriorityFor, incomeKindFor } from "@/lib/plan/realityDefaults";
+import {
+  drawdownPriorityFor,
+  incomeKindFor,
+  incomeTaxableFor,
+} from "@/lib/plan/realityDefaults";
 import { ageOnDate, emptyRowTerms, type RowTerms } from "@/lib/plan/rowTerms";
 import type { RealityRow } from "@/lib/plan/sync";
 import { prisma } from "@/lib/prisma";
@@ -255,6 +259,7 @@ async function latestAccountRows(
         drawdownPriority:
           kind === "ASSET" ? drawdownPriorityFor(account.section) : null,
         incomeKind: null,
+        incomeTaxable: null,
         expenseSection: null,
       },
       terms,
@@ -317,6 +322,10 @@ async function latestCategoryRows(userId: string): Promise<RealityRow[]> {
         drawdownPriority: null,
         incomeKind:
           category.type === "INCOME" ? incomeKindFor(category.section) : null,
+        incomeTaxable:
+          category.type === "INCOME"
+            ? incomeTaxableFor(category.section)
+            : null,
         // PlanExpense.section is nullable; only an expense section may land
         // there, and the check constraint on Category guarantees an EXPENSE
         // category carries one.

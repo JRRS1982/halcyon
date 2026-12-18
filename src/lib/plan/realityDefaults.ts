@@ -49,3 +49,24 @@ export function incomeKindFor(section: CategorySection): IncomeKind {
     INCOME_KIND_BY_SECTION;
   return byAnySection[section] ?? "OTHER";
 }
+
+// Budget income is what reached the bank. Salary and pensions are paid
+// through PAYE, so the figure is take-home and the plan must not tax it
+// again. Side income, investment income and the rest are paid before tax and
+// settled later, so the plan takes the tax off.
+const PAID_BEFORE_TAX = {
+  SALARY: false,
+  PENSIONS: false,
+  SIDE_INCOME: true,
+  INVESTMENTS: true,
+  OTHER: true,
+} satisfies Record<IncomeSection, boolean>;
+
+// An expense section reaching here is a caller bug, read as taxable for the
+// same reason incomeKindFor reads it as OTHER. Taxable is the safe side:
+// under-taxing makes a plan look affordable when it is not.
+export function incomeTaxableFor(section: CategorySection): boolean {
+  const byAnySection: Partial<Record<CategorySection, boolean>> =
+    PAID_BEFORE_TAX;
+  return byAnySection[section] ?? true;
+}

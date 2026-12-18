@@ -82,6 +82,26 @@ describe("activeIncome", () => {
     const r = activeIncome([tf], undefined, 40, 0, 2.5);
     expect(r.byKind.OTHER).toBe(5000);
     expect(r.taxableTotal).toBe(0);
+    expect(r.alreadyTaxedTotal).toBe(0);
+  });
+  it("totals pay received after tax apart from income still to be taxed", () => {
+    const takeHome: IncomeInput = {
+      ...salary,
+      annualAmount: 48000,
+      taxable: false,
+    };
+    const side: IncomeInput = {
+      id: "f",
+      label: "Freelance",
+      kind: "SELF_EMPLOYMENT",
+      annualAmount: 10000,
+      growth: { kind: "NONE" },
+      taxable: true,
+    };
+    const r = activeIncome([takeHome, side], undefined, 40, 0, 2.5);
+    expect(r.gross).toBe(58000);
+    expect(r.alreadyTaxedTotal).toBe(48000);
+    expect(r.taxableTotal).toBe(10000);
   });
 
   describe("entitled assets (final-salary conversion)", () => {

@@ -1,4 +1,8 @@
-import { drawdownPriorityFor, incomeKindFor } from "@/lib/plan/realityDefaults";
+import {
+  drawdownPriorityFor,
+  incomeKindFor,
+  incomeTaxableFor,
+} from "@/lib/plan/realityDefaults";
 
 // These two maps were carried by the deleted src/lib/plan/seed.ts and dropped
 // when creating a plan became a Sync. They are addition-time starting points,
@@ -24,5 +28,24 @@ describe("incomeKindFor", () => {
 
   it("reads an expense section reaching here as OTHER rather than crashing", () => {
     expect(incomeKindFor("FIXED")).toBe("OTHER");
+  });
+});
+
+// Budget income is what reached the bank. If a section that arrives taxed is
+// marked taxable here, the plan takes income tax off take-home pay.
+describe("incomeTaxableFor", () => {
+  it("leaves salary and pensions alone: PAYE took the tax before they were paid", () => {
+    expect(incomeTaxableFor("SALARY")).toBe(false);
+    expect(incomeTaxableFor("PENSIONS")).toBe(false);
+  });
+
+  it("takes tax off side, investment and other income, which are paid before tax", () => {
+    expect(incomeTaxableFor("SIDE_INCOME")).toBe(true);
+    expect(incomeTaxableFor("INVESTMENTS")).toBe(true);
+    expect(incomeTaxableFor("OTHER")).toBe(true);
+  });
+
+  it("reads an expense section reaching here as taxable rather than crashing", () => {
+    expect(incomeTaxableFor("FIXED")).toBe(true);
   });
 });
