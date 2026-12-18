@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { kindOf } from "@/lib/accounts/accountDraft";
 import { createBudgetItemsWithinCap } from "@/lib/budget/createWithinCap";
 import { ensurePeriodForMonthIn, lockPeriod } from "@/lib/budget/ensurePeriod";
+import { loadPastMonths } from "@/lib/budget/pastMonths";
 import {
   currentMonthRange,
   formatYm,
@@ -9,7 +10,6 @@ import {
   parseYm,
 } from "@/lib/budget/period";
 import type { AnchorAccount } from "@/lib/budget/sections";
-import { monthFlow } from "@/lib/dashboard/series";
 import { getCategoryHistory } from "@/lib/insights/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUserSettings } from "@/lib/settings/server";
@@ -225,36 +225,16 @@ export default async function BudgetPage(props: PageProps) {
   }));
 
   // Load the last 12 months for the cross-month summary strip.
-  const recentPeriods = await prisma.financialPeriod.findMany({
-    where: { userId: user.id, granularity: "MONTH" },
-    orderBy: { startDate: "desc" },
-    take: 12,
-    select: {
-      startDate: true,
-      label: true,
-      items: {
-        where: { deletedAt: null },
-        select: { type: true, actual: true },
-      },
-    },
-  });
+  const recentPeriods = await loadPastMonths(user.id, transactionsEnabled);
 
-  const monthSummaries: BudgetMonthSummary[] = recentPeriods.map((p) => {
-    const { income, expense } = monthFlow(
-      p.items.map((i) => ({
-        type: i.type,
-        actual: Number(i.actual),
-      })),
-    );
-    return {
-      label: p.label,
-      ym: formatYm(p.startDate.getUTCFullYear(), p.startDate.getUTCMonth()),
-      income,
-      expense,
-      net: income - expense,
-      isCurrent: p.startDate.getTime() === range.startDate.getTime(),
-    };
-  });
+  const monthSummaries: BudgetMonthSummary[] = recentPeriods.map((p) => ({
+    label: p.label,
+    ym: formatYm(p.startDate.getUTCFullYear(), p.startDate.getUTCMonth()),
+    income: p.income,
+    expense: p.expense,
+    net: p.income - p.expense,
+    isCurrent: p.startDate.getTime() === range.startDate.getTime(),
+  }));
 
   // key on ym forces a fresh component instance per month, so the
   // client's local state (items, periodState, picker) doesn't leak from
