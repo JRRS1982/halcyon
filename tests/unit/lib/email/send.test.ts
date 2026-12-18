@@ -83,6 +83,24 @@ describe("sendEmail", () => {
     expect(bodyOf().headers).toEqual({});
   });
 
+  // The sending address is not a mailbox anyone reads, so a reply to the
+  // reminder has to be pointed at one that is.
+  test("sends replies to the address it is given", async () => {
+    fetchMock.mockResolvedValue(okResponse());
+
+    await sendEmail({ ...email, replyTo: "hello@balanced.money" });
+
+    expect(bodyOf().reply_to).toBe("hello@balanced.money");
+  });
+
+  test("sets no reply address when none is given", async () => {
+    fetchMock.mockResolvedValue(okResponse());
+
+    await sendEmail(email);
+
+    expect(bodyOf()).not.toHaveProperty("reply_to");
+  });
+
   // A rejected send must be reportable, not thrown: the cron loops over every
   // subscriber, and one bad address must not stop the rest.
   test("returns the provider's reason on a rejection", async () => {
