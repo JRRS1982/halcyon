@@ -16,7 +16,8 @@
 // without the fix and would guard nothing.
 //
 // Server-action journeys ending in a Prisma write, so chromium-gated per the
-// repo's browser-coverage rule.
+// repo's browser-coverage rule. The row-height check at the foot of the file
+// is a layout assertion and runs on every engine.
 
 import type { Locator, Page } from "@playwright/test";
 import { currentMonthRange } from "@/lib/budget/period";
@@ -118,3 +119,49 @@ test.describe("sheet edits made just before leaving", () => {
       .toEqual([[1250, currentMonthRange().startDate]]);
   });
 });
+
+// A row with a budget carries a progress bar under its "vs budget" figure, and
+// a row without one used to leave that space out, so typing a first budget
+// made the row taller and pushed down everything beneath it. Every row is
+// measured, since the section's subtotal row grew with it.
+for (const width of [1280, 390]) {
+  test(`no budget row changes height as a first budget is typed and saved, at ${width}px`, async ({
+    page,
+    db,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    const user = await signedInUser(db);
+    await page.goto("/budget");
+    const rows = page.getByRole("table", { name: "Budget" }).getByRole("row");
+    const heights = () =>
+      rows.evaluateAll((all) =>
+        all.map((row) => row.getBoundingClientRect().height),
+      );
+    const { budget } = budgetCells(page, "Groceries");
+    await expect(budget).toBeVisible();
+    // To a twentieth of a pixel: engines round sub-pixel sizes slightly
+    // differently between layouts, and a real shift is whole pixels.
+    const unmoved = (await heights()).map((height) =>
+      expect.closeTo(height, 1),
+    );
+
+    await focusCell(page, budget);
+    expect(await heights(), "focused").toEqual(unmoved);
+
+    await budget.pressSequentially("900");
+    expect(await heights(), "typed").toEqual(unmoved);
+
+    await expect
+      .poll(async () => {
+        const row = await db.budgetItem.findFirst({
+          where: { label: "Groceries", period: { userId: user.id } },
+        });
+        return row && Number(row.budget);
+      })
+      .toBe(900);
+    await budget.blur();
+    await expect(page.getByText(/^Saved /)).toBeVisible();
+    expect(await heights(), "saved").toEqual(unmoved);
+  });
+}

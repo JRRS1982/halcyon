@@ -372,6 +372,8 @@ const ShareFill = styled.span<{ $color: string }>`
 
 // "vs budget" with the row's progress under it: actual against budget as a
 // thin bar in the section's colour, full at the budget and no further.
+// A row with neither keeps the room for both, so it does not grow taller the
+// moment its first figure is typed.
 const VarianceStack = styled.span`
   display: flex;
   flex-direction: column;
@@ -379,7 +381,11 @@ const VarianceStack = styled.span`
   width: 100%;
 `;
 
-const ProgressTrack = styled.span`
+const VarianceLine = styled.span`
+  min-height: 1lh;
+`;
+
+const ProgressTrack = styled.span<{ $isShown: boolean }>`
   display: block;
   align-self: stretch;
   min-width: 72px;
@@ -388,6 +394,7 @@ const ProgressTrack = styled.span`
   border-radius: ${({ theme }) => theme.rounded.full};
   background: ${({ theme }) => theme.colors.track};
   overflow: hidden;
+  visibility: ${({ $isShown }) => ($isShown ? "visible" : "hidden")};
 `;
 
 const ProgressFill = styled.span<{ $color: string }>`
@@ -1614,24 +1621,22 @@ export function BudgetSheet({
   ): Insight => {
     const total = shareTotal(kind);
     const share = total === null ? null : shareOf(amounts.actual, total);
-    const variance = renderVariance(kind, amounts);
+    const hasBudget = amounts.budget > 0;
+    const progress = hasBudget
+      ? Math.min(Math.max(amounts.actual / amounts.budget, 0), 1)
+      : 0;
     return {
-      variance:
-        variance && amounts.budget > 0 ? (
-          <VarianceStack>
-            {variance}
-            <ProgressTrack aria-hidden="true">
-              <ProgressFill
-                $color={color}
-                style={{
-                  width: `${Math.min(Math.max(amounts.actual / amounts.budget, 0), 1) * 100}%`,
-                }}
-              />
-            </ProgressTrack>
-          </VarianceStack>
-        ) : (
-          variance
-        ),
+      variance: (
+        <VarianceStack>
+          <VarianceLine>{renderVariance(kind, amounts)}</VarianceLine>
+          <ProgressTrack aria-hidden="true" $isShown={hasBudget}>
+            <ProgressFill
+              $color={color}
+              style={{ width: `${progress * 100}%` }}
+            />
+          </ProgressTrack>
+        </VarianceStack>
+      ),
       share:
         share === null || amounts.actual <= 0 ? undefined : (
           <Share>
