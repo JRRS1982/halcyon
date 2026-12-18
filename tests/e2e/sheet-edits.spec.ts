@@ -16,8 +16,8 @@
 // without the fix and would guard nothing.
 //
 // Server-action journeys ending in a Prisma write, so chromium-gated per the
-// repo's browser-coverage rule. The row-height check at the foot of the file
-// is a layout assertion and runs on every engine.
+// repo's browser-coverage rule. The check at the foot of the file that no row
+// or column moves is a layout assertion and runs on every engine.
 
 import type { Locator, Page } from "@playwright/test";
 import { currentMonthRange } from "@/lib/budget/period";
@@ -120,12 +120,20 @@ test.describe("sheet edits made just before leaving", () => {
   });
 });
 
-// A row with a budget carries a progress bar under its "vs budget" figure, and
-// a row without one used to leave that space out, so typing a first budget
-// made the row taller and pushed down everything beneath it. Every row is
-// measured, since the section's subtotal row grew with it.
-for (const width of [1280, 390]) {
-  test(`no budget row changes height as a first budget is typed and saved, at ${width}px`, async ({
+// Typing a first budget into a row used to move the sheet two ways. A row with
+// a budget carries a progress bar under its "vs budget" figure, and a row
+// without one left that space out, so the row grew taller and its section's
+// subtotal row with it. And "vs budget" was only as wide as a bare amount, so
+// the first "£1,250 under" widened it and slid the columns either side.
+//
+// Every row's height and every column's edges are measured. The phone's amount
+// columns are narrower, to fit three on a 360px screen, so the budget typed
+// there is one they hold.
+for (const [width, typed] of [
+  [1280, "1250"],
+  [390, "900"],
+] as const) {
+  test(`no budget row or column moves as a first budget is typed and saved, at ${width}px`, async ({
     page,
     db,
   }) => {
@@ -133,24 +141,35 @@ for (const width of [1280, 390]) {
     await signIn(page);
     const user = await signedInUser(db);
     await page.goto("/budget");
-    const rows = page.getByRole("table", { name: "Budget" }).getByRole("row");
-    const heights = () =>
-      rows.evaluateAll((all) =>
-        all.map((row) => row.getBoundingClientRect().height),
-      );
+    const sheet = page.getByRole("table", { name: "Budget" });
+    const layout = async () => ({
+      rowHeights: await sheet
+        .getByRole("row")
+        .evaluateAll((rows) =>
+          rows.map((row) => row.getBoundingClientRect().height),
+        ),
+      columnEdges: await sheet.getByRole("columnheader").evaluateAll((heads) =>
+        heads.flatMap((head) => {
+          const box = head.getBoundingClientRect();
+          return [box.left, box.right];
+        }),
+      ),
+    });
     const { budget } = budgetCells(page, "Groceries");
     await expect(budget).toBeVisible();
+    const before = await layout();
     // To a twentieth of a pixel: engines round sub-pixel sizes slightly
     // differently between layouts, and a real shift is whole pixels.
-    const unmoved = (await heights()).map((height) =>
-      expect.closeTo(height, 1),
-    );
+    const unmoved = {
+      rowHeights: before.rowHeights.map((height) => expect.closeTo(height, 1)),
+      columnEdges: before.columnEdges.map((edge) => expect.closeTo(edge, 1)),
+    };
 
     await focusCell(page, budget);
-    expect(await heights(), "focused").toEqual(unmoved);
+    expect(await layout(), "focused").toEqual(unmoved);
 
-    await budget.pressSequentially("900");
-    expect(await heights(), "typed").toEqual(unmoved);
+    await budget.pressSequentially(typed);
+    expect(await layout(), "typed").toEqual(unmoved);
 
     await expect
       .poll(async () => {
@@ -159,9 +178,9 @@ for (const width of [1280, 390]) {
         });
         return row && Number(row.budget);
       })
-      .toBe(900);
+      .toBe(Number(typed));
     await budget.blur();
     await expect(page.getByText(/^Saved /)).toBeVisible();
-    expect(await heights(), "saved").toEqual(unmoved);
+    expect(await layout(), "saved").toEqual(unmoved);
   });
 }
