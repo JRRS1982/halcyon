@@ -175,6 +175,7 @@ describe("applySyncPlan (integration, direct)", () => {
               defaults: {
                 drawdownPriority: 1,
                 incomeKind: null,
+                incomeTaxable: null,
                 expenseSection: null,
               },
               terms: emptyRowTerms(),
@@ -221,6 +222,7 @@ describe("applySyncPlan (integration, direct)", () => {
           defaults: {
             drawdownPriority: 1,
             incomeKind: null,
+            incomeTaxable: null,
             expenseSection: null,
           },
           terms: emptyRowTerms(),
@@ -271,7 +273,12 @@ describe("applySyncPlan — the per-kind ceiling", () => {
       wrapper: null,
       flow: 0,
       terms: emptyRowTerms(),
-      defaults: { drawdownPriority: 0, incomeKind: null, expenseSection: null },
+      defaults: {
+        drawdownPriority: 0,
+        incomeKind: null,
+        incomeTaxable: null,
+        expenseSection: null,
+      },
     }));
   };
 
