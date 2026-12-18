@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -56,9 +57,13 @@ import {
 import { appear } from "@/lib/motion";
 import { hoverFill, reach } from "@/lib/pointer";
 import {
+  caretAfterSignificant,
   formatAmount,
+  groupForEditing,
   NUMBER_FORMAT_SPEC,
   type NumberFormat,
+  parseEditable,
+  significantBefore,
 } from "@/lib/settings/currency";
 import { theme } from "@/lib/theme";
 import { AccountCard } from "./AccountCard";
@@ -367,11 +372,13 @@ const NameButton = styled.button`
   }
 `;
 
-// Same pattern as /budget's AmountInput — raw editable string while focused,
-// formatted per the user's number format when not. A null value is an account
-// with nothing recorded this month: the cell renders empty rather than as a
-// zero the user never typed, and emptying it commits null again (which clears
-// the month's row) rather than writing 0.
+// Same pattern as /budget's AmountInput — an editable string while focused,
+// regrouped as it is typed and read by the same functions, so both sheets take
+// the same input and the cell always shows what it will save. Formatted per
+// the user's number format when not focused. A null value is an account with
+// nothing recorded this month: the cell renders empty rather than as a zero
+// the user never typed, and emptying it commits null again (which clears the
+// month's row) rather than writing 0.
 function AmountInput({
   value,
   currency,
@@ -387,6 +394,22 @@ function AmountInput({
 }) {
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState("");
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  // Caret position to restore after regrouping shifts the separators.
+  const caretRef = useRef<number | null>(null);
+
+  // Reapply the caret after a regrouped draft re-renders, so inserting a
+  // thousands separator doesn't bump the cursor to the end.
+  useLayoutEffect(() => {
+    if (!focused || caretRef.current === null || !inputRef.current) return;
+    const pos = Math.min(caretRef.current, draft.length);
+    inputRef.current.setSelectionRange(pos, pos);
+    caretRef.current = null;
+  }, [draft, focused]);
+
+  // A draft with no digit in it is an empty cell, not a zero.
+  const amountOf = (text: string) =>
+    /\d/.test(text) ? parseEditable(text, numberFormat) : null;
 
   // Unfocused cells show the currency symbol, focused ones don't: DESIGN.md →
   // Typography → Amounts requires the symbol on any amount on display, and an
@@ -403,6 +426,7 @@ function AmountInput({
 
   return (
     <CellInput
+      ref={inputRef}
       $align="right"
       value={display}
       placeholder={
@@ -411,27 +435,32 @@ function AmountInput({
       inputMode="decimal"
       onFocus={() => {
         setFocused(true);
-        setDraft(value === null ? "" : String(value));
+        // The stored value in full, pence included even where the idle cell
+        // shows whole pounds: visiting a cell must not round what it holds.
+        const { decimal } = NUMBER_FORMAT_SPEC[numberFormat];
+        setDraft(
+          value === null
+            ? ""
+            : groupForEditing(
+                String(value).replace(".", decimal),
+                numberFormat,
+              ),
+        );
         onFocus();
       }}
       onChange={(e) => {
-        const next = e.target.value;
-        setDraft(next);
-        if (next === "") {
-          onCommit(null);
-          return;
-        }
-        const n = Number.parseFloat(next);
-        if (Number.isFinite(n) && n >= 0) onCommit(n);
+        const raw = e.target.value;
+        const caret = e.target.selectionStart ?? raw.length;
+        const sig = significantBefore(raw, caret, numberFormat);
+        const formatted = groupForEditing(raw, numberFormat);
+        setDraft(formatted);
+        caretRef.current = caretAfterSignificant(formatted, sig, numberFormat);
+        const next = amountOf(formatted);
+        if (next !== value) onCommit(next);
       }}
       onBlur={() => {
         setFocused(false);
-        if (draft.trim() === "") {
-          if (value !== null) onCommit(null);
-          return;
-        }
-        const n = Number.parseFloat(draft);
-        const final = Number.isFinite(n) && n >= 0 ? n : 0;
+        const final = amountOf(draft);
         if (final !== value) onCommit(final);
       }}
     />
@@ -1005,10 +1034,14 @@ export function BalanceSheet({
     [runSave, year, month],
   );
 
+  // Sent on unmount too, so changing month or page inside the delay still
+  // saves. The page keys this sheet on its month, so the save that runs is
+  // this month's own, never the month arrived at.
   const debouncedValueSave = useDebouncedCallback(
     performValueSave,
     500,
     (accountId) => `${accountId}:value`,
+    { flushOnUnmount: true },
   );
 
   const editField = useCallback(
