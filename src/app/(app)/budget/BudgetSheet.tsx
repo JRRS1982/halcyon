@@ -750,7 +750,7 @@ const INCOME_SECTION_META: {
   {
     key: "SIDE_INCOME",
     label: "Side income",
-    help: "Freelance, gigs, a second job, hobby earnings.",
+    help: "Freelance, gigs, hobby earnings: money paid before tax. A second job paid through payroll is already taxed, so put it under Salary.",
   },
   {
     key: "INVESTMENTS",
