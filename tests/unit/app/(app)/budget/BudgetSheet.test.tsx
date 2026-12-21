@@ -340,6 +340,7 @@ describe("BudgetSheet — the Add drawer's account picker", () => {
 
       await rename("Council", "Council tax");
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Failed/)).not.toBeInTheDocument();
     } finally {
       jest.useRealTimers();
     }
@@ -812,6 +813,54 @@ describe("BudgetSheet — edits waiting to be saved", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Rent is already in this month",
     );
+  });
+
+  // If this is wrong, a user's rename is refused while the status still
+  // reads "Saved", so they leave believing the new name stuck.
+  test("a refused name is not reported as saved when the budget typed with it is", async () => {
+    updateItem.mockImplementation(async (input: { label?: string }) =>
+      input.label === undefined
+        ? { ok: true }
+        : { ok: false, reason: "Rent is already in this month" },
+    );
+    renderSheet();
+    const { label, budget } = housingCells();
+
+    fireEvent.change(label, { target: { value: "Rent" } });
+    typeBudget(budget, "900");
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+
+    expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Failed — Rent is already in this month"),
+    ).toBeInTheDocument();
+  });
+
+  test("a refused name is not reported as saved when another row saves after it", async () => {
+    updateItem.mockImplementation(async (input: { label?: string }) =>
+      input.label === "Rent"
+        ? { ok: false, reason: "Rent is already in this month" }
+        : { ok: true },
+    );
+    renderSheet();
+
+    fireEvent.change(housingCells().label, { target: { value: "Rent" } });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+    fireEvent.change(screen.getByDisplayValue("Salary"), {
+      target: { value: "Pay" },
+    });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+
+    expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Failed — Rent is already in this month"),
+    ).toBeInTheDocument();
   });
 
   // Changing month or page inside the delay used to cancel the save.
