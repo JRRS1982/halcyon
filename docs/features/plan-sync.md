@@ -645,6 +645,9 @@ Unit tests live under `tests/unit/`, integration tests under `tests/integration/
 - **Integration** (real Postgres)
   - `tests/integration/schema.planLinks.integration.test.ts`: the four links, and
     `SetNull` proved by the row surviving.
+  - `tests/integration/prisma/migration.markSyncedPayAlreadyTaxed.integration.test.ts`:
+    the correction of synced salary and pension rows changes those rows and
+    no others, for every user, and finds nothing left on a second run.
   - `tests/integration/lib/plan/reality.integration.test.ts`.
   - `tests/integration/lib/plan/applySyncPlan.integration.test.ts`: a foreign row id
     under an owned plan id is rejected by the per-statement fence.
