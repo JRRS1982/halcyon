@@ -168,13 +168,36 @@ describe("monthly reminder cron (integration)", () => {
       }
     });
 
-    it("includes an unsubscribe URL built from the stored token", async () => {
+    it("includes a one-click unsubscribe URL built from the stored token", async () => {
       await call();
 
       const token = (await settings()).unsubscribeToken;
-      expect(sendEmail.mock.calls[0][0].unsubscribeUrl).toBe(
-        `https://balanced.money/unsubscribe?token=${token}`,
+      expect(sendEmail.mock.calls[0][0].oneClickUnsubscribeUrl).toBe(
+        `https://balanced.money/api/unsubscribe?token=${token}`,
       );
+    });
+
+    // What Gmail and Outlook do with the List-Unsubscribe header (RFC 8058):
+    // POST List-Unsubscribe=One-Click to its URL, with no page in between.
+    // Next answers a plain POST only from a route.ts at that path, so the
+    // header must name one, not the human-facing page.
+    it("unsubscribes the reader when a mail client one-click POSTs the header URL", async () => {
+      await call();
+      const { pathname, href } = new URL(
+        sendEmail.mock.calls[0][0].oneClickUnsubscribeUrl,
+      );
+
+      const route = await import(`@/app${pathname}/route`);
+      const response = await route.POST(
+        new Request(href, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: "List-Unsubscribe=One-Click",
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      expect((await settings()).monthlyReminderEnabled).toBe(false);
     });
 
     it("stamps the send", async () => {

@@ -20,8 +20,12 @@ export type Email = {
   subject: string;
   text: string;
   html: string;
-  /** Surfaced as List-Unsubscribe, so clients can offer their own opt-out. */
-  unsubscribeUrl?: string;
+  /**
+   * Surfaced as List-Unsubscribe with One-Click, so clients can offer their own
+   * opt-out. The client POSTs to it (RFC 8058), so it must be a route that
+   * unsubscribes on POST, not a page.
+   */
+  oneClickUnsubscribeUrl?: string;
   /** Where a reply goes, when the sending address is not a mailbox. */
   replyTo?: string;
 };
@@ -46,9 +50,9 @@ export async function sendEmail(email: Email): Promise<SendResult> {
   // control next to the sender, which is both a deliverability signal and a
   // faster exit than hunting for the link in the footer. One-Click means the
   // client can POST it without the user leaving their inbox.
-  const headers: Record<string, string> = email.unsubscribeUrl
+  const headers: Record<string, string> = email.oneClickUnsubscribeUrl
     ? {
-        "List-Unsubscribe": `<${email.unsubscribeUrl}>`,
+        "List-Unsubscribe": `<${email.oneClickUnsubscribeUrl}>`,
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       }
     : {};

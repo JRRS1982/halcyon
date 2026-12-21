@@ -23,7 +23,7 @@ const email = {
   subject: "August 2026 is ready to log",
   text: "plain",
   html: "<p>rich</p>",
-  unsubscribeUrl: "https://balanced.money/unsubscribe?token=tok",
+  oneClickUnsubscribeUrl: "https://balanced.money/api/unsubscribe?token=tok",
 };
 
 const okResponse = (body: unknown = { id: "msg_1" }) =>
@@ -70,7 +70,7 @@ describe("sendEmail", () => {
     await sendEmail(email);
 
     expect(bodyOf().headers).toEqual({
-      "List-Unsubscribe": "<https://balanced.money/unsubscribe?token=tok>",
+      "List-Unsubscribe": "<https://balanced.money/api/unsubscribe?token=tok>",
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     });
   });
@@ -78,7 +78,7 @@ describe("sendEmail", () => {
   test("omits the headers when there is no unsubscribe URL", async () => {
     fetchMock.mockResolvedValue(okResponse());
 
-    await sendEmail({ ...email, unsubscribeUrl: undefined });
+    await sendEmail({ ...email, oneClickUnsubscribeUrl: undefined });
 
     expect(bodyOf().headers).toEqual({});
   });

@@ -109,7 +109,10 @@ export type ReminderMessage = {
   subject: string;
   text: string;
   html: string;
+  /** The page the footer's "Stop these emails" link opens, for a person. */
   unsubscribeUrl: string;
+  /** The RFC 8058 endpoint a mail client POSTs to, for the headers. */
+  oneClickUnsubscribeUrl: string;
   replyTo: string;
 };
 
@@ -121,12 +124,14 @@ export type ReminderMessage = {
  * against it, but Art. 32 asks for security appropriate to the risk and a
  * mailbox is a poor place for it: it rests on servers we don't control, it gets
  * forwarded, it previews on lock screens, and a mis-send becomes a notifiable
- * breach. Saying only "your month is ready" keeps the mail provider out of
- * scope as a processor of anything but an email address, and the numbers stay
- * behind a login where they belong.
+ * breach. Listing only the month's jobs, each a link to its page, keeps the
+ * mail provider out of scope as a processor of anything but an email address,
+ * and the numbers stay behind a login where they belong.
  *
- * That is also why it takes nothing about the person: with no name, account or
- * category passed in, every subscriber gets the same words.
+ * That is also why it takes nothing about the person bar one setting: whether
+ * transactions are on picks between two fixed checklists. With no name,
+ * account or category passed in, everyone on the same setting gets the same
+ * words.
  */
 export function buildReminder({
   siteUrl,
@@ -141,7 +146,9 @@ export function buildReminder({
 }): ReminderMessage {
   const base = siteUrl.replace(/\/$/, "");
   const month = previousMonthName(now);
-  const unsubscribeUrl = `${base}/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`;
+  const token = encodeURIComponent(unsubscribeToken);
+  const unsubscribeUrl = `${base}/unsubscribe?token=${token}`;
+  const oneClickUnsubscribeUrl = `${base}/api/unsubscribe?token=${token}`;
 
   // Every link lands on the work itself: middleware sends a signed-out visitor
   // through /sign-in?next=... and back, and a signed-in one straight there.
@@ -213,6 +220,7 @@ export function buildReminder({
     text: renderReminderText(content),
     html: renderReminderHtml(content),
     unsubscribeUrl,
+    oneClickUnsubscribeUrl,
     replyTo: CONTACT_EMAIL,
   };
 }
