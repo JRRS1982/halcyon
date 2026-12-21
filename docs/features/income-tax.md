@@ -216,8 +216,9 @@ choice in the drawer stands — see
 | Investments | Before tax | Interest, dividends and rent are paid in full |
 | Other | Before tax | Unknown. Over-taxing makes a plan look tighter than it is, which is the safer error |
 
-A second job paid through PAYE but budgeted under Side income is therefore
-added as before tax. Switching its plan row to "Already taxed" corrects it.
+So a second job paid through PAYE belongs under Salary, and the Side income
+help says so. One budgeted under Side income anyway is added as before tax;
+switching its plan row to "Already taxed" corrects it.
 
 ### Limits
 
@@ -229,6 +230,19 @@ added as before tax. Switching its plan row to "Already taxed" corrects it.
   as £46,857 before tax, under the £50,270 higher-rate threshold. With
   National Insurance the real salary is about £50,670, over it. The plan taxes
   £5,000 of side income beside it £1,318; all of it at 40% would be £2,000.
+- **Two salaries are worked back as one.** `project.ts` adds every
+  already-taxed row in a year together and passes the sum to `grossFor` once,
+  so the two share one personal allowance and one walk up the bands. That is
+  right when PAYE took the tax due on the combined pay, which is the usual
+  case: the main job gets the allowance and the second job's tax code gives it
+  none. A £30,000 job and a £10,000 job taken home as £34,514 between them
+  work back to exactly £40,000. It goes wrong when the tax codes do not match
+  the year's bill, for example both jobs given the allowance. Then take-home
+  is £36,514, the plan infers £42,500 before tax, and income on top is taxed
+  from £2,500 too high in the bands: £10,000 of side income is charged £2,446
+  where the true figure is £2,000. The year as a whole is still under-taxed.
+  The £2,000 the two codes missed, which HMRC collects later through a tax
+  code, is in no figure until the budget's take-home falls.
 - **Already-taxed pay follows its growth setting, not the thresholds.** With
   thresholds frozen, a real pay packet loses a larger share to tax each year.
   The plan does not shrink an already-taxed amount for that.
