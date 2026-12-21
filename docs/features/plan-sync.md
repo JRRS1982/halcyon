@@ -311,6 +311,14 @@ the equality check in `resolvePlanSync` cannot compare it.
 account's type (`wrapperOf`), so the plan follows the classification the user set
 on the account.
 
+**A default reaches only the rows added after it.** Where the value older rows
+were given was wrong, a migration corrects them. Budget's salary and pensions
+are take-home pay, but Sync had added them as taxable, so
+`20261218120000_mark_synced_pay_already_taxed` set `PlanIncome.taxable` to
+`false` on the rows Sync had made (`categoryId` set) from a Salary or Pensions
+category. Rows added by hand in the plan have no `categoryId` and were not
+touched.
+
 ## The zero-value guard filters additions, not reality
 
 `resolvePlanSync` drops additions worth £0 or less. It does **not** filter
