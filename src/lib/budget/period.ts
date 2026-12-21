@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Date helpers for FinancialPeriod. v1 uses UTC calendar months only.
 
-const MONTH_NAMES = [
+export const MONTH_NAMES = [
   "January",
   "February",
   "March",
