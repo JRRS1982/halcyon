@@ -28,6 +28,7 @@ import {
   rowInput,
   signedInUser,
   signIn,
+  skipBalanceStep,
   test,
   withServerAction,
 } from "./_helpers/fixtures";
@@ -202,6 +203,7 @@ test.describe("budget transfers and repayments", () => {
     await page.getByPlaceholder("e.g. Current account").fill(owning);
     await page.getByRole("button", { name: /Import 1 transaction/ }).click();
     await expect(page.getByText(/Imported 1/)).toBeVisible();
+    await skipBalanceStep(page);
 
     // The ISA is offered under the picker's Transfers group. Scope to the row:
     // the popover renders inside it, and the account name also appears as an

@@ -3,11 +3,14 @@
 import { useRouter } from "next/navigation";
 import {
   type ChangeEvent,
+  type FormEvent,
   Fragment,
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useMemo,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -22,6 +25,12 @@ import {
   formatAmount,
   type NumberFormat,
 } from "@/lib/settings/currency";
+import {
+  type BalancePrompt,
+  balanceStepCopy,
+  editableBalance,
+  readBalance,
+} from "@/lib/transactions/balancePrompt";
 import { parseCsv } from "@/lib/transactions/csv";
 import { DATE_FORMATS, type DateFormat } from "@/lib/transactions/date";
 import {
@@ -45,6 +54,7 @@ import {
   type ImportPreview,
   type ImportResult,
   previewImport,
+  saveBalanceAfterImport,
 } from "./actions";
 import { DetailCard } from "./DetailCard";
 import { ExtraColumns } from "./ExtraColumns";
@@ -159,6 +169,15 @@ const Input = styled.input`
   color: ${({ theme }) => theme.colors.ink};
   font-family: ${({ theme }) => theme.typography.bodyMd.family};
   font-size: ${({ theme }) => theme.typography.bodyMd.size};
+`;
+
+// 16px on a phone, so iOS does not zoom the page when the field takes focus.
+const AmountInput = styled(Input)`
+  min-height: 36px;
+
+  @media (max-width: 767px) {
+    font-size: 16px;
+  }
 `;
 
 const CheckRow = styled.label`
@@ -279,6 +298,36 @@ const ImportDialog = styled(Dialog)`
 // The duplicates confirm stacks above the import modal.
 const ConfirmOverlay = styled(Overlay)`
   z-index: 60;
+`;
+
+// The step after an import asks one question, so it keeps the confirm
+// dialog's width. It scrolls inside itself where a phone's keyboard leaves
+// less room than it needs.
+const StepDialog = styled(Dialog)`
+  max-height: 88dvh;
+  overflow-y: auto;
+`;
+
+const StepForm = styled.form`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: ${({ theme }) => theme.spacing.lg};
+`;
+
+// Says the import is done before the step asks for anything.
+const Kicker = styled.p`
+  font-family: ${({ theme }) => theme.typography.kicker.family};
+  font-size: ${({ theme }) => theme.typography.kicker.size};
+  font-weight: ${({ theme }) => theme.typography.kicker.weight};
+  letter-spacing: ${({ theme }) => theme.typography.kicker.letterSpacing};
+  text-transform: uppercase;
+  color: ${({ theme }) => theme.colors.accent};
+`;
+
+const ErrorText = styled.p`
+  font-family: ${({ theme }) => theme.typography.bodyMd.family};
+  font-size: 13px;
+  color: ${({ theme }) => theme.colors.negative};
 `;
 
 // min-width: 0 — the dialog is a grid, and a grid item's default min-width
@@ -615,7 +664,18 @@ export function ImportPanel({
     accounts[0]?.id ?? NEW_ACCOUNT,
   );
   const [newAccountName, setNewAccountName] = useState("");
-  const [result, setResult] = useState<ImportResult | null>(null);
+  // What the corner toast says: how an import went when there is no balance
+  // to ask for, or that the balance was saved.
+  const [toast, setToast] = useState<string | null>(null);
+  // The step shown once an import has written rows: its result, and the
+  // balance it asks for.
+  const [balanceStep, setBalanceStep] = useState<{
+    summary: string;
+    accountName: string;
+    prompt: BalancePrompt;
+  } | null>(null);
+  // The Import control: where focus goes back to when the step closes.
+  const fileInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   // When the preview flags duplicates, we hold them here to confirm; `skip`
   // holds the data-row indexes the user has chosen to skip (default: all
@@ -663,7 +723,7 @@ export function ImportPanel({
     const file = event.target.files?.[0];
     // Allow re-picking the same file after a cancel.
     event.target.value = "";
-    setResult(null);
+    setToast(null);
     setError(null);
     if (!file) return;
 
@@ -741,10 +801,17 @@ export function ImportPanel({
 
   // The success toast announces the result, then gets out of the way.
   useEffect(() => {
-    if (!result) return;
-    const timer = setTimeout(() => setResult(null), 6000);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(timer);
-  }, [result]);
+  }, [toast]);
+
+  // Closing the step never touches the import, which is already saved.
+  const closeBalanceStep = useCallback((saved?: string) => {
+    setBalanceStep(null);
+    if (saved) setToast(saved);
+    fileInput.current?.focus();
+  }, []);
 
   const patchMapping = (patch: Partial<ColumnMapping>) =>
     setMapping((current) => (current ? { ...current, ...patch } : current));
@@ -775,10 +842,19 @@ export function ImportPanel({
       skipIndexes,
       fileName,
     });
-    // The task is done: close the whole modal flow and let the toast +
-    // refreshed ledger carry the result.
+    // The import is saved: close the modal flow and refresh the ledger. With
+    // rows written, the balance step says how it went and asks for the
+    // account's balance; with none, the toast alone carries the result.
     closeModal();
-    setResult(res);
+    if (res.balancePrompt) {
+      setBalanceStep({
+        summary: importSummary(res),
+        accountName: res.accountName,
+        prompt: res.balancePrompt,
+      });
+    } else {
+      setToast(importSummary(res));
+    }
     router.refresh();
     if (onImported && res.batchId && res.uncategorised > 0) {
       void onImported(res.batchId);
@@ -788,7 +864,7 @@ export function ImportPanel({
   const onImport = () => {
     if (!mapping) return;
     setError(null);
-    setResult(null);
+    setToast(null);
     startTransition(async () => {
       try {
         const pv = await previewImport({ ...accountArgs(), rows, mapping });
@@ -911,6 +987,7 @@ export function ImportPanel({
     <>
       <FileRow>
         <HiddenFile
+          ref={fileInput}
           type="file"
           accept=".csv,text/csv"
           aria-label="Import statement"
@@ -1240,16 +1317,21 @@ export function ImportPanel({
         </Overlay>
       )}
 
-      {result && (
+      {balanceStep && (
+        <BalanceStep
+          summary={balanceStep.summary}
+          accountName={balanceStep.accountName}
+          prompt={balanceStep.prompt}
+          today={today}
+          currency={currency}
+          numberFormat={numberFormat}
+          onClose={closeBalanceStep}
+        />
+      )}
+
+      {toast && (
         <Toast aria-live="polite">
-          <p>
-            Imported {result.imported} into {result.accountName}
-            {result.autoCategorised > 0
-              ? `, ${result.autoCategorised} auto-categorised`
-              : ""}
-            {result.skipped > 0 ? `, skipped ${result.skipped}` : ""}
-            {result.invalid > 0 ? `, ${result.invalid} invalid` : ""}.
-          </p>
+          <p>{toast}</p>
         </Toast>
       )}
 
@@ -1312,6 +1394,179 @@ export function ImportPanel({
         </ConfirmOverlay>
       )}
     </>
+  );
+}
+
+// How an import went, in the one sentence the toast and the balance step
+// both say.
+const importSummary = (result: ImportResult): string =>
+  [
+    `Imported ${result.imported} into ${result.accountName}`,
+    result.autoCategorised > 0 && `${result.autoCategorised} auto-categorised`,
+    result.skipped > 0 && `skipped ${result.skipped}`,
+    result.invalid > 0 && `${result.invalid} invalid`,
+  ]
+    .filter(Boolean)
+    .join(", ")
+    .concat(".");
+
+const SAVE_FAILED =
+  "The balance could not be saved. Try again, or update it on the Balance page.";
+
+const FOCUSABLE = "button, input";
+
+// The step an import ends on: it says how the import went, then asks for the
+// account's balance in the month the statement ran to, so Balance is updated
+// in the same go. The import is saved before this shows; Not now and Esc only
+// close it. Nothing is written until Save.
+function BalanceStep({
+  summary,
+  accountName,
+  prompt,
+  today,
+  currency,
+  numberFormat,
+  onClose,
+}: {
+  summary: string;
+  accountName: string;
+  prompt: BalancePrompt;
+  today: Date;
+  currency: string;
+  numberFormat: NumberFormat;
+  /** Called with what to say when the balance was saved, with nothing when not. */
+  onClose: (saved?: string) => void;
+}) {
+  const copy = balanceStepCopy({
+    prompt,
+    accountName,
+    today,
+    currency,
+    numberFormat,
+  });
+  const [typed, setTyped] = useState(
+    prompt.existing ? editableBalance(prompt.existing.value, numberFormat) : "",
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, startSaving] = useTransition();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const titleId = useId();
+  const summaryId = useId();
+  const existingId = useId();
+  const hintId = useId();
+  const errorId = useId();
+  const describedBy = [error && errorId, copy.existing && existingId, hintId]
+    .filter(Boolean)
+    .join(" ");
+
+  // Focus moves into the step, on the one field it has, with a value already
+  // there selected so typing replaces it.
+  useEffect(() => {
+    field.current?.focus();
+    field.current?.select();
+  }, []);
+
+  // Esc closes; Tab stays inside, as the step is modal.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const stops = Array.from(
+        dialog.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [],
+      );
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (!first || !last) return;
+      const isInside = dialog.current?.contains(document.activeElement);
+      if (event.shiftKey && (document.activeElement === first || !isInside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (
+        !event.shiftKey &&
+        (document.activeElement === last || !isInside)
+      ) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (isSaving) return;
+    const read = readBalance(typed, prompt.kind, currency, numberFormat);
+    if (!read.ok) {
+      setError(read.reason);
+      field.current?.focus();
+      return;
+    }
+    setError(null);
+    startSaving(async () => {
+      try {
+        const outcome = await saveBalanceAfterImport({
+          accountId: prompt.accountId,
+          year: prompt.year,
+          month: prompt.month,
+          value: read.value,
+        });
+        if (outcome.ok) onClose(copy.saved);
+        else setError(outcome.reason);
+      } catch {
+        setError(SAVE_FAILED);
+      }
+    });
+  };
+
+  return (
+    <Overlay>
+      <StepDialog
+        ref={dialog}
+        open
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={summaryId}
+      >
+        <Kicker>Import saved</Kicker>
+        <DialogTitle id={titleId}>{copy.title}</DialogTitle>
+        <Summary id={summaryId}>{summary}</Summary>
+        <StepForm onSubmit={save} noValidate>
+          <Field>
+            <Label>{copy.label}</Label>
+            <AmountInput
+              ref={field}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="0.00"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={describedBy}
+            />
+          </Field>
+          {error && (
+            <ErrorText id={errorId} role="alert">
+              {error}
+            </ErrorText>
+          )}
+          {copy.existing && <Note id={existingId}>{copy.existing}</Note>}
+          <Note id={hintId}>{copy.hint}</Note>
+          <DialogActions>
+            <Button variant="outline" type="button" onClick={() => onClose()}>
+              Not now
+            </Button>
+            <Button type="submit" aria-disabled={isSaving}>
+              {isSaving ? "Saving…" : "Save"}
+            </Button>
+          </DialogActions>
+        </StepForm>
+      </StepDialog>
+    </Overlay>
   );
 }
 

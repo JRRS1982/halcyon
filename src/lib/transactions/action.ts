@@ -23,6 +23,9 @@ export const EFFECTS = {
   budgetActuals: ["/budget", "/dashboard"],
   // The account list on the Settings page.
   accountList: ["/settings"],
+  // An account's value for a month: the balance sheet, and the dashboard's
+  // net worth figures and balance charts, which read the same rows.
+  balanceValues: ["/balance", "/dashboard"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type Effect = keyof typeof EFFECTS;

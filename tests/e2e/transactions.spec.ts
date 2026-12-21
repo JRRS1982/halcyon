@@ -3,6 +3,7 @@ import {
   expect,
   importCsv,
   signIn,
+  skipBalanceStep,
   test,
   withServerAction,
 } from "./_helpers/fixtures";
@@ -68,6 +69,7 @@ test.describe("transactions journey", () => {
 
     await page.getByRole("button", { name: /Import 1 transaction/ }).click();
     await expect(page.getByText(/Imported 1/)).toBeVisible();
+    await skipBalanceStep(page);
 
     // Categorise the imported row via the combobox: type a new name → create.
     const row = page.locator("tr", { hasText: description });
