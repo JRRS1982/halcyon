@@ -75,9 +75,19 @@ jest.mock("next/navigation", () => {
   };
 });
 
+import { prisma } from "@/lib/prisma";
 import { resetDb, seedUser } from "./helpers";
 
 beforeEach(async () => {
   await resetDb();
   await seedUser();
+});
+
+// Every test file loads its own Prisma client, and with it its own pool of
+// connections. A pool left open idles for ten seconds after its file ends, and
+// the files finish faster than that: the pools pile up until Postgres refuses
+// the next one ("sorry, too many clients already") and whichever files are
+// running at that moment fail.
+afterAll(async () => {
+  await prisma.$disconnect();
 });
