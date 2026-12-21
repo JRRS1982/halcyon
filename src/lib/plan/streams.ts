@@ -1,6 +1,7 @@
 // src/lib/plan/streams.ts
 import { isEntitled } from "./assets";
 import { amountThisYear, isActive } from "./helpers";
+import { type TaxTreatment, taxTreatmentOf } from "./tax";
 import type {
   AssetInput,
   ExpenseInput,
@@ -19,6 +20,9 @@ export interface IncomeResult {
   gross: number;
   byKind: Record<string, number>;
   taxableTotal: number;
+  // Received after tax: spent as it is, though it has used up the allowance
+  // and the lower bands. Tax-free income is in neither total.
+  alreadyTaxedTotal: number;
 }
 
 export const activeIncome = (
@@ -35,12 +39,18 @@ export const activeIncome = (
   // Unused unless one of `assets` carries an entitlement.
   retirementAge = 0,
 ): IncomeResult => {
-  const result: IncomeResult = { gross: 0, byKind: {}, taxableTotal: 0 };
+  const result: IncomeResult = {
+    gross: 0,
+    byKind: {},
+    taxableTotal: 0,
+    alreadyTaxedTotal: 0,
+  };
 
-  const add = (kind: IncomeKind, amount: number, taxable: boolean) => {
+  const add = (kind: IncomeKind, amount: number, treatment: TaxTreatment) => {
     result.gross += amount;
     result.byKind[kind] = (result.byKind[kind] ?? 0) + amount;
-    if (taxable) result.taxableTotal += amount;
+    if (treatment === "BEFORE_TAX") result.taxableTotal += amount;
+    if (treatment === "ALREADY_TAXED") result.alreadyTaxedTotal += amount;
   };
 
   for (const income of incomes) {
@@ -52,7 +62,7 @@ export const activeIncome = (
         growthPctOf(income.growth, inflationPct),
         yearsElapsed,
       ),
-      income.taxable,
+      taxTreatmentOf(income),
     );
   }
 
@@ -60,7 +70,7 @@ export const activeIncome = (
     add(
       "STATE_PENSION",
       amountThisYear(statePension.annualAmount, inflationPct, yearsElapsed),
-      true,
+      "BEFORE_TAX",
     );
   }
 
@@ -73,7 +83,7 @@ export const activeIncome = (
     if (!isEntitled(asset)) continue;
     const fromAge = asset.incomeFromAge ?? retirementAge;
     if (age < fromAge) continue;
-    add("DB_PENSION", asset.annualIncome, true);
+    add("DB_PENSION", asset.annualIncome, "BEFORE_TAX");
   }
 
   return result;

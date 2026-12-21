@@ -7,7 +7,12 @@ import { kindOf } from "@/lib/accounts/accountDraft";
 import { createAccountWithinCap } from "@/lib/accounts/createWithinCap";
 import { buildAccountData } from "@/lib/accounts/creation";
 import { findAccountNamed } from "@/lib/accounts/uniqueName";
-import { calendarDate } from "@/lib/budget/period";
+import {
+  calendarDate,
+  calendarMonth,
+  calendarYear,
+  monthRangeFor,
+} from "@/lib/budget/period";
 import { categorySectionSchema } from "@/lib/budget/schemas";
 import { findOrCreateCategory } from "@/lib/categories/createWithinCap";
 import { cleanLabel } from "@/lib/categories/normalize";
@@ -15,6 +20,10 @@ import { sectionFor, sectionLabel } from "@/lib/categories/sections";
 import { money14 } from "@/lib/money/bounds";
 import { prisma } from "@/lib/prisma";
 import { transactionsAction } from "@/lib/transactions/action";
+import {
+  type BalancePrompt,
+  newestMonth,
+} from "@/lib/transactions/balancePrompt";
 import {
   type LedgerCategory,
   loadCategoryHistory,
@@ -58,6 +67,7 @@ import {
   type TaggedRow,
   transferTags,
 } from "@/lib/transactions/possibleTransfers";
+import { upsertBalanceValue } from "../balance/actions";
 
 const mappingSchema = z.object({
   dateColumn: z.number().int().min(0),
@@ -119,6 +129,9 @@ export type ImportResult = {
   // The import run, so AI suggestions can be asked about just these rows.
   batchId: string | null;
   accountName: string;
+  // What the step after the import asks: the account's balance for the month
+  // of the newest row written. Null when no row was.
+  balancePrompt: BalancePrompt | null;
 };
 
 // Resolves the target account: an existing one (ownership-checked) or a newly
@@ -149,6 +162,45 @@ async function resolveAccount(
     ...buildAccountData({ type: "CURRENT_ACCOUNT" }),
   });
   return { id: created.id, name: created.name };
+}
+
+// The month the balance step asks about, with what Balance already holds for
+// it, so a value there is shown before it is replaced. Read from the account
+// itself, so one created by this import works like any other.
+async function balancePromptFor(
+  userId: string,
+  accountId: string,
+  dates: readonly Date[],
+): Promise<BalancePrompt | null> {
+  const newest = newestMonth(dates);
+  if (!newest) return null;
+
+  const { startDate } = monthRangeFor(newest.year, newest.month);
+  const account = await prisma.account.findFirstOrThrow({
+    where: { id: accountId, userId },
+    select: {
+      type: true,
+      balanceItems: {
+        where: {
+          deletedAt: null,
+          period: { userId, granularity: "MONTH", startDate },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { value: true, carriedOver: true },
+      },
+    },
+  });
+  const [held] = account.balanceItems;
+
+  return {
+    accountId,
+    kind: kindOf(account.type),
+    ...newest,
+    existing: held
+      ? { value: Number(held.value), isCarriedOver: held.carriedOver }
+      : null,
+  };
 }
 
 // Maps + splits the parsed CSV into importable (valid) rows and an invalid
@@ -295,6 +347,14 @@ export async function commitImport(input: CommitInput): Promise<ImportResult> {
 
       const skip = new Set(skipIndexes);
       const toInsert = valid.filter((row) => !skip.has(row.index));
+      // Before the rows are written: if this read fails, the import stops
+      // with nothing saved. After the write, a failure here would report a
+      // saved import as failed.
+      const balancePrompt = await balancePromptFor(
+        userId,
+        account.id,
+        toInsert.map((row) => row.date as Date),
+      );
 
       let autoCategorised = 0;
       let batchId: string | null = null;
@@ -357,7 +417,49 @@ export async function commitImport(input: CommitInput): Promise<ImportResult> {
         uncategorised: toInsert.length - autoCategorised,
         batchId,
         accountName: account.name,
+        balancePrompt,
       };
+    },
+  });
+}
+
+const balanceAfterImportSchema = z.object({
+  accountId: z.string().uuid(),
+  year: calendarYear,
+  month: calendarMonth,
+  value: money14,
+});
+
+export type BalanceSaveOutcome = { ok: true } | { ok: false; reason: string };
+
+// The step after an import: records the account's balance for the month the
+// statement ran to. The write is Balance's own upsertBalanceValue, so the two
+// pages cannot disagree about what saving a value means (one live row per
+// account per month, and a carried-over value confirmed by being saved). It
+// is wrapped here for what Balance's own cell does not need: the pages that
+// show the value are refreshed, and an account archived since the import is
+// refused in words rather than with a thrown error, which Next would replace
+// in production.
+export async function saveBalanceAfterImport(
+  input: z.input<typeof balanceAfterImportSchema>,
+): Promise<BalanceSaveOutcome> {
+  return transactionsAction(input, {
+    schema: balanceAfterImportSchema,
+    affects: ["balanceValues"],
+    run: async ({ userId, input: { accountId, year, month, value } }) => {
+      const account = await prisma.account.findFirst({
+        where: { id: accountId, userId, deletedAt: null },
+        select: { id: true },
+      });
+      if (!account) {
+        return {
+          ok: false,
+          reason:
+            "That account has been archived or deleted, so its balance cannot be saved.",
+        };
+      }
+      await upsertBalanceValue({ accountId, year, month, value });
+      return { ok: true };
     },
   });
 }

@@ -3,6 +3,7 @@ import {
   expect,
   importCsv,
   signIn,
+  skipBalanceStep,
   test,
   withServerAction,
 } from "./_helpers/fixtures";
@@ -40,6 +41,7 @@ test.describe("reverse import", () => {
       page.getByRole("button", { name: /Import 1 transaction/ }).click(),
     );
     await expect(page.getByText(/Imported 1/)).toBeVisible();
+    await skipBalanceStep(page);
     await expect(page.locator("tr", { hasText: desc })).toHaveCount(1);
 
     // Undo it: the just-made import is preselected (newest first) and its
