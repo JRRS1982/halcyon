@@ -101,13 +101,13 @@ test.describe("plan sync", () => {
     // The formatted value is what an idle, hydrated cell shows; typing before
     // that is typing into an input React is about to reconcile.
     await expect(valueCell).toHaveValue("£42,300");
-    // Focus and the raw digits, before filling. Focusing swaps the cell's
-    // value from "£42,300" to "42300" (AmountInput hands the user the bare
-    // number to edit), and fill()'s select-all is undone by the re-render that
-    // swap causes — so filling in one go appends rather than replaces, and the
-    // plan reads £4,230,051,000.
+    // Focus and the number to edit, before filling. Focusing swaps the cell's
+    // value from "£42,300" to "42,300" (AmountInput hands the user the number
+    // without its currency sign), and fill()'s select-all is undone by the
+    // re-render that swap causes — so filling in one go appends rather than
+    // replaces, and the plan reads £4,230,051,000.
     await valueCell.click();
-    await expect(valueCell).toHaveValue("42300");
+    await expect(valueCell).toHaveValue("42,300");
     await withServerAction(page, async () => {
       await valueCell.fill("51000");
       await valueCell.blur();

@@ -364,6 +364,17 @@ const countedIdsFor = cache(async function countedIdsFor(
   return lines.map((line) => line.id);
 });
 
+// Whether the user has no transactions at all, for the page's first message.
+// Asked of the whole ledger, never of a page of it: a search or filter that
+// matches nothing is not an empty ledger.
+export async function isLedgerEmpty(userId: string): Promise<boolean> {
+  const any = await prisma.transaction.findFirst({
+    where: { userId, deletedAt: null },
+    select: { id: true },
+  });
+  return any === null;
+}
+
 // Count of uncategorized transactions, for the "needs attention" nudge. A
 // transfer (transferAccountId set) is resolved, not uncategorized.
 export async function countUncategorized(userId: string): Promise<number> {

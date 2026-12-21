@@ -17,19 +17,27 @@ export const SHEET_GRID =
 // its columns, which is exactly when a figure needs the room. The floors are
 // held by the cells instead, so a column is its floor or its widest figure,
 // and a sheet too narrow for that pans.
+// "vs budget" holds an amount and a word ("£1,250 under"), so its floor is an
+// amount's plus the word's. Floored like a bare amount, it widened with the
+// first variance typed and slid the columns either side of it.
 // Below desktop the floors narrow and the category column keeps its own, so
 // the sheet pans instead of crushing it; the category cell stays pinned to the
 // left edge while the amounts scroll under it.
 // DESIGN.md → Responsive Strategy → Breakpoints / Collapsing Strategy.
 export const sheetGrid = css`
   --amount-floor: 120px;
+  --variance-floor: calc(var(--amount-floor) + 56px);
   --share-floor: 150px;
   display: grid;
   grid-template-columns: ${SHEET_GRID};
 
-  > [role="row"] > div:nth-child(n + 2):nth-child(-n + 4),
-  > div > [role="row"] > div:nth-child(n + 2):nth-child(-n + 4) {
+  > [role="row"] > div:nth-child(n + 2):nth-child(-n + 3),
+  > div > [role="row"] > div:nth-child(n + 2):nth-child(-n + 3) {
     min-width: var(--amount-floor);
+  }
+  > [role="row"] > div:nth-child(4),
+  > div > [role="row"] > div:nth-child(4) {
+    min-width: var(--variance-floor);
   }
   > [role="row"] > div:nth-child(5),
   > div > [role="row"] > div:nth-child(5) {
