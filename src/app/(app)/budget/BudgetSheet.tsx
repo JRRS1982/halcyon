@@ -980,6 +980,8 @@ export function BudgetSheet({
         setPeriodState((prev) => ({ ...prev, id: result.periodId }));
         setItems(result.items.map((it) => ({ ...it, notes: null })));
         setFocusedCell(null);
+        // Every row was replaced, so no refused name is left to fix.
+        setRefusal(null);
         setLastSavedAt(new Date());
         setSaveError(null);
         setCopyOpen(false);
