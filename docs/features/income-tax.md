@@ -219,11 +219,6 @@ choice in the drawer stands — see
 A second job paid through PAYE but budgeted under Side income is therefore
 added as before tax. Switching its plan row to "Already taxed" corrects it.
 
-Migration `20261218120000_mark_synced_pay_already_taxed` brought plans made
-before this into line: it set `taxable = false` on the income rows Sync had
-made (`categoryId` set) from a Salary or Pensions category. A row added by
-hand in the plan has no `categoryId` and was not touched.
-
 ### Limits
 
 - **The work-back knows income tax only.** National Insurance and workplace
@@ -414,7 +409,5 @@ Named so nobody builds these by accident:
   - [`tests/integration/app/(app)/plan/syncActions.takeHomePay.integration.test.ts`](<../../tests/integration/app/(app)/plan/syncActions.takeHomePay.integration.test.ts>):
     a budgeted salary through `createPlan` and `syncPlan` into the projection,
     each income section's default, and a Sync leaving the user's choice alone.
-  - [`tests/integration/prisma/migration.markSyncedPayAlreadyTaxed.integration.test.ts`](../../tests/integration/prisma/migration.markSyncedPayAlreadyTaxed.integration.test.ts):
-    the migration's SQL against rows it must change and rows it must not.
 - **No e2e.** It is arithmetic behind the existing Assumptions panel and
   projection screens.
