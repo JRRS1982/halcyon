@@ -77,6 +77,17 @@ describe("IncomeFields: how an amount meets tax", () => {
     expect(chosen()).toContain("Tax-free");
   });
 
+  // If this is wrong, a screen reader user hears "Already taxed" without
+  // being told what the plan then does with the amount.
+  it("reads the note on what the plan does with the field itself", () => {
+    renderFields(salary);
+    openTax();
+
+    expect(screen.getByLabelText("This amount is")).toHaveAccessibleDescription(
+      "The plan uses it as it is, and taxes your other income on top of it.",
+    );
+  });
+
   it("saves the row as taxable when the amount is changed to before tax", async () => {
     renderFields(salary);
     openTax();
