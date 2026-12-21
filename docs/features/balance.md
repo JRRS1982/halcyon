@@ -37,6 +37,8 @@ The Add drawer (`AddAccountDrawer.tsx`) asks for type, section, name and value, 
 ## Editing
 
 - **Value and notes** edit in place (`upsertBalanceValue` in `actions.ts`, debounced). Editing the value clears the row's `carriedOver` flag. A note alone cannot create a row: it needs a value first.
+- **The value cell reads an amount the way Budget's does** (`parseEditable`, `src/lib/settings/currency.ts`): `1,250` is 1250 in the user's number format, and the cell regroups as it is typed, so what is on screen is what is saved.
+- **A save still waiting when the month or page changes is sent**, to the month it was typed in. Closing the tab or reloading inside the half second loses it, as on Budget ([budget.md](budget.md#saving-edits)).
 - **Name, type, section and terms** edit in the account card (`AccountCard.tsx`). Each field saves as you leave it; the card's footer says "Changes save as you go", because the plan only picks the change up on its next Sync.
 - **Fill from another month** (`copyBalancePeriodFrom`) copies the source month's values into the target as provisional `carriedOver` rows. Archived accounts are not carried over.
 - **After a statement import** the import flow asks for that account's balance in the month the statement ran to, and saves it through the same `upsertBalanceValue`, so it confirms a carried-over value exactly as editing the cell does. See [transactions.md](transactions.md#the-balance-step).

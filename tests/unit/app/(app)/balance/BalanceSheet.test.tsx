@@ -462,3 +462,138 @@ describe("BalanceSheet — a value and a note typed in the same breath", () => {
     });
   });
 });
+
+describe("BalanceSheet — a value typed just before leaving the month", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    upsertBalanceValue.mockReset();
+    upsertBalanceValue.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  // The page keys the sheet on its month, so changing month swaps one sheet
+  // for another. Inside the delay that used to cancel the save. It must be
+  // sent, and to the month the value was typed in, not the one arrived at.
+  test("is saved to the month it was typed in", async () => {
+    const sheetFor = (month: number) => (
+      <ThemeProvider theme={theme}>
+        <BalanceSheet
+          key={month}
+          period={period}
+          initialRows={[baseRow]}
+          year={2026}
+          month={month}
+          currency="GBP"
+          numberFormat="COMMA_0"
+        />
+      </ThemeProvider>
+    );
+    const { rerender } = render(sheetFor(2));
+
+    const amountInput = screen.getByPlaceholderText("0");
+    fireEvent.focus(amountInput);
+    fireEvent.change(amountInput, { target: { value: "200" } });
+    await act(async () => {
+      rerender(sheetFor(3));
+    });
+
+    expect(upsertBalanceValue).toHaveBeenCalledTimes(1);
+    expect(upsertBalanceValue).toHaveBeenCalledWith({
+      accountId: baseRow.accountId,
+      year: 2026,
+      month: 2,
+      value: 200,
+    });
+  });
+});
+
+describe("BalanceSheet — typing an amount", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    upsertBalanceValue.mockReset();
+    upsertBalanceValue.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const typeAmount = async (
+    typed: string,
+    numberFormat: "COMMA_0" | "DOT_2" = "COMMA_0",
+  ) => {
+    render(
+      <ThemeProvider theme={theme}>
+        <BalanceSheet
+          period={period}
+          initialRows={[baseRow]}
+          year={2026}
+          month={2}
+          currency="GBP"
+          numberFormat={numberFormat}
+        />
+      </ThemeProvider>,
+    );
+    const amountInput = screen.getByPlaceholderText(/^0/) as HTMLInputElement;
+    fireEvent.focus(amountInput);
+    fireEvent.change(amountInput, { target: { value: typed } });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+    return amountInput;
+  };
+
+  const savedValue = () => upsertBalanceValue.mock.calls.at(-1)?.[0].value;
+
+  // The bug this pins: the cell read its text with parseFloat, which stops at
+  // the first character it does not know. 1,250 was saved as 1.
+  test("reads a thousands separator the way the budget sheet does", async () => {
+    await typeAmount("1,250");
+
+    expect(savedValue()).toBe(1250);
+  });
+
+  test("reads the user's own number format", async () => {
+    await typeAmount("1.250,50", "DOT_2");
+
+    expect(savedValue()).toBe(1250.5);
+  });
+
+  // What is saved is what the cell shows: anything that is not part of a
+  // number goes as it is typed, rather than being left on screen and ignored.
+  test("shows exactly what it saves", async () => {
+    const amountInput = await typeAmount("12x50");
+
+    expect(amountInput.value).toBe("1,250");
+    expect(savedValue()).toBe(1250);
+  });
+
+  // The cell shows whole pounds in this format, but the pence are stored.
+  // Looking at a value must not round it.
+  test("leaves a value alone when the cell is only visited", async () => {
+    render(
+      <ThemeProvider theme={theme}>
+        <BalanceSheet
+          period={period}
+          initialRows={[{ ...baseRow, value: 1250.37 }]}
+          year={2026}
+          month={2}
+          currency="GBP"
+          numberFormat="COMMA_0"
+        />
+      </ThemeProvider>,
+    );
+    const amountInput = screen.getByPlaceholderText("0") as HTMLInputElement;
+    fireEvent.focus(amountInput);
+    expect(amountInput.value).toBe("1,250.37");
+    fireEvent.blur(amountInput);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+
+    expect(upsertBalanceValue).not.toHaveBeenCalled();
+  });
+});
