@@ -69,6 +69,45 @@ describe("useDebouncedCallback", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
+  // A sheet's save must not be lost by leaving the page inside the delay: the
+  // edit is already on screen, so dropping it loses what the user typed.
+  it("sends everything pending on unmount when asked to", () => {
+    const fn = jest.fn();
+    const { result, unmount } = renderHook(() =>
+      useDebouncedCallback(fn, 500, (itemId: string) => itemId, {
+        flushOnUnmount: true,
+      }),
+    );
+
+    act(() => result.current("item-a", { value: 1 }));
+    act(() => result.current("item-a", { value: 2 }));
+    act(() => result.current("item-b", { value: 3 }));
+    unmount();
+
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(fn).toHaveBeenCalledWith("item-a", { value: 2 });
+    expect(fn).toHaveBeenCalledWith("item-b", { value: 3 });
+
+    // Sent once: the timers it replaced are gone.
+    act(() => jest.advanceTimersByTime(1000));
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends nothing on unmount for a call that already ran", () => {
+    const fn = jest.fn();
+    const { result, unmount } = renderHook(() =>
+      useDebouncedCallback(fn, 500, (itemId: string) => itemId, {
+        flushOnUnmount: true,
+      }),
+    );
+
+    act(() => result.current("item-a", { value: 1 }));
+    act(() => jest.advanceTimersByTime(500));
+    unmount();
+
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
   // The realistic regression path: a caller tidies its call site to pass one
   // merged object instead of (id, patch) positionally. Argument count must
   // not be how keys are inferred — `keyOf` is the only thing that decides

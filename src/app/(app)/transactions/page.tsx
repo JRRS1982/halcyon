@@ -16,6 +16,7 @@ import {
   getFilterNames,
   getLedgerAccounts,
   getTransactionsPage,
+  isLedgerEmpty,
 } from "@/lib/transactions/ledger";
 import { parseLedgerUrl } from "@/lib/transactions/ledgerUrl";
 import { pickerHints } from "@/lib/transactions/memory";
@@ -78,6 +79,7 @@ export default async function TransactionsPage({
     transferAccounts,
     categories,
     ledgerPage,
+    isEmpty,
     uncategorizedCount,
     suggestedCount,
     quickFilterCounts,
@@ -100,6 +102,7 @@ export default async function TransactionsPage({
     getLedgerAccounts(userId),
     getOrProvisionCategories(userId),
     page,
+    isLedgerEmpty(userId),
     countUncategorized(userId),
     countSuggested(userId),
     countQuickFilters(
@@ -126,6 +129,7 @@ export default async function TransactionsPage({
       categories={categories}
       page={ledgerPage}
       query={query}
+      isLedgerEmpty={isEmpty}
       uncategorizedCount={uncategorizedCount}
       suggestedCount={suggestedCount}
       quickFilterCounts={quickFilterCounts}

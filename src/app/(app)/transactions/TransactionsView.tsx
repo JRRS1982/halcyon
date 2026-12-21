@@ -79,12 +79,23 @@ const plural = (n: number, one: string, many: string) =>
 
 // What the ledger needs from you, said first: rows with no category are left
 // out of the budget, and pencilled ones are the import's guess until ticked.
-const headlineFor = (toCheck: number) =>
-  toCheck === 0
+// With no transactions at all there is nothing to approve yet, so it says how
+// to start instead.
+const headlineFor = (toCheck: number, isLedgerEmpty: boolean) => {
+  if (isLedgerEmpty) return "Import your first statement";
+  return toCheck === 0
     ? "Every transaction is approved"
     : `${plural(toCheck, "transaction", "transactions")} to approve`;
+};
 
-const standfirstFor = (uncategorized: number, suggested: number) => {
+const standfirstFor = (
+  uncategorized: number,
+  suggested: number,
+  isLedgerEmpty: boolean,
+) => {
+  if (isLedgerEmpty) {
+    return "Each transaction you bring in fills in your budget's actuals. You can also add one by hand.";
+  }
   if (uncategorized === 0 && suggested === 0) {
     return "Your budget's actuals are complete. Import your next statement when it arrives, or add a transaction by hand.";
   }
@@ -103,6 +114,7 @@ export function TransactionsView({
   categories,
   page,
   query,
+  isLedgerEmpty,
   uncategorizedCount,
   suggestedCount,
   quickFilterCounts,
@@ -126,6 +138,8 @@ export function TransactionsView({
   categories: LedgerCategory[];
   page: LedgerPage;
   query: LedgerUrlQuery;
+  /** The user has no transactions at all, whatever this page is filtered to. */
+  isLedgerEmpty: boolean;
   uncategorizedCount: number;
   // Categories an import suggested that the user has not ticked yet.
   suggestedCount: number;
@@ -177,8 +191,8 @@ export function TransactionsView({
     <Shell>
       <PageHeader
         eyebrow="Transactions · money in & out"
-        title={headlineFor(toCheck)}
-        lead={standfirstFor(uncategorizedCount, suggestedCount)}
+        title={headlineFor(toCheck, isLedgerEmpty)}
+        lead={standfirstFor(uncategorizedCount, suggestedCount, isLedgerEmpty)}
         actions={
           <AddActions role="group" aria-label="Add transactions">
             <ActionLine>
