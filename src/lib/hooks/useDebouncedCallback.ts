@@ -14,19 +14,22 @@ const DEFAULT_KEY = Symbol("useDebouncedCallback.defaultKey");
 // per-item calls debounce independently instead of cancelling each other's
 // pending writes. Without `keyOf`, every call shares one key and continues
 // to coalesce into the latest call — the original single-timer behaviour.
-// The latest `fn` reference is always used. Cancels every in-flight timer on
-// unmount.
+// The latest `fn` reference is always used. Unmounting cancels every pending
+// call, which suits a search or a suggestion nobody is left to see. A save is
+// different: pass `flushOnUnmount` and each pending call runs at once instead,
+// so leaving the page inside the delay does not lose what was typed.
 //
 // biome-ignore lint/suspicious/noExplicitAny: generic callback type
 export function useDebouncedCallback<T extends (...args: any[]) => void>(
   fn: T,
   delay: number,
   keyOf?: (...args: Parameters<T>) => string | number,
+  { flushOnUnmount = false }: { flushOnUnmount?: boolean } = {},
 ): (...args: Parameters<T>) => void {
-  const timeoutsRef = useRef(
+  const pendingRef = useRef(
     new Map<
       string | number | typeof DEFAULT_KEY,
-      ReturnType<typeof setTimeout>
+      { timeout: ReturnType<typeof setTimeout>; args: Parameters<T> }
     >(),
   );
   const fnRef = useRef(fn);
@@ -41,26 +44,26 @@ export function useDebouncedCallback<T extends (...args: any[]) => void>(
   }, [keyOf]);
 
   useEffect(() => {
+    const pending = pendingRef.current;
     return () => {
-      for (const timeout of timeoutsRef.current.values()) {
+      for (const { timeout, args } of pending.values()) {
         clearTimeout(timeout);
+        if (flushOnUnmount) fnRef.current(...args);
       }
-      timeoutsRef.current.clear();
+      pending.clear();
     };
-  }, []);
+  }, [flushOnUnmount]);
 
   return useCallback(
     (...args: Parameters<T>) => {
       const key = keyOfRef.current ? keyOfRef.current(...args) : DEFAULT_KEY;
-      const existing = timeoutsRef.current.get(key);
-      if (existing) clearTimeout(existing);
-      timeoutsRef.current.set(
-        key,
-        setTimeout(() => {
-          timeoutsRef.current.delete(key);
-          fnRef.current(...args);
-        }, delay),
-      );
+      const existing = pendingRef.current.get(key);
+      if (existing) clearTimeout(existing.timeout);
+      const timeout = setTimeout(() => {
+        pendingRef.current.delete(key);
+        fnRef.current(...args);
+      }, delay);
+      pendingRef.current.set(key, { timeout, args });
     },
     [delay],
   );

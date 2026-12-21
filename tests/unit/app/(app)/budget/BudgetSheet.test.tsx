@@ -741,3 +741,89 @@ describe("BudgetSheet — arrow navigation", () => {
     expect(document.activeElement).toBe(label);
   });
 });
+
+describe("BudgetSheet — edits waiting to be saved", () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    updateItem.mockReset().mockResolvedValue({ ok: true });
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const housingCells = () => {
+    const cells = screen
+      .getByDisplayValue("Housing")
+      .closest("[role='row']")
+      ?.querySelectorAll("input");
+    const [label, budget] = cells ?? [];
+    if (!label || !budget) throw new Error("no cells for Housing");
+    return { label, budget };
+  };
+
+  const typeBudget = (budget: HTMLInputElement, value: string) => {
+    fireEvent.focus(budget);
+    fireEvent.change(budget, { target: { value } });
+  };
+
+  // The bug this pins: a row's edits share one delay, which kept only the
+  // latest edit's field. Renaming a row and typing its budget straight after
+  // saved the budget and dropped the name, with both still on screen.
+  test("saves a rename and a budget typed straight after it", async () => {
+    renderSheet();
+    const { label, budget } = housingCells();
+
+    fireEvent.change(label, { target: { value: "Rent" } });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(200);
+    });
+    typeBudget(budget, "900");
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+
+    expect(updateItem).toHaveBeenCalledTimes(1);
+    expect(updateItem).toHaveBeenCalledWith({
+      itemId: "2",
+      label: "Rent",
+      budget: 900,
+    });
+  });
+
+  // A refused name saves nothing in its request. Sharing that request must
+  // not cost the budget typed with it, which is still on screen.
+  test("saves a budget typed with a name the month already has", async () => {
+    updateItem.mockImplementation(async (input: { label?: string }) =>
+      input.label === undefined
+        ? { ok: true }
+        : { ok: false, reason: "Rent is already in this month" },
+    );
+    renderSheet();
+    const { label, budget } = housingCells();
+
+    fireEvent.change(label, { target: { value: "Rent" } });
+    typeBudget(budget, "900");
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+
+    expect(updateItem).toHaveBeenLastCalledWith({ itemId: "2", budget: 900 });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Rent is already in this month",
+    );
+  });
+
+  // Changing month or page inside the delay used to cancel the save.
+  test("saves an edit when the sheet is left before the delay is up", async () => {
+    const { unmount } = renderSheet();
+
+    typeBudget(housingCells().budget, "900");
+    await act(async () => {
+      unmount();
+    });
+
+    expect(updateItem).toHaveBeenCalledTimes(1);
+    expect(updateItem).toHaveBeenCalledWith({ itemId: "2", budget: 900 });
+  });
+});

@@ -372,6 +372,8 @@ const ShareFill = styled.span<{ $color: string }>`
 
 // "vs budget" with the row's progress under it: actual against budget as a
 // thin bar in the section's colour, full at the budget and no further.
+// A row with neither keeps the room for both, so it does not grow taller the
+// moment its first figure is typed.
 const VarianceStack = styled.span`
   display: flex;
   flex-direction: column;
@@ -379,7 +381,11 @@ const VarianceStack = styled.span`
   width: 100%;
 `;
 
-const ProgressTrack = styled.span`
+const VarianceLine = styled.span`
+  min-height: 1lh;
+`;
+
+const ProgressTrack = styled.span<{ $isShown: boolean }>`
   display: block;
   align-self: stretch;
   min-width: 72px;
@@ -388,6 +394,7 @@ const ProgressTrack = styled.span`
   border-radius: ${({ theme }) => theme.rounded.full};
   background: ${({ theme }) => theme.colors.track};
   overflow: hidden;
+  visibility: ${({ $isShown }) => ($isShown ? "visible" : "hidden")};
 `;
 
 const ProgressFill = styled.span<{ $color: string }>`
@@ -1024,6 +1031,7 @@ export function BudgetSheet({
 
   // ─── Save plumbing ────────────────────────────────────────────────────────
 
+  // Resolves to whether the server refused the patch, which saves none of it.
   const performUpdate = useCallback(
     async (
       itemId: string,
@@ -1043,7 +1051,7 @@ export function BudgetSheet({
         if (!outcome.ok) {
           setSaveError(outcome.reason);
           setRefusal({ itemId, reason: outcome.reason });
-          return;
+          return true;
         }
         if (patch.label !== undefined) clearRefusal(itemId);
         setLastSavedAt(new Date());
@@ -1054,14 +1062,41 @@ export function BudgetSheet({
         pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
         setPendingCount(pendingSavesRef.current);
       }
+      return false;
     },
     [clearRefusal],
   );
 
+  // A row's fields share one delay, and the delay keeps only its latest call.
+  // So each edit merges into the row's waiting patch, and the save sends the
+  // lot: a name and a budget typed one after the other both arrive.
+  const waitingPatchesRef = useRef(
+    new Map<string, Parameters<typeof performUpdate>[1]>(),
+  );
+
+  const saveWaitingPatch = useCallback(
+    async (itemId: string) => {
+      const patch = waitingPatchesRef.current.get(itemId);
+      waitingPatchesRef.current.delete(itemId);
+      if (!patch) return;
+      const isRefused = await performUpdate(itemId, patch);
+      // Only a name is refused, and the refusal saves nothing sent with it.
+      // The rest goes again on its own, so a taken name costs no other edit.
+      const { label: _refusedName, ...rest } = patch;
+      if (isRefused && Object.keys(rest).length > 0) {
+        await performUpdate(itemId, rest);
+      }
+    },
+    [performUpdate],
+  );
+
+  // Sent on unmount too, so changing month or page inside the delay still
+  // saves. The save names its row, so it lands in the month it was typed in.
   const debouncedUpdate = useDebouncedCallback(
-    performUpdate,
+    saveWaitingPatch,
     500,
     (itemId) => itemId,
+    { flushOnUnmount: true },
   );
 
   // Optimistic patch + debounced save.
@@ -1078,7 +1113,11 @@ export function BudgetSheet({
       setItems((prev) =>
         prev.map((it) => (it.id === itemId ? { ...it, ...patch } : it)),
       );
-      debouncedUpdate(itemId, patch);
+      waitingPatchesRef.current.set(itemId, {
+        ...waitingPatchesRef.current.get(itemId),
+        ...patch,
+      });
+      debouncedUpdate(itemId);
     },
     [debouncedUpdate],
   );
@@ -1592,24 +1631,22 @@ export function BudgetSheet({
   ): Insight => {
     const total = shareTotal(kind);
     const share = total === null ? null : shareOf(amounts.actual, total);
-    const variance = renderVariance(kind, amounts);
+    const hasBudget = amounts.budget > 0;
+    const progress = hasBudget
+      ? Math.min(Math.max(amounts.actual / amounts.budget, 0), 1)
+      : 0;
     return {
-      variance:
-        variance && amounts.budget > 0 ? (
-          <VarianceStack>
-            {variance}
-            <ProgressTrack aria-hidden="true">
-              <ProgressFill
-                $color={color}
-                style={{
-                  width: `${Math.min(Math.max(amounts.actual / amounts.budget, 0), 1) * 100}%`,
-                }}
-              />
-            </ProgressTrack>
-          </VarianceStack>
-        ) : (
-          variance
-        ),
+      variance: (
+        <VarianceStack>
+          <VarianceLine>{renderVariance(kind, amounts)}</VarianceLine>
+          <ProgressTrack aria-hidden="true" $isShown={hasBudget}>
+            <ProgressFill
+              $color={color}
+              style={{ width: `${progress * 100}%` }}
+            />
+          </ProgressTrack>
+        </VarianceStack>
+      ),
       share:
         share === null || amounts.actual <= 0 ? undefined : (
           <Share>

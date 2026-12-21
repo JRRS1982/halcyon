@@ -16,7 +16,7 @@ All actions in `src/app/(app)/transactions/actions.ts` call `requireTransactions
 
 Columns: select, date, description, account, amount, category, details. Dates read the UK way (`28 Oct`, with the year only when it isn't this year; `shortDate` in `src/lib/date/humanDate.ts`), and amounts go through `formatAmount`, so they follow the user's currency and number format. The page size is `PAGE_SIZE` (50). The footer nets the rows on screen and is labelled `Total ·` when every matching row fits the page, `This page ·` otherwise.
 
-The page headline says what the ledger needs from you: `N transactions to approve` counts rows with no category plus rows still in pencil, and the standfirst splits the two.
+The page headline says what the ledger needs from you: `N transactions to approve` counts rows with no category plus rows still in pencil, and the standfirst splits the two. With nothing to approve it reads `Every transaction is approved`. A user with no transactions at all is told `Import your first statement` instead. That is `isLedgerEmpty` (`src/lib/transactions/ledger.ts`), asked of the whole ledger, so a filter or search with no matches does not count as having none.
 
 Amount filters match **magnitude**, not sign: filtering for £50 matches a £50 debit and a £50 credit.
 
