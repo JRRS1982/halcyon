@@ -104,6 +104,7 @@ export function NumberCell({
 
 export function SelectCell<T extends string>({
   id,
+  describedBy,
   value,
   options,
   labels,
@@ -111,6 +112,8 @@ export function SelectCell<T extends string>({
 }: {
   // As BoolCell: set when the label is a sibling rather than a wrapper.
   id?: string;
+  /** The id of a note that explains the choice, read out with the field. */
+  describedBy?: string;
   value: T;
   options: readonly T[];
   labels?: Partial<Record<T, string>>;
@@ -132,7 +135,12 @@ export function SelectCell<T extends string>({
   };
 
   return (
-    <Select id={id} value={buf} onChange={(e) => change(e.target.value as T)}>
+    <Select
+      id={id}
+      aria-describedby={describedBy}
+      value={buf}
+      onChange={(e) => change(e.target.value as T)}
+    >
       {options.map((o) => (
         <option key={o} value={o}>
           {labels?.[o] ?? o}

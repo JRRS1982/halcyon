@@ -2,7 +2,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import styled from "styled-components";
 import { DrawerSection, Field } from "@/components/ui/Drawer";
 import type { IncomeKind } from "@/lib/plan";
@@ -51,6 +51,7 @@ export function IncomeFields({ income }: { income: SerializedPlanIncome }) {
   const tax = taxTreatmentOf(income);
   // What this kind of income is called when the plan takes no tax off it.
   const untaxed = taxTreatmentOf({ kind: income.kind, taxable: false });
+  const taxNoteId = useId();
 
   const save = async (next: SerializedPlanIncome) => {
     setError(null);
@@ -148,12 +149,13 @@ export function IncomeFields({ income }: { income: SerializedPlanIncome }) {
         <Field label="This amount is">
           <SelectCell
             value={tax}
+            describedBy={taxNoteId}
             options={["BEFORE_TAX", untaxed]}
             labels={TAX_LABELS}
             onCommit={(v) => save({ ...income, taxable: v === "BEFORE_TAX" })}
           />
         </Field>
-        <TaxNote>{TAX_NOTES[tax]}</TaxNote>
+        <TaxNote id={taxNoteId}>{TAX_NOTES[tax]}</TaxNote>
       </DrawerSection>
     </>
   );

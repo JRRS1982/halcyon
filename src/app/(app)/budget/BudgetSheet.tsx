@@ -750,7 +750,7 @@ const INCOME_SECTION_META: {
   {
     key: "SIDE_INCOME",
     label: "Side income",
-    help: "Freelance, gigs, a second job, hobby earnings.",
+    help: "Freelance, gigs, hobby earnings: money paid before tax. A second job paid through payroll is already taxed, so put it under Salary.",
   },
   {
     key: "INVESTMENTS",
@@ -980,6 +980,8 @@ export function BudgetSheet({
         setPeriodState((prev) => ({ ...prev, id: result.periodId }));
         setItems(result.items.map((it) => ({ ...it, notes: null })));
         setFocusedCell(null);
+        // Every row was replaced, so no refused name is left to fix.
+        setRefusal(null);
         setLastSavedAt(new Date());
         setSaveError(null);
         setCopyOpen(false);
@@ -1049,7 +1051,6 @@ export function BudgetSheet({
         // The typed name stays in the cell to be finished or corrected; the
         // stored one is unchanged until a save goes through.
         if (!outcome.ok) {
-          setSaveError(outcome.reason);
           setRefusal({ itemId, reason: outcome.reason });
           return true;
         }
@@ -1518,6 +1519,7 @@ export function BudgetSheet({
     // Optimistic — drop the row from local state immediately, clear focus.
     setItems((prev) => prev.filter((it) => it.id !== target.id));
     setFocusedCell(null);
+    clearRefusal(target.id);
 
     pendingSavesRef.current += 1;
     setPendingCount(pendingSavesRef.current);
@@ -1533,7 +1535,7 @@ export function BudgetSheet({
         setPendingCount(pendingSavesRef.current);
       }
     })();
-  }, [focusedItem]);
+  }, [focusedItem, clearRefusal]);
 
   // Drop a row nobody typed into.
   //
@@ -1600,13 +1602,16 @@ export function BudgetSheet({
 
   // ─── Status pip state ─────────────────────────────────────────────────────
 
-  const pipState: StatusPipState = saveError
+  // A row's refused name is unsaved until that row saves a name, whatever
+  // else saves meanwhile. A refused add is answered in its drawer instead.
+  const failure = saveError ?? (refusal?.itemId ? refusal.reason : null);
+  const pipState: StatusPipState = failure
     ? "error"
     : pendingCount > 0
       ? "saving"
       : "saved";
-  const pipText = saveError
-    ? `Failed — ${saveError}`
+  const pipText = failure
+    ? `Failed — ${failure}`
     : pendingCount > 0
       ? "Saving…"
       : lastSavedAt

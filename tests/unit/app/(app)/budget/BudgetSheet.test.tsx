@@ -305,6 +305,7 @@ describe("BudgetSheet — the Add drawer's account picker", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Groceries");
     expect(screen.getByLabelText("Amount")).toHaveValue("50");
     expect(screen.getAllByRole("row")).toHaveLength(rows);
+    expect(screen.queryByText(/^Failed/)).not.toBeInTheDocument();
   });
 
   // If this is wrong, a user renames a row far down the sheet, the rename is
@@ -340,6 +341,7 @@ describe("BudgetSheet — the Add drawer's account picker", () => {
 
       await rename("Council", "Council tax");
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.queryByText(/^Failed/)).not.toBeInTheDocument();
     } finally {
       jest.useRealTimers();
     }
@@ -812,6 +814,114 @@ describe("BudgetSheet — edits waiting to be saved", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Rent is already in this month",
     );
+  });
+
+  // If this is wrong, a user's rename is refused while the status still
+  // reads "Saved", so they leave believing the new name stuck.
+  test("a refused name is not reported as saved when the budget typed with it is", async () => {
+    updateItem.mockImplementation(async (input: { label?: string }) =>
+      input.label === undefined
+        ? { ok: true }
+        : { ok: false, reason: "Rent is already in this month" },
+    );
+    renderSheet();
+    const { label, budget } = housingCells();
+
+    fireEvent.change(label, { target: { value: "Rent" } });
+    typeBudget(budget, "900");
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+
+    expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Failed — Rent is already in this month"),
+    ).toBeInTheDocument();
+  });
+
+  // If this is wrong, a user's rename is refused, they edit another row, and
+  // that row's save turns the status back to "Saved" over the unsaved name.
+  test("a refused name is not reported as saved when another row saves after it", async () => {
+    updateItem.mockImplementation(async (input: { label?: string }) =>
+      input.label === "Rent"
+        ? { ok: false, reason: "Rent is already in this month" }
+        : { ok: true },
+    );
+    renderSheet();
+
+    fireEvent.change(housingCells().label, { target: { value: "Rent" } });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+    fireEvent.change(screen.getByDisplayValue("Salary"), {
+      target: { value: "Pay" },
+    });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+
+    expect(screen.queryByText(/^Saved/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Failed — Rent is already in this month"),
+    ).toBeInTheDocument();
+  });
+
+  const refuseRent = async () => {
+    updateItem.mockImplementation(async (input: { label?: string }) =>
+      input.label === "Rent"
+        ? { ok: false, reason: "Rent is already in this month" }
+        : { ok: true },
+    );
+    fireEvent.change(housingCells().label, { target: { value: "Rent" } });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(600);
+    });
+    expect(
+      screen.getByText("Failed — Rent is already in this month"),
+    ).toBeInTheDocument();
+  };
+
+  // If this is wrong, a user deletes the row whose name was refused and the
+  // status still says the save failed, with no row left to fix.
+  test("deleting the row with a refused name clears the failure", async () => {
+    renderSheet();
+    await refuseRent();
+
+    fireEvent.focus(screen.getByDisplayValue("Rent"));
+    await act(async () => {
+      screen.getByRole("button", { name: "× Delete row" }).click();
+    });
+
+    expect(screen.queryByDisplayValue("Rent")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Failed/)).not.toBeInTheDocument();
+  });
+
+  // If this is wrong, a user fills the month from another after a refused
+  // rename, and the status says the save failed with no row left to fix.
+  test("filling the month from another clears a refused name's failure", async () => {
+    listCopyablePeriods.mockResolvedValue([
+      { id: "22222222-2222-2222-2222-222222222222", label: "February 2026" },
+    ]);
+    copyPeriodFrom.mockResolvedValue({
+      periodId: period.id,
+      items: [row({ id: "9", label: "Housing", budget: 2100 })],
+      skipped: 0,
+    });
+    renderSheet();
+    await refuseRent();
+
+    await act(async () => {
+      screen.getByRole("button", { name: "Fill from" }).click();
+    });
+    await act(async () => {
+      screen.getByRole("button", { name: "February 2026" }).click();
+    });
+    await act(async () => {
+      screen.getByRole("button", { name: "Fill" }).click();
+    });
+
+    expect(screen.getByDisplayValue("Housing")).toBeInTheDocument();
+    expect(screen.queryByText(/^Failed/)).not.toBeInTheDocument();
   });
 
   // Changing month or page inside the delay used to cancel the save.
