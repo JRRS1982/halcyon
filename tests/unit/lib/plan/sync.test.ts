@@ -11,6 +11,7 @@ import {
 const NO_DEFAULTS: RealityDefaults = {
   drawdownPriority: null,
   incomeKind: null,
+  incomeTaxable: null,
   expenseSection: null,
 };
 

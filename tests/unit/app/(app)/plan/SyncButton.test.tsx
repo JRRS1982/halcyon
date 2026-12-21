@@ -67,6 +67,7 @@ describe("SyncButton", () => {
           defaults: {
             drawdownPriority: 0,
             incomeKind: null,
+            incomeTaxable: null,
             expenseSection: null,
           },
           terms: emptyRowTerms(),

@@ -48,6 +48,16 @@ const importStatement = async (isAiOn: boolean) => {
   });
 };
 
+// An import that wrote a row ends on the balance step, which stays open until
+// the user answers it.
+const balancePrompt = {
+  accountId: "acc",
+  kind: "ASSET",
+  year: 2026,
+  month: 10,
+  existing: null,
+} as const;
+
 beforeEach(() => {
   jest.resetAllMocks();
   preview.mockResolvedValue({ duplicates: [] } as never);
@@ -59,6 +69,7 @@ beforeEach(() => {
     uncategorised: 1,
     batchId: "batch-1",
     accountName: "Current",
+    balancePrompt,
   });
   onImported.mockResolvedValue();
 });
@@ -78,6 +89,15 @@ describe("ImportPanel AI suggestions", () => {
     expect(onImported).toHaveBeenCalledWith("batch-1");
   });
 
+  test("suggestions start at once, without waiting for the balance step to be answered", async () => {
+    await importStatement(true);
+
+    expect(
+      await screen.findByRole("dialog", { name: /^Update the November 2026/ }),
+    ).toBeInTheDocument();
+    expect(onImported).toHaveBeenCalledWith("batch-1");
+  });
+
   test("does not ask when the import left nothing uncategorised", async () => {
     commit.mockResolvedValue({
       imported: 1,
@@ -87,6 +107,7 @@ describe("ImportPanel AI suggestions", () => {
       uncategorised: 0,
       batchId: "batch-1",
       accountName: "Current",
+      balancePrompt,
     });
 
     await importStatement(true);

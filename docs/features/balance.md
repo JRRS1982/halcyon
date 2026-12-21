@@ -41,6 +41,7 @@ The Add drawer (`AddAccountDrawer.tsx`) asks for type, section, name and value, 
 - **A save still waiting when the month or page changes is sent**, to the month it was typed in. Closing the tab or reloading inside the half second loses it, as on Budget ([budget.md](budget.md#saving-edits)).
 - **Name, type, section and terms** edit in the account card (`AccountCard.tsx`). Each field saves as you leave it; the card's footer says "Changes save as you go", because the plan only picks the change up on its next Sync.
 - **Fill from another month** (`copyBalancePeriodFrom`) copies the source month's values into the target as provisional `carriedOver` rows. Archived accounts are not carried over.
+- **After a statement import** the import flow asks for that account's balance in the month the statement ran to, and saves it through the same `upsertBalanceValue`, so it confirms a carried-over value exactly as editing the cell does. See [transactions.md](transactions.md#the-balance-step).
 
 Changing `type` changes `kindOf`/`wrapperOf` everywhere at once. Changing between asset and liability is refused.
 

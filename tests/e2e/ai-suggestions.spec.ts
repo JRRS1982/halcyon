@@ -4,6 +4,7 @@ import {
   expect,
   importCsv,
   signIn,
+  skipBalanceStep,
   test,
   withServerAction,
 } from "./_helpers/fixtures";
@@ -48,6 +49,7 @@ async function importRows(page: Page, csv: string, account: string) {
     page.getByRole("button", { name: /^Import \d+ transactions?/ }).click(),
   );
   await expect(page.getByText(/Imported \d+/)).toBeVisible();
+  await skipBalanceStep(page);
 }
 
 test.describe("AI category suggestions", () => {

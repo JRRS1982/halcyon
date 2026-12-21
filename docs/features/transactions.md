@@ -6,6 +6,7 @@
 - CSV import is two steps: `previewImport` flags likely duplicates, then `commitImport` writes an `ImportBatch` and its `Transaction` rows in one `$transaction`.
 - Dedupe key: `accountId | date | amountCents | normalizedDescription`. A match is flagged for the user to keep or drop, never merged silently.
 - Import pre-categorises rows from the user's own history (`src/lib/transactions/memory.ts`). Those categories are suggestions, shown in pencil until the user approves them (`Transaction.isCategoryConfirmed`).
+- An import that writes rows ends by asking for the account's balance in the month the statement ran to, so Balance is updated in the same go: see [The balance step](#the-balance-step).
 - The ways to add transactions are the page's own actions, beside the headline rather than on a card: one line of `Import…` (primary, named "Import statement" for assistive tech), `Add…` (named "Add transaction") and a quiet text button `Undo import…`, with the CSV limits under the line. On a desktop the line sits right, with the CSV limits under it level with the bottom of the title block; on a phone it drops under the standfirst, left-aligned, in the same order (the DOM order, so tab order matches). `Undo import…` wraps to its own line only where the line cannot hold it. The line is a group named "Add transactions" for assistive tech. `Undo import` keeps its full name, so it is never confused with the ledger's category undo. Below the header is one section, **Review transactions** (the controls card, then the ledger). Approving belongs to reviewing, so `Approve all N suggested` sits in the controls card, not with the import buttons.
 - Filters, search and the controls card: see [ledger-filters.md](ledger-filters.md).
 - **Possible transfers** (a drawer filter) pairs rows that cancel out across accounts, so an untagged transfer can be marked as one, both sides at once, or dismissed as not one. Each row's transfer is suggested in pencil; one click approves a pair, or every pair on the page without a warning, and a second click puts the rows back: see [ledger-filters.md](ledger-filters.md#possible-transfers).
@@ -66,6 +67,24 @@ Pipeline: parse the file in the browser, `previewImport`, user reviews left-out 
 - **Per-user cap:** `MAX_TRANSACTIONS_PER_USER` (250,000), counted over every row including soft-deleted ones, so reversing an import frees no room. `createTransaction` (quick-add) enforces the same cap.
 - **Atomic:** the batch and its rows are created in one transaction. A failed write leaves no batch behind.
 - **Auto-categorisation:** `commitImport` rebuilds a description-to-category memory (`loadCategoryMemory`) from the user's most recent `MEMORY_WINDOW` (2,000) categorised transactions and applies it to the new rows. Only live categories count. Nothing is stored. A row given a category this way is written with `isCategoryConfirmed = false`; a row with no match stays uncategorised.
+
+### The balance step
+
+Importing a statement never changed the Balance page, so balances went stale behind an up-to-date ledger. An import that writes at least one row now ends on one short step in place of the toast: it says how the import went, then asks for the account's balance.
+
+- **The import is already saved** when the step shows. `Not now` and Esc close it and change nothing. A click on the dimmed page does not close it, unlike the import dialog: the app raised this question unasked, and a stray second click on Import would otherwise dismiss it unseen.
+- **Which month:** the month of the newest row the import wrote (`newestMonth`), never today's month and never a skipped row. `commitImport` returns it as `balancePrompt`, with the account's kind and what Balance already holds for that month. The read runs before the rows are written, so if it fails the import stops with nothing saved, where after the write it would report a saved import as failed.
+- **Which day:** Balance holds one value per account per month and no day, so the step can only advise. A month that has reached its last day asks for that day's figure; an unfinished one takes today's for now and says to update it on the last day. Using the same day every month is what keeps months comparable.
+- **A value already there** is put in the field and said beneath it, so it is replaced knowingly. One carried over by Balance's "Fill from another month" reads as copied, not confirmed. Nothing is written until Save.
+- **A liability** (`kindOf`) is asked for the amount owed, as a plain figure, the way the balance sheet holds it.
+- **What the field accepts** (`readBalance`): one whole amount in the user's own number format, with or without their currency symbol, such as `1,250` or `£1,250.00`. Anything else is refused with a reason and the typed text is kept; nothing is saved in part. `parseEditable` reads the number, behind a check of its shape, because on its own it reads the front of anything.
+- **Saving** calls `saveBalanceAfterImport`, which writes through Balance's own `upsertBalanceValue` and revalidates `/balance` and `/dashboard`. An account archived since the import is refused in words. The toast then confirms the save.
+- **AI suggestions** start when the import returns, not when the step is answered.
+- **Keyboard and screen readers:** focus moves to the field, and the dialog is described by the import's result, so that is read out as focus arrives. Tab stays inside the step, and closing it returns focus to `Import…`.
+
+The month and wording rules are pure functions in `src/lib/transactions/balancePrompt.ts`; the step is `BalanceStep` in `ImportPanel.tsx`.
+
+Not yet built: reading the balance from a column in the bank's file, asking about more than one month, and a setting for the day. Reversing an import leaves the balance as it is.
 
 ## Batch reversal
 
