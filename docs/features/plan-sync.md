@@ -285,9 +285,9 @@ one row per live account and per live budget category:
 
 ## Addition-time defaults are not updates
 
-`drawdownPriority`, `PlanIncome.kind`, `PlanIncome.endAge` and
-`PlanExpense.section` are derived from how the user has already classified the
-account or category
+`drawdownPriority`, `PlanIncome.kind`, `PlanIncome.endAge`,
+`PlanIncome.taxable` and `PlanExpense.section` are derived from how the user
+has already classified the account or category
 ([`src/lib/plan/realityDefaults.ts`](../../src/lib/plan/realityDefaults.ts)) —
 but **only when a row is created**. `updateRow` in
 [`applySyncPlan.ts`](../../src/lib/plan/applySyncPlan.ts) never writes them.
@@ -301,6 +301,7 @@ starting point; an existing row already has the user's own.
 | `PlanAsset.drawdownPriority` | `Account.section` (`CURRENT` 0, `MEDIUM_TERM` 1, `LONG_TERM` 2, `OTHER` 3, `PROPERTY` 9) | Left at the schema default, every synced asset ties at 0 and drawdown order becomes incidental |
 | `PlanIncome.kind` | `Category.section` (`SALARY`, `PENSIONS` → `DB_PENSION`, `SIDE_INCOME` → `SELF_EMPLOYMENT`, else `OTHER`) | Hard-coding `OTHER` misclassifies a salary |
 | `PlanIncome.endAge` | `retirementAge` when the kind is `SALARY`, else null | Left null a synced salary runs to `expectedDeathAge` and overstates lifetime income by decades |
+| `PlanIncome.taxable` | `Category.section` (`SALARY` and `PENSIONS` → `false`, else `true`) | Budget salary and pensions are take-home figures. Left at the schema default of `true`, the plan takes income tax off them a second time — see [`income-tax.md`](income-tax.md#pay-that-arrives-already-taxed) |
 | `PlanExpense.section` | `Category.section`, set only when `category.type === "EXPENSE"` (see [`reality.ts`](../../src/lib/plan/reality.ts)'s `isExpenseSection` narrowing) | Stays null for a plan-only row (no linked category) rather than reading as a guess |
 
 The type system carries the rule: `RealityRow.defaults` is a **nested** object, so
@@ -649,6 +650,9 @@ Unit tests live under `tests/unit/`, integration tests under `tests/integration/
     mutation test per `RowTerms` field through `setAccountTerms` → Sync, a second
     Sync reporting zero updates, and the kind-gating cases.
   - `tests/integration/app/(app)/plan/actions.createPlan.integration.test.ts`.
+  - `tests/integration/app/(app)/plan/syncActions.takeHomePay.integration.test.ts`:
+    a budgeted salary reaches the projection untaxed through `createPlan` and
+    `syncPlan`, and a Sync update leaves a row's `taxable` as the user set it.
 - **E2E**
   - `tests/e2e/plan-sync.spec.ts`: change a balance value, see the `●` marker and
     source figure, press Sync, see the header read `Up to date`.

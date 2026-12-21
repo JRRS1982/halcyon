@@ -258,6 +258,9 @@ async function addRow(
           // expectedDeathAge (src/lib/plan/streams.ts → helpers.ts) and
           // overstates lifetime income by decades.
           endAge: kind === "SALARY" ? retirementAge : null,
+          // Budget salary and pensions are take-home figures. Left at the
+          // schema default of true, the plan takes income tax off them again.
+          taxable: defaults.incomeTaxable ?? true,
         },
       });
       return;
