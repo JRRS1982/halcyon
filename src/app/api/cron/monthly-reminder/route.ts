@@ -103,7 +103,8 @@ export async function GET(request: Request) {
       subject: message.subject,
       text: message.text,
       html: message.html,
-      unsubscribeUrl: message.unsubscribeUrl,
+      oneClickUnsubscribeUrl: message.oneClickUnsubscribeUrl,
+      replyTo: message.replyTo,
     });
 
     if (!result.ok) {

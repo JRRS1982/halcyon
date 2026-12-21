@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  type ReminderContent,
+  renderReminderHtml,
+  renderReminderText,
+} from "./reminderBody";
 
 /**
  * The monthly reminder, as pure functions: when it is due, and what it says.
@@ -83,35 +88,32 @@ export function isReminderDue(
   );
 }
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+const monthName = new Intl.DateTimeFormat("en-GB", {
+  month: "long",
+  timeZone: "UTC",
+});
 
 /** The month the reminder is about: the one that just finished. */
-export function previousMonthLabel(now: Date): string {
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
-  return month === 0
-    ? `${MONTHS[11]} ${year - 1}`
-    : `${MONTHS[month - 1]} ${year}`;
+export function previousMonthName(now: Date): string {
+  // Month -1 of January is December of the year before; Date.UTC rolls it over.
+  return monthName.format(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1),
+  );
 }
+
+// The address the legal pages name. It is in the footer, and it is where a
+// reply goes: the sending address is not a mailbox anyone reads.
+const CONTACT_EMAIL = "hello@balanced.money";
 
 export type ReminderMessage = {
   subject: string;
   text: string;
   html: string;
+  /** The page the footer's "Stop these emails" link opens, for a person. */
   unsubscribeUrl: string;
+  /** The RFC 8058 endpoint a mail client POSTs to, for the headers. */
+  oneClickUnsubscribeUrl: string;
+  replyTo: string;
 };
 
 /**
@@ -122,9 +124,14 @@ export type ReminderMessage = {
  * against it, but Art. 32 asks for security appropriate to the risk and a
  * mailbox is a poor place for it: it rests on servers we don't control, it gets
  * forwarded, it previews on lock screens, and a mis-send becomes a notifiable
- * breach. Saying only "your month is ready" keeps the mail provider out of
- * scope as a processor of anything but an email address, and the numbers stay
- * behind a login where they belong.
+ * breach. Listing only the month's jobs, each a link to its page, keeps the
+ * mail provider out of scope as a processor of anything but an email address,
+ * and the numbers stay behind a login where they belong.
+ *
+ * That is also why it takes nothing about the person bar one setting: whether
+ * transactions are on picks between two fixed checklists. With no name,
+ * account or category passed in, everyone on the same setting gets the same
+ * words.
  */
 export function buildReminder({
   siteUrl,
@@ -138,81 +145,82 @@ export function buildReminder({
   transactionsEnabled: boolean;
 }): ReminderMessage {
   const base = siteUrl.replace(/\/$/, "");
-  const month = previousMonthLabel(now);
-  // The CTA lands on the work itself: middleware sends a signed-out visitor
+  const month = previousMonthName(now);
+  const token = encodeURIComponent(unsubscribeToken);
+  const unsubscribeUrl = `${base}/unsubscribe?token=${token}`;
+  const oneClickUnsubscribeUrl = `${base}/api/unsubscribe?token=${token}`;
+
+  // Every link lands on the work itself: middleware sends a signed-out visitor
   // through /sign-in?next=... and back, and a signed-in one straight there.
-  // Which page IS the work depends on the user's mode — the import flow when
-  // transactions are on, the budget sheet when they type figures in manually.
-  const ctaUrl = transactionsEnabled
-    ? `${base}/transactions`
-    : `${base}/budget`;
-  const unsubscribeUrl = `${base}/unsubscribe?token=${encodeURIComponent(unsubscribeToken)}`;
-  const guideUrl = `${base}/guide`;
+  const budget = { label: "Open Budget", url: `${base}/budget` };
+  const balances = {
+    title: "Update your balances",
+    detail: "Use the figure on the last day of the month.",
+    link: { label: "Open Balance", url: `${base}/balance` },
+  };
 
-  const subject = `Your ${month} catch-up`;
+  // Which page IS the month's first job depends on the user's mode — the
+  // import flow when transactions are on, the budget sheet when they type
+  // figures in. For the second kind, entering the month and looking it over
+  // are one visit to one sheet, so they get two jobs rather than a third that
+  // sends them back where they have just been.
+  const { count, jobs, button } = transactionsEnabled
+    ? {
+        count: "three",
+        jobs: [
+          {
+            title: "Import your statement",
+            detail: "Check the suggested categories as you go.",
+            link: { label: "Open Transactions", url: `${base}/transactions` },
+          },
+          balances,
+          {
+            title: "Look over your budget",
+            detail: `See where ${month} differed from your plan.`,
+            link: budget,
+          },
+        ],
+        button: {
+          label: "Start with your statement",
+          url: `${base}/transactions`,
+        },
+      }
+    : {
+        count: "two",
+        jobs: [
+          {
+            title: "Enter what you spent",
+            detail: `See where ${month} differed from your plan as you go.`,
+            link: budget,
+          },
+          balances,
+        ],
+        button: { label: "Start with your budget", url: budget.url },
+      };
 
-  // The middle step is the only paragraph that differs by mode, and until
-  // October 2026 only the *link* varied: a manual user was told to "import it",
-  // an instruction for a feature they do not have. Held as wrapped lines so the
-  // plain-text part keeps its shape, and joined with spaces for the HTML, which
-  // wraps itself — one source of words, two renderings.
-  const logLines = transactionsEnabled
-    ? [
-        "Fifteen minutes is usually enough: import your transactions and",
-        "categorise them, check the budget against what you actually spent, and",
-        "update your balances. The dashboard will then show how you're tracking",
-        "against your plan.",
-      ]
-    : [
-        "Fifteen minutes is usually enough: enter what you spent, check it",
-        "against the budget, and update your balances. The dashboard will then",
-        "show how you're tracking against your plan.",
-      ];
+  const content: ReminderContent = {
+    sender: "Balanced Money",
+    subject: `Your ${month} check-in: ${count} short jobs`,
+    preview: "About 15 minutes, and your month is up to date.",
+    heading: `Your ${month} check-in`,
+    intro: `The month is over, so your statements should be ready. These ${count} jobs bring everything up to date.`,
+    jobs,
+    button,
+    footer: {
+      reason:
+        "You asked for this monthly reminder in your Balanced Money settings.",
+      unsubscribe: { label: "Stop these emails", url: unsubscribeUrl },
+      promise: "We never put your figures in an email. Questions?",
+      contact: { label: CONTACT_EMAIL, url: `mailto:${CONTACT_EMAIL}` },
+    },
+  };
 
-  const text = [
-    `${month} is done — time for your monthly catch-up. Your statement`,
-    "should be ready to download.",
-    "",
-    ...logLines,
-    "",
-    "It's the monthly rhythm that does the work. Keep it going and you build a",
-    "clear view of what's coming in and what's going out — and a plan",
-    "grounded in what actually happened.",
-    "",
-    `Log ${month}: ${ctaUrl}`,
-    `How it works: ${guideUrl}`,
-    "",
-    "---",
-    "You're getting this because you turned on monthly reminders in Balanced",
-    "Money. Nothing about your finances is in this email.",
-    `Stop these reminders: ${unsubscribeUrl}`,
-  ].join("\n");
-
-  // Inline styles and a table-free single column: every email client strips
-  // <style> blocks or ignores them, and the ones that don't disagree about
-  // flexbox. This renders the same in Gmail, Outlook and Mail without a build
-  // step or a templating dependency.
-  const html = `<!doctype html>
-<html lang="en">
-  <body style="margin:0;padding:24px;background:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;color:#1a1a1a;">
-    <div style="max-width:520px;margin:0 auto;">
-      <p style="margin:0 0 24px;font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#717171;">Balanced Money</p>
-      <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;font-weight:600;">Your ${month} catch-up</h1>
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3d3d3d;">${month} is done — time for your monthly catch-up. Your statement should be ready to download.</p>
-      <p style="margin:0 0 16px;font-size:15px;line-height:1.6;color:#3d3d3d;">${logLines.join(" ")}</p>
-      <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#3d3d3d;">It's the monthly rhythm that does the work. Keep it going and you build a clear view of what's coming in and what's going out — and a plan grounded in what actually happened.</p>
-      <p style="margin:0 0 32px;">
-        <a href="${ctaUrl}" style="display:inline-block;background:#1a1a1a;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:4px;font-size:14px;">Log ${month}</a>
-      </p>
-      <p style="margin:0 0 32px;font-size:14px;line-height:1.6;color:#3d3d3d;">Not sure what to do first? <a href="${guideUrl}" style="color:#3d3d3d;">Read the guide</a>.</p>
-      <hr style="border:none;border-top:1px solid #e5e5e5;margin:0 0 16px;" />
-      <p style="margin:0;font-size:12px;line-height:1.6;color:#717171;">
-        You're getting this because you turned on monthly reminders in Balanced Money. Nothing about your finances is in this email.<br />
-        <a href="${unsubscribeUrl}" style="color:#717171;">Stop these reminders</a>
-      </p>
-    </div>
-  </body>
-</html>`;
-
-  return { subject, text, html, unsubscribeUrl };
+  return {
+    subject: content.subject,
+    text: renderReminderText(content),
+    html: renderReminderHtml(content),
+    unsubscribeUrl,
+    oneClickUnsubscribeUrl,
+    replyTo: CONTACT_EMAIL,
+  };
 }

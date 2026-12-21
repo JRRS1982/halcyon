@@ -23,7 +23,7 @@ const email = {
   subject: "August 2026 is ready to log",
   text: "plain",
   html: "<p>rich</p>",
-  unsubscribeUrl: "https://balanced.money/unsubscribe?token=tok",
+  oneClickUnsubscribeUrl: "https://balanced.money/api/unsubscribe?token=tok",
 };
 
 const okResponse = (body: unknown = { id: "msg_1" }) =>
@@ -70,7 +70,7 @@ describe("sendEmail", () => {
     await sendEmail(email);
 
     expect(bodyOf().headers).toEqual({
-      "List-Unsubscribe": "<https://balanced.money/unsubscribe?token=tok>",
+      "List-Unsubscribe": "<https://balanced.money/api/unsubscribe?token=tok>",
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     });
   });
@@ -78,9 +78,27 @@ describe("sendEmail", () => {
   test("omits the headers when there is no unsubscribe URL", async () => {
     fetchMock.mockResolvedValue(okResponse());
 
-    await sendEmail({ ...email, unsubscribeUrl: undefined });
+    await sendEmail({ ...email, oneClickUnsubscribeUrl: undefined });
 
     expect(bodyOf().headers).toEqual({});
+  });
+
+  // The sending address is not a mailbox anyone reads, so a reply to the
+  // reminder has to be pointed at one that is.
+  test("sends replies to the address it is given", async () => {
+    fetchMock.mockResolvedValue(okResponse());
+
+    await sendEmail({ ...email, replyTo: "hello@balanced.money" });
+
+    expect(bodyOf().reply_to).toBe("hello@balanced.money");
+  });
+
+  test("sets no reply address when none is given", async () => {
+    fetchMock.mockResolvedValue(okResponse());
+
+    await sendEmail(email);
+
+    expect(bodyOf()).not.toHaveProperty("reply_to");
   });
 
   // A rejected send must be reportable, not thrown: the cron loops over every

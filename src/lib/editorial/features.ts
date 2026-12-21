@@ -381,7 +381,7 @@ export const FEATURES: Article[] = [
       {
         heading: "A nudge, if you want one",
         paragraphs: [
-          "An optional monthly email reminds you that your statement should be ready, and nothing more: no balances, no totals, no categories.",
+          "An optional monthly email lists the few short jobs that bring your month up to date, each linking straight to its page. It carries no balances, no totals and no categories.",
         ],
       },
       {

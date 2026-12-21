@@ -128,17 +128,76 @@ describe("monthly reminder cron (integration)", () => {
       expect(sendEmail).toHaveBeenCalledTimes(1);
       expect(sendEmail.mock.calls[0][0]).toMatchObject({
         to: "user@example.com",
-        subject: "Your August 2026 catch-up",
+        subject: "Your August check-in: three short jobs",
       });
     });
 
-    it("includes an unsubscribe URL built from the stored token", async () => {
+    // Someone who types their spending in has no import to do. The setting has
+    // to reach the email, or they are sent to a page they have switched off.
+    it("sends the Budget version to someone with transactions off", async () => {
+      await prisma.userSettings.update({
+        where: { userId: TEST_USER_ID },
+        data: { transactionsEnabled: false },
+      });
+
+      await call();
+
+      const { subject, text, html } = sendEmail.mock.calls[0][0];
+      expect(subject).toBe("Your August check-in: two short jobs");
+      expect(text).toContain("https://balanced.money/budget");
+      expect(text).not.toContain("https://balanced.money/transactions");
+      expect(html).not.toContain("https://balanced.money/transactions");
+    });
+
+    // The sending address is not a mailbox, so a reply has to go to the
+    // contact address the footer gives.
+    it("points replies at the contact address", async () => {
+      await call();
+
+      expect(sendEmail.mock.calls[0][0].replyTo).toBe("hello@balanced.money");
+    });
+
+    // The job knows who it is writing to; the message must not say so.
+    it("puts nothing that identifies the subscriber in the message", async () => {
+      await call();
+
+      const { subject, text, html } = sendEmail.mock.calls[0][0];
+      for (const part of [subject, text, html]) {
+        expect(part).not.toContain("user@example.com");
+        expect(part).not.toContain(TEST_USER_ID);
+      }
+    });
+
+    it("includes a one-click unsubscribe URL built from the stored token", async () => {
       await call();
 
       const token = (await settings()).unsubscribeToken;
-      expect(sendEmail.mock.calls[0][0].unsubscribeUrl).toBe(
-        `https://balanced.money/unsubscribe?token=${token}`,
+      expect(sendEmail.mock.calls[0][0].oneClickUnsubscribeUrl).toBe(
+        `https://balanced.money/api/unsubscribe?token=${token}`,
       );
+    });
+
+    // What Gmail and Outlook do with the List-Unsubscribe header (RFC 8058):
+    // POST List-Unsubscribe=One-Click to its URL, with no page in between.
+    // Next answers a plain POST only from a route.ts at that path, so the
+    // header must name one, not the human-facing page.
+    it("unsubscribes the reader when a mail client one-click POSTs the header URL", async () => {
+      await call();
+      const { pathname, href } = new URL(
+        sendEmail.mock.calls[0][0].oneClickUnsubscribeUrl,
+      );
+
+      const route = await import(`@/app${pathname}/route`);
+      const response = await route.POST(
+        new Request(href, {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: "List-Unsubscribe=One-Click",
+        }),
+      );
+
+      expect(response.status).toBe(200);
+      expect((await settings()).monthlyReminderEnabled).toBe(false);
     });
 
     it("stamps the send", async () => {
@@ -178,7 +237,7 @@ describe("monthly reminder cron (integration)", () => {
 
       expect(await response.json()).toMatchObject({ sent: 1 });
       expect(sendEmail.mock.calls[0][0].subject).toBe(
-        "Your September 2026 catch-up",
+        "Your September check-in: three short jobs",
       );
     });
 
@@ -192,7 +251,7 @@ describe("monthly reminder cron (integration)", () => {
         userId: TEST_USER_ID,
         type: "MONTHLY_REMINDER",
         channel: "EMAIL",
-        subject: "Your August 2026 catch-up",
+        subject: "Your August check-in: three short jobs",
         result: "SENT",
         error: null,
       });

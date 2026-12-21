@@ -731,9 +731,9 @@ const sections: Section[] = [
         why: "Email is not a private channel. A monthly nudge should not become a monthly leak of your net worth into an inbox.",
         how: (
           <>
-            Off unless you turn it on, no figures in the message — just a link
-            to sign in — and a one-click unsubscribe that works without logging
-            in.
+            Off unless you turn it on, no figures in the message — just the
+            month’s few jobs, each linking to its page behind your sign-in — and
+            a one-click unsubscribe that works without logging in.
           </>
         ),
       },

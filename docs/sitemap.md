@@ -117,7 +117,7 @@ Reachable without a session.
 | `/privacy` | Privacy notice. |
 | `/cookies` | Cookie policy — every cookie the app sets, named, with purpose and lifetime. |
 | `/terms` | Terms of service. |
-| `/unsubscribe` | Where the monthly reminder email's "stop these reminders" link lands. Needs no session; the token in the URL can only turn one account's reminder off. |
+| `/unsubscribe` | Where the monthly reminder email's "Stop these emails" link lands. Needs no session; the token in the URL can only turn one account's reminder off. |
 
 ### API routes
 
