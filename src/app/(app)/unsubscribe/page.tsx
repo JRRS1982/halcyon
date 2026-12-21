@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 /**
- * Where the "stop these reminders" link in the email lands.
+ * Where the "Stop these emails" link in the email lands.
  *
  * No sign-in required, on purpose: making someone log in to stop email they
  * didn't want is a dark pattern, and the person who most wants out is the one

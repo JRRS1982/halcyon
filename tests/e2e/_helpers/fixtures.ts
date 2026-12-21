@@ -431,6 +431,19 @@ export async function importCsv(
   throw new Error("Import panel never reached the mapping step");
 }
 
+/**
+ * Answers "Not now" to the step an import ends on.
+ *
+ * An import that wrote rows asks for the account's balance in a dialog over
+ * the page, which takes every click meant for the ledger behind it. Journeys
+ * about something else decline it here; the import itself is already saved.
+ */
+export async function skipBalanceStep(page: Page): Promise<void> {
+  const step = page.getByRole("dialog", { name: /^Update / });
+  await step.getByRole("button", { name: "Not now" }).click();
+  await expect(step).toBeHidden();
+}
+
 // Journeys that need the transactions feature on.
 //
 // New accounts get it enabled by default, and the clean-DB fixture makes every

@@ -75,6 +75,8 @@ export type RealityDefaults = {
   drawdownPriority: number | null;
   /** PlanIncome.kind. Null for non-INCOME rows. */
   incomeKind: IncomeKind | null;
+  /** PlanIncome.taxable. Null for non-INCOME rows. */
+  incomeTaxable: boolean | null;
   /** PlanExpense.section. Null for non-EXPENSE rows. */
   expenseSection: ExpenseSection | null;
 };

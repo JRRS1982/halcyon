@@ -1,7 +1,7 @@
 // src/lib/plan/project.ts
 
 import { taxContextFor } from "@/lib/tax/bands";
-import { taxOn } from "@/lib/tax/compute";
+import { grossFor, taxOn } from "@/lib/tax/compute";
 import {
   contributionTargetId,
   drawable,
@@ -100,7 +100,19 @@ const projectYears = (
       inflationPct: input.inflationPct,
       inflationLinked: input.thresholdsInflationLinked,
     });
-    const incTax = taxOn({ income: income.taxableTotal, ...taxCtx }).tax;
+    // Pay that arrived already taxed is spent as it is, but it has still used
+    // up the allowance and the lower bands. Working back to the before-tax
+    // figure it came from puts the year's taxable income, and any withdrawal,
+    // on top of it rather than back at £0.
+    const payBeforeTax = grossFor({
+      net: income.alreadyTaxedTotal,
+      alreadyTaxed: 0,
+      ...taxCtx,
+    }).gross;
+    const taxedBeforeWithdrawals = payBeforeTax + income.taxableTotal;
+    const incTax =
+      taxOn({ income: taxedBeforeWithdrawals, ...taxCtx }).tax -
+      taxOn({ income: payBeforeTax, ...taxCtx }).tax;
     const netIncome = income.gross - incTax;
 
     const expenses = activeExpenses(
@@ -205,7 +217,7 @@ const projectYears = (
         runAssets,
         assetBal,
         -cashflow,
-        { alreadyTaxed: income.taxableTotal, ...taxCtx },
+        { alreadyTaxed: taxedBeforeWithdrawals, ...taxCtx },
         age,
       );
       Object.assign(assetBal, fund.balances);

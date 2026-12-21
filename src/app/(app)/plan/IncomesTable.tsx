@@ -3,12 +3,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import styled from "styled-components";
 import { DrawerSection, Field } from "@/components/ui/Drawer";
 import type { IncomeKind } from "@/lib/plan";
 import type { SyncPlan } from "@/lib/plan/sync";
+import { type TaxTreatment, taxTreatmentOf } from "@/lib/plan/tax";
 import { formatAmount, type NumberFormat } from "@/lib/settings/currency";
 import { createPlanIncome, updatePlanIncome } from "./actions";
-import { BoolCell, NumberCell, SelectCell, TextCell } from "./EditableCell";
+import { NumberCell, SelectCell, TextCell } from "./EditableCell";
 import { Empty, Err, Heading, Panel } from "./RecordPanel";
 import { AddRowButton } from "./RowControls";
 import { SummaryList, SummaryRow } from "./SummaryRow";
@@ -25,9 +27,30 @@ const INCOME_KINDS: IncomeKind[] = [
 ];
 const GROWTH_KINDS: GrowthKind[] = ["INFLATION", "FIXED", "NONE"];
 
+const TAX_LABELS: Record<TaxTreatment, string> = {
+  BEFORE_TAX: "Before tax",
+  ALREADY_TAXED: "Already taxed",
+  TAX_FREE: "Tax-free",
+};
+const TAX_NOTES: Record<TaxTreatment, string> = {
+  BEFORE_TAX: "The plan takes income tax off it.",
+  ALREADY_TAXED:
+    "The plan uses it as it is, and taxes your other income on top of it.",
+  TAX_FREE: "The plan uses it as it is.",
+};
+
+const TaxNote = styled.p`
+  font-size: 12px;
+  color: ${({ theme }) => theme.colors.dim};
+  margin: 0;
+`;
+
 export function IncomeFields({ income }: { income: SerializedPlanIncome }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const tax = taxTreatmentOf(income);
+  // What this kind of income is called when the plan takes no tax off it.
+  const untaxed = taxTreatmentOf({ kind: income.kind, taxable: false });
 
   const save = async (next: SerializedPlanIncome) => {
     setError(null);
@@ -121,16 +144,16 @@ export function IncomeFields({ income }: { income: SerializedPlanIncome }) {
           </Field>
         ) : null}
       </DrawerSection>
-      <DrawerSection
-        title="Tax"
-        summary={income.taxable ? "taxable" : "tax-free"}
-      >
-        <Field label="Taxable">
-          <BoolCell
-            value={income.taxable}
-            onCommit={(v) => save({ ...income, taxable: v })}
+      <DrawerSection title="Tax" summary={TAX_LABELS[tax].toLowerCase()}>
+        <Field label="This amount is">
+          <SelectCell
+            value={tax}
+            options={["BEFORE_TAX", untaxed]}
+            labels={TAX_LABELS}
+            onCommit={(v) => save({ ...income, taxable: v === "BEFORE_TAX" })}
           />
         </Field>
+        <TaxNote>{TAX_NOTES[tax]}</TaxNote>
       </DrawerSection>
     </>
   );

@@ -129,6 +129,7 @@ describe("latestReality (integration)", () => {
       defaults: {
         drawdownPriority: null,
         incomeKind: "SALARY",
+        incomeTaxable: false,
         expenseSection: null,
       },
       terms: emptyRowTerms(),
@@ -250,6 +251,7 @@ describe("latestReality (integration)", () => {
       defaults: {
         drawdownPriority: 3,
         incomeKind: null,
+        incomeTaxable: null,
         expenseSection: null,
       },
       // feePct reads 0, not null, on an ASSET row with no AccountTerms:
@@ -368,6 +370,7 @@ describe("latestReality (integration)", () => {
       defaults: {
         drawdownPriority: 2,
         incomeKind: null,
+        incomeTaxable: null,
         expenseSection: null,
       },
       terms: { ...emptyRowTerms(), feePct: 0 },
@@ -401,6 +404,7 @@ describe("latestReality (integration)", () => {
       defaults: {
         drawdownPriority: null,
         incomeKind: null,
+        incomeTaxable: null,
         expenseSection: null,
       },
       // interestPct reads 0, not null, on a LIABILITY row with no
@@ -443,6 +447,7 @@ describe("latestReality (integration)", () => {
       defaults: {
         drawdownPriority: null,
         incomeKind: null,
+        incomeTaxable: null,
         expenseSection: "DISCRETIONARY",
       },
       terms: emptyRowTerms(),
